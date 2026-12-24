@@ -89,13 +89,13 @@ enum Snapshots {
     let builds = LiveWidgetsModel()
     _ = builds.list.update(
       LiveWidget(
-        id: "build:jaibhasin/mitra", title: "mitra: Checks", subtitle: "Fix login on Safari", state: .running,
+        id: "build:ryanfer123/Mitra", title: "Mitra Checks", subtitle: "Improve live captions", state: .running,
         rows: [
           LiveRow(label: "Helper tests", state: .passed, detail: "41 s"),
           LiveRow(label: "Panel tests", state: .passed, detail: "38 s"),
           LiveRow(label: "Mac app build and tests", state: .running),
         ],
-        url: "https://github.com/jaibhasin/mitra/actions/runs/1", startedAt: minutesAgo(1.5), updatedAt: minutesAgo(0)))
+        url: "https://github.com/ryanfer123/Mitra/actions", startedAt: minutesAgo(1.5), updatedAt: minutesAgo(0)))
     save(Desktop { LiveCards(model: builds, open: { _ in }, close: { _ in }) }, "build-card", in: folder)
     SettingsSnapshots.render(to: folder)
   }

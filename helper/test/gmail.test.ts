@@ -223,9 +223,11 @@ describe("the mail abilities", () => {
     expect(gmail.drafts).toHaveLength(1);
   });
 
-  it("explains what to do when Gmail isn't set up", async () => {
+  it("keeps the Gmail setup message specific to Mitra", async () => {
     const [search] = mailAbilities(() => ({ ...fake(), search: async () => { throw new GoogleProblem("not_set_up"); } }));
-    expect(await run(search!, { query: "x" }, new ResultMemory())).toContain("docs/gmail-setup.md");
+    expect(await run(search!, { query: "x" }, new ResultMemory())).toBe(
+      "Gmail isn't set up for Mitra yet. Tell the user that mail features are unavailable until setup is complete."
+    );
   });
 
   it("reads names and addresses out of a From line", () => {
