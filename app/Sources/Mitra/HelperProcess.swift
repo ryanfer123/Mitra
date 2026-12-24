@@ -29,13 +29,17 @@ final class HelperProcess {
   private var shutting = false
   /// Counts starts. Anything still arriving from an older process has an older number.
   private var generation = 0
+  private var idleStartup: Task<Void, Never>?
+  private var retriedStartup = false
+  private var retryOrigin: ContinuousClock.Instant?
   private let writeQueue = DispatchQueue(label: "app.mitra.helper-input", qos: .userInitiated)
 
   func start() {
     resting = false
     generation += 1
     let current = generation
-    let launched = ContinuousClock.now
+    let launched = retryOrigin ?? ContinuousClock.now
+    retryOrigin = nil
     guard let node = Bundle.main.object(forInfoDictionaryKey: "MitraNodePath") as? String,
       let script = Bundle.main.resourceURL?.appending(path: "helper/src/main.mjs")
     else {
@@ -58,6 +62,7 @@ final class HelperProcess {
     stdout.fileHandleForReading.readabilityHandler = Self.reader { [weak self] message in
       guard let self, self.generation == current else { return }
       if case .ready = message {
+        self.idleStartup?.cancel()
         self.onReady(launched)
       }
       self.onMessage(message)
@@ -68,6 +73,19 @@ final class HelperProcess {
       try process.run()
       self.process = process
       input = stdin.fileHandleForWriting
+      // One retry for an idle launch stalled in a file open on an external drive.
+      // Once any request is queued the process owns it and must not be interrupted.
+      if !retriedStartup {
+        idleStartup = Task { [weak self, weak process] in
+          try? await Task.sleep(for: .seconds(12))
+          guard !Task.isCancelled, let self, !self.shutting, self.generation == current,
+                let process, process.isRunning else { return }
+          self.retriedStartup = true
+          self.retryOrigin = launched
+          self.input = nil
+          process.terminate()
+        }
+      }
       onStarted()
     } catch {
       stopped(generation: current)
@@ -84,6 +102,11 @@ final class HelperProcess {
   @discardableResult
   func send(_ message: AppMessage) -> Bool {
     guard let input else { return false }
+    if case .configure = message {
+      // The app resends its current settings whenever a process starts.
+    } else {
+      idleStartup?.cancel()
+    }
     // Encoded and written on its own queue, in order. A turn's screenshots are several MB of base64,
     // and a busy helper can be slow to read, so neither may freeze the notch at the end of a question.
     writeQueue.async {
@@ -96,6 +119,7 @@ final class HelperProcess {
 
   /// Stop for good, when the app quits.
   func shutDown() {
+    idleStartup?.cancel()
     shutting = true
     generation += 1
     process?.terminate()
@@ -103,8 +127,13 @@ final class HelperProcess {
 
   private func stopped(generation: Int) {
     guard generation == self.generation else { return }
+    idleStartup?.cancel()
     input = nil
     process = nil
+    if retryOrigin != nil && !shutting {
+      start()
+      return
+    }
     let now = Date()
     stops = stops.filter { now.timeIntervalSince($0) < 60 } + [now]
     let givingUp = stops.count >= 3

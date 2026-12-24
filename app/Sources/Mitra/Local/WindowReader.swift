@@ -21,14 +21,22 @@ final class WindowReader: NSObject, SCContentSharingPickerObserver {
     picker.defaultConfiguration = options
     picker.add(self)
     picker.isActive = true
+    // A borderless accessory can still be behind another app after the launcher closes.
+    NSApp.activate()
+    let timeout = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(45))
+      if !Task.isCancelled { self?.finish(.failure(ScreenCapturer.Failure.failed)) }
+    }
     defer {
+      timeout.cancel()
       picker.remove(self)
       picker.isActive = false
     }
     let selected = try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
         selection = continuation
-        picker.present(using: .window)
+        // Let the system show its chooser instead of entering hover selection directly.
+        picker.present()
       }
     } onCancel: {
       Task { @MainActor in self.finish(.failure(CancellationError())) }

@@ -16,7 +16,9 @@ All values are milliseconds. The tester heard both replies in both sessions and 
 
 An intermediate build registered the launcher in 2092 ms. Its helper took 69813 ms, with 69479 ms spent reading local configuration. After deferring web views, three observed launcher times were 1442, 3258 and 983 ms. The helper reported ready in 2250, 3245 and 1118 ms respectively. Launcher time starts at native app initialization. Helper time starts at the process launch attempt. These clocks overlap. The large configuration delay can still recur.
 
-The motor now has an authored geometry path. In a typed trial the first drawing arrived at 61 ms, player start at 643 ms and first widget frame at 858 ms. A marked winding changed colour in 82 ms to first frame. The current synthetic benchmark also includes a separate generated bicycle gear assembly.
+On the next build the launcher registered at 913 ms, but the 90-second helper check timed out. A process sample showed the helper blocked in a file open. A manual helper restart completed in 5690 ms. The app now retries a stalled, idle startup once after 12 seconds. It cancels that retry after readiness or a user request. Timing spans both attempts. The next build registered the launcher in 938 ms and the helper in 2212 ms, so it did not exercise the automatic retry. These timings do not prove that the underlying file delay has been resolved.
+
+The motor now has an authored geometry path. In a typed trial the first drawing arrived at 61 ms, player start at 643 ms and first widget frame at 858 ms. A marked winding changed colour with a first frame at 82 ms. A later motor request from the Visuals menu delivered the drawing at 55 ms, first frame at 603 ms, player start at 1883 ms and first caption update at 1884 ms. The current synthetic benchmark also includes a separate generated bicycle gear assembly.
 
 ## Earlier simulated measurements
 
