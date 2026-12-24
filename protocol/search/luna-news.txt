@@ -1,0 +1,6 @@
+The biggest chip story is a new two-nanometre AI processor, reportedly shipping soon.  
+root = Stack([n1, n3, n4])
+n1 = Show(1)
+Export controls are also under review, while a startup raised funding for inference chips.  
+n3 = Show(3)
+n4 = Show(4)

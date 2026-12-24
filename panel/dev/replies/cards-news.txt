@@ -1,0 +1,12 @@
+The biggest story is a new two-nanometre AI processor.
+root = Stack([n1, n2, n3, n4])
+n1 = News(1, "Example Chips ships its first two-nanometre AI processor", "Example Times", "2 hours ago", "The chip uses a third less power than last year's model, and the first servers arrive in March.")
+@photo 1 blue
+Cloud company Sample signs a ten-year power deal.
+n2 = News(2, "Cloud company Sample signs a ten-year power deal for AI data centres", "Sample Post", "5 hours ago", "The deal covers 900 megawatts of solar and battery power in Rajasthan.")
+@photo 2 green
+Regulators are reviewing chip exports.
+n3 = News(3, "Regulators open a review of AI chip exports", "Demo Wire", "1 day ago", "New licence rules could delay shipments to some countries until summer, according to two officials who asked not to be named in the report.")
+A start-up raised money for inference chips.
+n4 = News(4, "Start-up Placeholder raises 400 million dollars for inference chips", "Demo Business", "1 day ago", null)
+@photo 4 brown

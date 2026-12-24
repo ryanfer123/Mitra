@@ -1,0 +1,19 @@
+In a common pin tumbler lock, the key slides into a round plug.
+root = Stack([fig])
+fig = Figure("How a pin tumbler lock opens", [shell, plug, key, entryLabel, lowerPins, upperPins, springs, pinLabel, seam, seamLabel, turn, cam, turnLabel])
+shell = Cyl(0.95, 2.9, [0, 0, 0], "paint:#64748B", {axis: "x", inner: 0.61, arc: 200})
+plug = Cyl(0.6, 2.8, [0, 0, 0], "paint:#439AC5", {axis: "x", arc: 200})
+key = Extrude([[-2.4,-0.31],[-2.4,0.13],[-1.45,0.13],[-1.45,0.04],[-0.9,0.04],[-0.6,0.16],[-0.3,0.16],[0,0.01],[0.3,0.01],[0.6,0.11],[0.95,0.11],[1.15,-0.12],[1.15,-0.25],[-1.45,-0.25],[-1.45,-0.31]], 0.13, [0,0,0], "paint:#E9AE41")
+entryLabel = Label(key, "Key and plug", {side: "left"})
+The cuts on the key lift each pin pair to a different height.
+lowerPins = Group([Cyl(0.09,0.56,[-0.75,0.32,0],"paint:#E9AE41"), Cyl(0.09,0.44,[-0.45,0.38,0],"paint:#E9AE41"), Cyl(0.09,0.59,[0.15,0.305,0],"paint:#E9AE41"), Cyl(0.09,0.49,[0.75,0.355,0],"paint:#E9AE41")])
+upperPins = Repeat(Cyl(0.09,0.19,[0,0,0],"paint:#D0715D"), 3, {line:{step:[0.6,0,0]}}, [-0.45,0.695,0])
+springs = Group([Helix(0.061,0.23,4,0.012,[-0.75,0.905,0],"steel"), Repeat(Helix(0.061,0.23,4,0.012,[0,0,0],"steel"),3,{line:{step:[0.6,0,0]}},[-0.45,0.905,0]), Cyl(0.09,0.19,[-0.75,0.695,0],"paint:#D0715D")])
+pinLabel = Label(upperPins, "Spring-loaded pin pairs", {side: "right"})
+The right key lines up every pin split with the plug’s edge.
+seam = Tube([[-1.35,0.6,0],[1.35,0.6,0]], 0.018, [0,0,0], "paint:#347F59")
+seamLabel = Label(seam, "Shear line", {side: "left"})
+With no pins blocking it, the plug turns and moves the unlocking mechanism.
+turn = Arrow3D([[-1.48,-0.62,0],[-1.48,-0.44,0.44],[-1.48,0,0.62],[-1.48,0.44,0.44]], "paint:#347F59", {r:0.035, curve:true})
+cam = Box([0.19,0.78,0.23], [1.52,-0.18,0], "paint:#64748B", {bevel:0.04})
+turnLabel = Label(cam, "Cam turns with plug", {side: "right"})

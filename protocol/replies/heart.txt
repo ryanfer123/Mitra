@@ -1,0 +1,24 @@
+The heart has four chambers, with upper atria receiving blood and lower ventricles pumping it onward.
+root = Stack([heart])
+heart = Figure("How the heart pumps blood", [rightAtrium, rightVentricle, leftAtrium, leftVentricle, chambersLabel, bodyFlow, bodyFlowLabel, lungFlow, lungFlowLabel, rightValve, leftValve, valvesLabel, venaCava, pulmonaryArtery, pulmonaryVeins, aorta, vesselsLabel])
+rightAtrium = Sphere(0.42, [-0.55, 0.55, 0], "paint:#668CC8")
+rightVentricle = Sphere(0.48, [-0.55, -0.4, 0], "paint:#668CC8")
+leftAtrium = Sphere(0.42, [0.55, 0.55, 0], "paint:#C96F70")
+leftVentricle = Sphere(0.48, [0.55, -0.4, 0], "paint:#C96F70")
+chambersLabel = Label(leftVentricle, "four chambers", {side: "right", tone: "sky"})
+Blood then passes through one-way valves, which prevent it from flowing backward.
+rightValve = Box([0.18, 0.08, 0.3], [-0.55, 0.05, 0], "paint:#E6C66A")
+leftValve = Box([0.18, 0.08, 0.3], [0.55, 0.05, 0], "paint:#E6C66A")
+valvesLabel = Label(leftValve, "one-way valves", {side: "right", tone: "lemon"})
+The right ventricle sends oxygen-poor blood to the lungs to collect oxygen.
+lungFlow = Arrow3D([[-0.55, -0.4, 0.25], [-0.9, 0.1, 0.25], [-0.85, 0.85, 0.25]], "paint:#668CC8", {r: 0.07})
+lungFlowLabel = Label(lungFlow, "toward lungs", {side: "left", tone: "sky"})
+Oxygen-rich blood returns to the left atrium, then the left ventricle pumps it bodyward.
+bodyFlow = Arrow3D([[0.55, 0.55, 0.25], [0.55, -0.4, 0.25], [0.95, -0.15, 0.25]], "paint:#C96F70", {r: 0.07})
+bodyFlowLabel = Label(bodyFlow, "oxygen-rich blood", {side: "right", tone: "peach"})
+Large vessels carry blood away from and back to the heart, completing the circulation.
+venaCava = Tube([[-0.95, 0.95, 0], [-0.55, 0.75, 0]], 0.08, [0, 0, 0], "paint:#668CC8")
+pulmonaryArtery = Tube([[-0.55, -0.4, 0], [-0.9, 0.1, 0], [-0.85, 0.85, 0]], 0.07, [0, 0, 0], "paint:#668CC8")
+pulmonaryVeins = Tube([[0.85, 0.85, 0], [0.55, 0.55, 0]], 0.07, [0, 0, 0], "paint:#C96F70")
+aorta = Tube([[0.55, -0.4, 0], [0.95, -0.15, 0], [0.95, 0.95, 0]], 0.09, [0, 0, 0], "paint:#C96F70")
+vesselsLabel = Label(aorta, "major blood vessels", {side: "right", tone: "peach"})

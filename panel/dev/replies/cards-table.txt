@@ -1,0 +1,11 @@
+Here is how the three planets compare.
+root = Stack([t, row, note])
+t = Table([Col("", ["Mercury", "Venus", "Mars"]), Col("Width (km)", [4879, 12104, 6779]), Col("Average temperature", ["167 °C", "464 °C", "−65 °C"]), Col("Moons", [0, 0, 2]), Col("Status", [Tag("No air", "gray"), Tag("Hottest", "red"), Tag("Explored", "green")])])
+Venus is the hottest of the three.
+row = Stack([m1, m2, m3], "row")
+m1 = Metric("Days in a Mercury year", 88)
+m2 = Metric("Days in a Venus year", 225)
+m3 = Metric("Days in a Mars year", 687)
+Mars has two moons.
+note = Card("Worth knowing", [w])
+w = Text("A day on Venus is longer than its year.")

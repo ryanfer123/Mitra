@@ -1,0 +1,5 @@
+It is cool and rainy in Pune today.
+root = Stack([w, w2])
+w = Weather(1, "Pune", 7, 5, "Light rain", "rain", 12, 4, 60, "C", [{day: "Today", icon: "rain", high: 12, low: 4, rain: 60}, {day: "Sat", icon: "drizzle", high: 13, low: 5, rain: 35}, {day: "Sun", icon: "cloud", high: 14, low: 6, rain: 5}, {day: "Mon", icon: "partly", high: 16, low: 6, rain: 0}, {day: "Tue", icon: "clear", high: 18, low: 7, rain: 0}, {day: "Wed", icon: "storm", high: 15, low: 9, rain: 80}, {day: "Thu", icon: "snow", high: 1, low: -3, rain: 55}])
+Fog and night look like this.
+w2 = Weather(2, "Austin", 61.6, 59.2, "Foggy night", "night", 70, 55, 0, "F", [{day: "Today", icon: "night", high: 70, low: 55, rain: 0}, {day: "Sat", icon: "fog", high: 66, low: 52, rain: 10}])

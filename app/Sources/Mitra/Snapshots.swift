@@ -1,0 +1,544 @@
+// Draws Mitra's native parts into PNG files: the notch in each state, the agent dock, a build card and
+// Settings. Run with MITRA_SNAPSHOTS=folder (see main.swift). Nothing here runs in normal use.
+// Each picture is also printed to standard output between SNAPSHOT-BEGIN and SNAPSHOT-END lines, as
+// base64, because some places can read a build's log but not its downloads.
+
+import AppKit
+import MitraCore
+import SwiftUI
+
+@MainActor
+enum Snapshots {
+  static func render(to folder: URL) {
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let controller = AppController(settings: SettingsStore())
+    let layout = NotchLayout()
+    layout.isShowing = true
+    let notchSize = CGSize(width: layout.size.width + NotchPanel.sideRoom * 2, height: layout.size.height + NotchPanel.bottomRoom)
+
+    let local = LocalCommands()
+    let home = DockModel()
+    home.local = local
+    home.stage = .home
+    save(Desktop {
+      StageView(model: home, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 580, height: 205)
+    }, "mitra-home", in: folder)
+    local.query = "Explain Saturn in Hindi"
+    controller.showForSnapshot(state: .listening)
+    save(Desktop {
+      VStack(spacing: 24) {
+        GlowView(controller: controller, layout: layout).frame(height: notchSize.height)
+        DictationStrip(model: local)
+      }.frame(width: 580)
+    }, "mitra-dictation", in: folder)
+    if ProcessInfo.processInfo.environment["MITRA_LAUNCHER_ONLY"] == "1" { return }
+
+    let robots = sampleRobots
+    let working = [robots[1], JobView(id: "f", robot: "Kiwi", name: "Research desks", kind: .research, state: .running, color: 6, line: "Reading 3 sites")]
+    let looks: [(String, AgentState, String?, JobView?, [JobView])] = [
+      ("notch-listening", .listening, nil, nil, []),
+      ("notch-thinking", .thinking, nil, nil, []),
+      ("notch-speaking", .speaking, nil, nil, []),
+      ("notch-backup-voice", .speaking, "Can't reach Sarvam. Using your Mac's voice.", nil, []),
+      ("notch-message", .idle, "No microphone yet. Allow it in System Settings.", nil, []),
+      ("notch-robot-waiting", .idle, nil, robots[0], []),
+      ("notch-robots-working", .idle, nil, nil, working),
+    ]
+    for (name, state, message, waiting, busy) in looks {
+      controller.showForSnapshot(state: state, message: message, waiting: waiting, busy: busy)
+      save(Desktop { GlowView(controller: controller, layout: layout) }.frame(width: notchSize.width, height: notchSize.height), name, in: folder)
+    }
+    // The quiet notch with the Clear pill under it, as it looks while widgets are on screen.
+    controller.showForSnapshot(state: .idle, busy: working, canClear: true)
+    save(
+      Desktop {
+        ZStack(alignment: .top) {
+          GlowView(controller: controller, layout: layout)
+          ClearPillView(clear: {}).frame(width: 84, height: 26).padding(.top, layout.size.height + 16)
+        }
+      }.frame(width: notchSize.width, height: notchSize.height), "notch-clear-pill", in: folder)
+    // A walkthrough on step 2: the quiet notch with "Step 2 · Stop" under it.
+    controller.showForSnapshot(state: .idle)
+    save(
+      Desktop {
+        ZStack(alignment: .top) {
+          GlowView(controller: controller, layout: layout)
+          WalkPillView(step: 2, stop: {}).frame(width: WalkPill.size.width, height: WalkPill.size.height)
+            .padding(.top, layout.size.height + 16)
+        }
+      }.frame(width: notchSize.width, height: notchSize.height), "notch-walk-pill", in: folder)
+    save(penMarks, "pen-marks", in: folder)
+    save(tripLayout, "trip-layout", in: folder)
+    renderCanvas(to: folder)
+
+    renderCards(robots, to: folder)
+
+    // Every character in every mood, so the set can be judged side by side.
+    let moods: [JobState] = [.running, .question, .done, .failed, .queued]
+    let sheet = VStack(spacing: 18) {
+      ForEach(0..<8, id: \.self) { color in
+        HStack(spacing: 26) {
+          ForEach(moods, id: \.self) { mood in RobotFace(state: mood, color: color, size: 56) }
+        }
+      }
+    }
+    .padding(28)
+    .background(Color(white: 0.06))
+    save(sheet, "characters", in: folder)
+
+    let builds = LiveWidgetsModel()
+    _ = builds.list.update(
+      LiveWidget(
+        id: "build:jaibhasin/mitra", title: "mitra: Checks", subtitle: "Fix login on Safari", state: .running,
+        rows: [
+          LiveRow(label: "Helper tests", state: .passed, detail: "41 s"),
+          LiveRow(label: "Panel tests", state: .passed, detail: "38 s"),
+          LiveRow(label: "Mac app build and tests", state: .running),
+        ],
+        url: "https://github.com/jaibhasin/mitra/actions/runs/1", startedAt: minutesAgo(1.5), updatedAt: minutesAgo(0)))
+    save(Desktop { LiveCards(model: builds, open: { _ in }, close: { _ in }) }, "build-card", in: folder)
+    SettingsSnapshots.render(to: folder)
+  }
+
+  /// Every card that hangs from the notch, and the docking robot at four moments of its flight.
+  private static func renderCards(_ robots: [JobView], to folder: URL) {
+    func card(_ name: String, _ stage: NotchStage, height: CGFloat? = nil, _ change: (DockModel) -> Void = { _ in }) {
+      let model = DockModel()
+      model.jobs = robots
+      model.stage = stage
+      change(model)
+      save(
+        Desktop { StageView(model: model, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 640, height: height) },
+        name, in: folder)
+    }
+    let mochi = JobView(
+      id: "n", robot: "Mochi", name: "Toothbrush landing page", kind: .coding, state: .running, color: 0, line: "Planning it",
+      place: "Desktop › Toothbrush")
+    for (name, seconds, leaving) in [("flying", 0.45, nil), ("landing", 1.12, nil), ("docked", 3, nil), ("leaving", 6, 0.25)] as [(String, Double, Double?)] {
+      card("robot-\(name)", .arrival(mochi), height: 380) {
+        $0.since = Date().addingTimeInterval(-seconds)
+        $0.leaving = leaving.map { Date().addingTimeInterval(-$0) }
+      }
+    }
+    var done = mochi
+    (done.state, done.line, done.buttons) = (.done, "Built in Toothbrush", [.view, .open, .reveal, .dismiss])
+    card("robot-finished", .news(done))
+    let question = OpenQuestion(text: "Which size do you want?", options: ["27 inch", "32 inch"])
+    card("question", .question(question))
+    card("question-robot", .question(OpenQuestion(text: robots[0].question!.text, options: robots[0].question!.options, robot: robots[0])))
+    let said = [
+      ("Make a landing page for a toothbrush company on my desktop.", "Mochi is building your landing page on the desktop."),
+      ("What's the weather like tonight?", "Clear and cool, about 12 degrees. Take a light jacket."),
+      ("How does an induction motor work?", "Coils in the outer ring make a turning magnetic field. The rotor chases it and never quite catches up."),
+      ("Find me a good monitor.", "Nova is looking into it. Which size do you want?"),
+      ("Open my notes.", ""),
+    ]
+    let entries = said.enumerated().map { i, words in
+      ConversationEntry(
+        id: "\(i)", at: Date().addingTimeInterval(Double(i) * -5400).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)),
+        question: words.0, reply: words.1)
+    }
+    card("home", .home) {
+      $0.jobs = [mochi, robots[2], robots[3]]
+      $0.entries = entries
+    }
+    card("home-robot-open", .home) {
+      $0.jobs = [done, robots[1]]
+      $0.selected = done.id
+      $0.entries = entries
+    }
+    card("home-empty", .home) { $0.jobs = [] }
+    renderClips(to: folder) { card($0, .home, $1) }
+  }
+
+  /// 3D answers in the list: quiet, with the pointer on one, being saved, saved, and opened. The little
+  /// pictures come from MITRA_CLIP's run, if the build did that first. Without it they are cubes.
+  private static func renderClips(to folder: URL, card: (String, (DockModel) -> Void) -> Void) {
+    let made = ProcessInfo.processInfo.environment["MITRA_CLIP_PICTURES"].map { URL(filePath: $0) }
+    let picture = { (name: String) in made.flatMap { NSImage(contentsOf: $0.appending(path: "clip-\(name)-thumb.jpg")) } }
+    let rocketWords =
+      "A rocket engine burns propellants inside a chamber connected to a widening nozzle. Propellant lines feed fuel and "
+      + "oxidizer into the chamber, where ignition starts combustion. Hot, high-pressure gas forms and accelerates as it "
+      + "squeezes through the nozzle throat. Exhaust rushes backward out the nozzle, pushing the rocket forward by equal reaction."
+    let answers: [(String, String, String?, Double)] = [
+      ("How does a rocket engine work?", rocketWords, "rocket", 2),
+      ("What's the weather like tonight?", "Clear and cool, about 12 degrees. Take a light jacket.", nil, 20),
+      ("Show me how the heart pumps blood.", "The heart has four chambers, with upper atria receiving blood and lower ventricles pumping it onward.", "heart", 64),
+      ("How does a key open a lock?", "In a common pin tumbler lock, the key slides into a round plug.", "lock", 130),
+      ("Find me a good monitor.", "Nova is looking into it. Which size do you want?", nil, 1500),
+    ]
+    let entries = answers.enumerated().map { i, words in
+      ConversationEntry(
+        id: "\(i)", at: Date().addingTimeInterval(-60 * words.3).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)),
+        question: words.0, reply: words.1)
+    }
+    func shot(_ name: String, _ change: @escaping (DockModel, ClipItem) -> Void) {
+      let items = answers.enumerated().compactMap { i, words in
+        words.2.map { clip in
+          let item = ClipItem(id: "\(i)", thumbnail: picture(clip))
+          item.title = ["rocket": "Rocket engine", "heart": "How the heart pumps blood"][clip] ?? "How a pin tumbler lock opens"
+          return item
+        }
+      }
+      let library = ClipLibrary()
+      library.showForSnapshot(items)
+      card(name) {
+        $0.entries = entries
+        $0.jobs = [sampleRobots[1]]
+        $0.clips = library
+        change($0, items[0])
+      }
+    }
+    let file = made?.appending(path: "clip-rocket.mp4") ?? URL(filePath: "/tmp/clip.mp4")
+    let poster = NSImage(contentsOf: made?.appending(path: "clip-rocket-poster.jpg") ?? file)
+    shot("home-clips") { _, _ in }
+    shot("home-clips-hover") { model, _ in model.pointedEntry = "0" }
+    shot("home-clips-saving") { model, item in
+      model.pointedEntry = "0"
+      (item.isWanted, item.progress) = (true, 0.62)
+    }
+    shot("home-clips-saved") { _, item in (item.file, item.saved) = (file, file) }
+    shot("home-clip-making") { model, item in
+      model.openEntry = "0"
+      item.progress = 0.38
+    }
+    shot("home-clip-ready") { model, item in
+      model.openEntry = "0"
+      (item.file, item.poster, item.seconds) = (file, poster, 25)
+    }
+    // The fullest the home gets with a clip open. It must stay under DockPanel's 860 points.
+    shot("home-clip-full") { model, item in
+      model.jobs = sampleRobots
+      model.openEntry = "0"
+      (item.file, item.poster, item.seconds) = (file, poster, 25)
+    }
+    shot("home-clip-saved") { model, item in
+      model.openEntry = "0"
+      (item.file, item.poster, item.seconds, item.saved) = (file, poster, 25, file)
+    }
+  }
+
+  // ---- the canvas: Mitra's pen over a made-up desktop ----
+
+  /// A 13-inch MacBook Air screen, in AppKit coordinates.
+  private static let air = CGRect(x: 0, y: 0, width: 1470, height: 956)
+
+  /// A box given from the top left of the screen, as people read it, in AppKit coordinates.
+  private static func top(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
+    CGRect(x: x, y: air.height - y - h, width: w, height: h)
+  }
+
+  /// Three scenes drawn by CanvasPanel.compose, the code the app draws with: a trip with a line
+  /// and a note between its cards, help with a chart on the screen (spotlight, a note, a circled
+  /// button, and a card that keeps clear of the chart), and two products compared.
+  static func renderCanvas(to folder: URL) {
+    let visible = top(0, 33, air.width, air.height - 33)
+
+    // 1. A trip: the first stop joined to the map, and a note on a stop that sells out.
+    let map = top(1050, 53, 400, 230), day1 = top(1050, 295, 400, 300)
+    let stop1 = top(1066, 380, 180, 150), stop2 = top(1254, 380, 180, 150)
+    let day2 = top(634, 53, 400, 300), day3 = top(634, 365, 400, 300)
+    paint(
+      "canvas-trip",
+      backdrop: [.window(top(20, 60, 560, 700), "Safari"), .card(map, "Map", nil), .card(day1, "Day 1  Higashiyama", nil),
+        .tile(stop1, "Kiyomizu-dera", 0), .tile(stop2, "Gion at night", 1), .card(day2, "Day 2  Arashiyama", nil),
+        .card(day3, "Day 3  Fushimi Inari", nil)],
+      items: [
+        .connect("c1", from: "day1.1", to: "map", style: .dotted, note: "start here"),
+        .callout("n1", at: "day1.2", text: "Book ahead"),
+      ],
+      anchors: ["map": map, "day1": day1, "day1.1": stop1, "day1.2": stop2, "day2": day2, "day3": day3],
+      spots: [:], widgets: [map, day1, day2, day3], visible: visible, in: folder)
+
+    // 2. Help with what is on the screen. The chart is kept in view, so the card steps left of it.
+    let chart = top(860, 150, 560, 340), export = top(1320, 96, 100, 30)
+    let card = keptColumnFrame(
+      column: 0, size: CGSize(width: 400, height: 260), in: visible, avoiding: [chart])
+    paint(
+      "canvas-screen",
+      backdrop: [.window(top(20, 45, 1430, 880), "Numbers"), .chart(chart), .button(export, "Export"),
+        .card(card, "Why March dipped", "Two big orders moved to April. The rest of the quarter grew 6%.")],
+      items: [
+        .keep("k1", around: ["chart"]),
+        .spotlight("s1", at: "chart"),
+        .callout("n1", at: "chart", text: "March is the dip"),
+        .circle("g1", around: ["export"]),
+      ],
+      anchors: [:], spots: ["chart": chart, "export": export], widgets: [card], visible: visible, in: folder)
+
+    // A walkthrough's scroll step: an arrow in the middle of the page, where a circle would mislead.
+    let scroll = WalkStep(
+      walkId: "w", step: 2, goal: "Merge it", marks: [ScreenMark(x: 14, y: 50, width: 972, height: 930)], waitFor: .scrollDown)
+    paint(
+      "canvas-walk-scroll", backdrop: [.window(top(20, 45, 1430, 880), "Pull request")], items: [], anchors: [:], spots: [:],
+      widgets: [], marks: scroll.shownMarks, visible: visible, in: folder)
+
+    // 3. Two headphones side by side, a quiet line for what they share and a note on the price.
+    let a = top(634, 53, 400, 420), b = top(1050, 53, 400, 420)
+    paint(
+      "canvas-compare",
+      backdrop: [.window(top(20, 60, 560, 700), "Safari"),
+        .card(a, "Sony WH-1000XM6", "30 h battery · 250 g · $449"), .card(b, "Bose QC Ultra", "30 h battery · 254 g · $399")],
+      items: [
+        .connect("c1", from: "a", to: "b", style: .subtle, note: "same battery"),
+        .callout("n1", at: "b", text: "$50 less"),
+      ],
+      anchors: ["a": a, "b": b], spots: [:], widgets: [a, b], visible: visible, in: folder)
+
+    // 4. Three steps on the screen, numbered in order, as the voice reached the third.
+    let file = top(120, 120, 90, 30), exportItem = top(330, 260, 120, 30), pdf = top(560, 420, 90, 30)
+    paint(
+      "canvas-order",
+      backdrop: [.window(top(60, 60, 900, 640), "Pages"), .button(file, "File"), .button(exportItem, "Export…"),
+        .button(pdf, "PDF")],
+      items: [.order("o1", ["file", "export", "pdf"])],
+      anchors: [:], spots: ["file": file, "export": exportItem, "pdf": pdf], widgets: [], visible: visible,
+      shown: ["o1": 3], in: folder)
+  }
+
+  private enum Backdrop {
+    case window(CGRect, String)
+    case card(CGRect, String, String?)
+    case tile(CGRect, String, Int)
+    case chart(CGRect)
+    case button(CGRect, String)
+  }
+
+  private static func paint(
+    _ name: String, backdrop: [Backdrop], items: [CanvasItem], anchors: [String: CGRect], spots: [String: CGRect],
+    widgets: [CGRect], marks: [ScreenMark] = [], visible: CGRect, shown: [String: Int] = [:], in folder: URL
+  ) {
+    let scale: CGFloat = 2
+    let root = CALayer()
+    root.isGeometryFlipped = true
+    root.frame = CGRect(origin: .zero, size: air.size)
+    let wallpaper = CAGradientLayer()
+    wallpaper.frame = root.bounds
+    wallpaper.colors = [CGColor(srgbRed: 0.30, green: 0.36, blue: 0.55, alpha: 1), CGColor(srgbRed: 0.68, green: 0.56, blue: 0.66, alpha: 1)]
+    root.addSublayer(wallpaper)
+    let flip = { (r: CGRect) in CGRect(x: r.minX, y: air.height - r.maxY, width: r.width, height: r.height) }
+    func text(_ words: String, _ frame: CGRect, size: CGFloat, weight: NSFont.Weight = .regular, gray: CGFloat = 0.1) -> CATextLayer {
+      let layer = CATextLayer()
+      layer.frame = frame
+      layer.contentsScale = scale
+      layer.isWrapped = true
+      layer.string = NSAttributedString(
+        string: words,
+        attributes: [.font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: NSColor(white: gray, alpha: 1)])
+      return layer
+    }
+    for part in backdrop {
+      switch part {
+      case .window(let r, let app):
+        let w = CALayer()
+        w.frame = flip(r)
+        w.backgroundColor = CGColor(gray: 0.98, alpha: 1)
+        w.cornerRadius = 12
+        w.borderWidth = 0.5
+        w.borderColor = CGColor(gray: 0, alpha: 0.2)
+        root.addSublayer(w)
+        let bar = CALayer()
+        bar.frame = CGRect(x: 0, y: 0, width: r.width, height: 40)
+        bar.backgroundColor = CGColor(gray: 0.92, alpha: 1)
+        w.addSublayer(bar)
+        w.addSublayer(text(app, CGRect(x: 80, y: 11, width: 300, height: 20), size: 13, weight: .semibold, gray: 0.35))
+        for i in 0..<14 {
+          let line = CALayer()
+          line.frame = CGRect(x: 32, y: 70 + CGFloat(i) * 30, width: min(r.width - 64, 480) - CGFloat((i * 37) % 120), height: 10)
+          line.backgroundColor = CGColor(gray: 0.84, alpha: 1)
+          line.cornerRadius = 5
+          w.addSublayer(line)
+        }
+      case .card(let r, let title, let body):
+        let c = CALayer()
+        c.frame = flip(r)
+        c.backgroundColor = CGColor(gray: 1, alpha: 0.96)
+        c.cornerRadius = 18
+        c.shadowOpacity = 0.25
+        c.shadowRadius = 14
+        c.shadowOffset = CGSize(width: 0, height: -4)
+        root.addSublayer(c)
+        c.addSublayer(text(title, CGRect(x: 18, y: 16, width: r.width - 36, height: 26), size: 19, weight: .semibold))
+        if let body { c.addSublayer(text(body, CGRect(x: 18, y: 50, width: r.width - 36, height: 80), size: 15, gray: 0.35)) }
+      case .tile(let r, let title, let color):
+        let t = CAGradientLayer()
+        t.frame = flip(r)
+        t.cornerRadius = 12
+        t.masksToBounds = true
+        t.colors = color == 0
+          ? [CGColor(srgbRed: 0.93, green: 0.62, blue: 0.45, alpha: 1), CGColor(srgbRed: 0.75, green: 0.36, blue: 0.32, alpha: 1)]
+          : [CGColor(srgbRed: 0.35, green: 0.38, blue: 0.62, alpha: 1), CGColor(srgbRed: 0.14, green: 0.16, blue: 0.32, alpha: 1)]
+        root.addSublayer(t)
+        t.addSublayer(text(title, CGRect(x: 10, y: r.height - 30, width: r.width - 20, height: 22), size: 14, weight: .semibold, gray: 1))
+      case .chart(let r):
+        let c = CALayer()
+        c.frame = flip(r)
+        c.backgroundColor = CGColor(gray: 1, alpha: 1)
+        c.borderWidth = 1
+        c.borderColor = CGColor(gray: 0, alpha: 0.12)
+        root.addSublayer(c)
+        c.addSublayer(text("Revenue by month", CGRect(x: 16, y: 12, width: 300, height: 22), size: 15, weight: .semibold))
+        let heights: [CGFloat] = [180, 205, 120, 215, 240, 250]
+        for (i, h) in heights.enumerated() {
+          let bar = CALayer()
+          bar.frame = CGRect(x: 40 + CGFloat(i) * 84, y: r.height - 30 - h, width: 52, height: h)
+          bar.backgroundColor = i == 2 ? CGColor(srgbRed: 0.95, green: 0.55, blue: 0.2, alpha: 1) : CGColor(srgbRed: 0.25, green: 0.5, blue: 0.9, alpha: 1)
+          bar.cornerRadius = 4
+          c.addSublayer(bar)
+        }
+      case .button(let r, let title):
+        let btn = CALayer()
+        btn.frame = flip(r)
+        btn.backgroundColor = CGColor(srgbRed: 0.2, green: 0.45, blue: 0.95, alpha: 1)
+        btn.cornerRadius = 7
+        root.addSublayer(btn)
+        btn.addSublayer(text(title, CGRect(x: 0, y: 6, width: r.width, height: 20), size: 14, weight: .semibold, gray: 1))
+        (btn.sublayers?.last as? CATextLayer)?.alignmentMode = .center
+      }
+    }
+    let starts = Dictionary(uniqueKeysWithValues: items.map { ($0.id, CFTimeInterval(0)) })
+    // How long one redraw takes, as when a widget is dragged and the pen follows it every frame.
+    let clock = ContinuousClock()
+    let rounds = 200
+    let spent = clock.measure {
+      for _ in 0..<rounds {
+        _ = CanvasPanel.compose(
+          items: items, spots: spots, anchors: anchors, marks: [], startedAt: starts, shown: shown, screen: air,
+          visible: visible, widgets: widgets, scale: scale, still: true)
+      }
+    }
+    print("PERF \(name) redraw \(String(format: "%.3f", spent / .milliseconds(1) / Double(rounds))) ms")
+    let picture = CanvasPanel.compose(
+      items: items, spots: spots, anchors: anchors, marks: marks.map { ($0, screenRect(for: $0, in: air)) },
+      startedAt: starts, shown: shown, screen: air, visible: visible,
+      widgets: widgets, scale: scale, still: true)
+    for layer in picture.layers { root.addSublayer(layer) }
+
+    let width = Int(air.width * scale)
+    let height = Int(air.height * scale)
+    guard let context = CGContext(
+      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return print("SNAPSHOT-FAILED \(name)") }
+    // render(in:) comes out upside down for a canvas whose 0,0 is the top left, so the picture is
+    // turned over as it is drawn. On screen the window does this itself.
+    context.translateBy(x: 0, y: CGFloat(height))
+    context.scaleBy(x: scale, y: -scale)
+    root.layoutIfNeeded()
+    root.render(in: context)
+    guard let image = context.makeImage(),
+      let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+    else { return print("SNAPSHOT-FAILED \(name)") }
+    write(png, "\(name).png", in: folder)
+  }
+
+  /// Where a four-day trip's parts stand on a 13-inch MacBook Air, worked out by the same layout
+  /// code the app uses. The heights are the ones measured on Jai's Mac for the Kyoto plan.
+  private static var tripLayout: some View {
+    let screen = CGRect(x: 0, y: 0, width: 1470, height: 956 - 33 - 80)  // minus menu bar and Dock
+    var splitter = WidgetSplitter()
+    _ = splitter.ingest("root = Stack([map, d1, d2, d3, d4, weather])")
+    let parts: [(String, CGFloat)] = [("Map", 215), ("Day 1", 234), ("Day 2", 234), ("Day 3", 234), ("Day 4", 234), ("Weather", 160)]
+    let groups = WidgetSplitter.slotGroups(["map", "d1", "d2", "d3", "d4", "weather"])
+    let width = widgetWidth(.large, compact: true, in: screen)
+    var boxes: [(String, CGRect)] = []
+    var index = 0
+    for (column, group) in groups.enumerated() {
+      let height = group.indices.map { parts[index + $0].1 }.reduce(0, +) + CGFloat(group.count - 1) * 12
+      let frame = columnFrame(column: readingColumn(slot: column, of: groups.count), size: CGSize(width: width, height: height), in: screen)
+      var top = screen.maxY - frame.maxY  // flipped for drawing
+      for _ in group {
+        let (name, h) = parts[index]
+        boxes.append((name, CGRect(x: frame.minX, y: top, width: frame.width, height: h)))
+        top += h + 12
+        index += 1
+      }
+    }
+    return ZStack(alignment: .topLeading) {
+      LinearGradient(colors: [Color(white: 0.16), Color(white: 0.05)], startPoint: .top, endPoint: .bottom)
+      ForEach(boxes.indices, id: \.self) { i in
+        let (name, box) = boxes[i]
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+          .fill(Color.white.opacity(0.9))
+          .overlay(Text(name).font(.system(size: 22, weight: .semibold)).foregroundStyle(.black.opacity(0.7)))
+          .frame(width: box.width, height: box.height)
+          .offset(x: box.minX, y: box.minY)
+      }
+    }
+    .frame(width: screen.width, height: screen.height)
+  }
+
+  /// The red pen round a button and an arrow at a link, on a made-up page.
+  private static var penMarks: some View {
+    let button = CGRect(x: 70, y: 70, width: 120, height: 36)
+    let link = CGPoint(x: 330, y: 160)
+    let ink = Color(red: 0.90, green: 0.16, blue: 0.14)
+    let stroke = StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round)
+    let line = { (points: [CGPoint]) in Path { $0.addLines(points) } }
+    let (shaft, head) = PenStroke.arrow(from: CGPoint(x: link.x - 64, y: link.y - 52), to: link, seed: 9)
+    return ZStack(alignment: .topLeading) {
+      Color.white
+      RoundedRectangle(cornerRadius: 8).fill(Color.blue).frame(width: button.width, height: button.height)
+        .overlay(Text("Submit").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white))
+        .offset(x: button.minX, y: button.minY)
+      Text("Read the terms").font(.system(size: 14)).foregroundStyle(.blue).underline()
+        .offset(x: link.x - 20, y: link.y - 9)
+      line(PenStroke.loop(around: button, squareness: 4, seed: 4)).stroke(ink, style: stroke)
+      line(shaft).stroke(ink, style: stroke)
+      line(head).stroke(ink, style: stroke)
+    }
+    .frame(width: 480, height: 230)
+  }
+
+  private static func minutesAgo(_ minutes: Double) -> String {
+    Date().addingTimeInterval(-minutes * 60).formatted(.iso8601)
+  }
+
+  private static var sampleRobots: [JobView] {
+    [
+      JobView(
+        id: "a", robot: "Nova", name: "Find a 27 inch monitor", kind: .research, state: .question, color: 2,
+        line: "Asks: which size?", question: JobQuestion(text: "Two fit your desk. Which size do you want?", options: ["27 inch", "32 inch"])),
+      JobView(id: "b", robot: "Pixel", name: "Fix the login bug", kind: .coding, state: .running, color: 4, line: "Running the tests"),
+      JobView(
+        id: "c", robot: "Mochi", name: "Read the OpenUI docs", kind: .research, state: .done, color: 0, line: "Done in 3 min",
+        summary: "OpenUI renders a reply as it streams.", buttons: [.dismiss]),
+      JobView(id: "d", robot: "Bolt", name: "Compare two flights", kind: .research, state: .failed, color: 3, line: "Couldn't reach the airline"),
+      JobView(id: "e", robot: "Juno", name: "Tidy the desktop", kind: .research, state: .queued, color: 4, line: "Waiting for a free slot"),
+    ]
+  }
+
+  /// A plain desktop behind the part, so its glow and shadow show as they would on a real screen.
+  private struct Desktop<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+      content
+        .padding(.bottom, 24)
+        .background(
+          LinearGradient(colors: [Color(red: 0.36, green: 0.42, blue: 0.62), Color(red: 0.72, green: 0.6, blue: 0.7)], startPoint: .top, endPoint: .bottom))
+    }
+  }
+
+  private static func save(_ view: some View, _ name: String, in folder: URL) {
+    let renderer = ImageRenderer(content: view)
+    renderer.scale = 2
+    guard let image = renderer.cgImage else { return print("SNAPSHOT-FAILED \(name)") }
+    let bitmap = NSBitmapImageRep(cgImage: image)
+    guard let png = bitmap.representation(using: .png, properties: [:]) else { return print("SNAPSHOT-FAILED \(name)") }
+    write(png, "\(name).png", in: folder)
+  }
+
+  /// Saves the picture, and prints it to the build's log too (see the top of this file).
+  static func write(_ png: Data, _ file: String, in folder: URL) {
+    try? png.write(to: folder.appending(path: file))
+    print("SNAPSHOT-BEGIN \(file)")
+    let text = png.base64EncodedString()
+    var start = text.startIndex
+    while start < text.endIndex {
+      let end = text.index(start, offsetBy: 8000, limitedBy: text.endIndex) ?? text.endIndex
+      print("SNAPSHOT \(text[start..<end])")
+      start = end
+    }
+    print("SNAPSHOT-END")
+  }
+}

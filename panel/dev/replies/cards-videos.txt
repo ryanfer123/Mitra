@@ -1,0 +1,5 @@
+Here are two videos that explain it.
+root = Stack([v1, v2])
+v1 = Video(20, "How a CPU works, explained simply", "Some Channel", "4:05")
+@photo 20 blue
+v2 = Video(21, "Inside a data centre", "Another Channel", null)

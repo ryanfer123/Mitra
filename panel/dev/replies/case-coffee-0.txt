@@ -1,0 +1,4 @@
+Blue Tokai is closest, about a nine-minute walk.
+root = Stack([Map(4), Place(1, "Blue Tokai Coffee", "MG Road, Camp", "650 m", 9, 4, 1), Place(2, "Third Wave Coffee", "Galleria Market", "2.4 km", null, 8, 2), Place(3, "Starbucks", "Ambience Mall", "3.9 km", null, 13, 3)])
+Third Wave and Starbucks are farther options.
+@photo 4 map

@@ -1,0 +1,1327 @@
+/* style.css: how the panel's page looks.
+   Fits in: copied to dist/ by build.mjs and loaded by index.html. The 3D renderer brings its own
+   "hand-drawn paper" theme; here we re-colour it with its CSS variables and a few overrides so the
+   page looks like a quiet part of the Mac: system font, see-through background (the panel behind
+   it is macOS glass), light and dark mode. The renderer adds its <style> AFTER ours, so rules that
+   must win start with `body` (higher priority) or use !important. */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden; /* never scroll: the figure fills the panel */
+  background: transparent; /* lets the glass behind the web view show through */
+}
+
+body {
+  box-sizing: border-box;
+  /* Zero body padding: each floating widget supplies its own outer padding for crisp drop shadows. */
+  padding-top: 0;
+  font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stage {
+  height: 100%;
+}
+
+/* ---------- colours: the renderer's variables, light first ---------- */
+body .openui-three-root {
+  --oui3-bg: transparent;
+  --oui3-paper: #fcfaf4; /* warm paper for sketches and labels */
+  --oui3-ink: #1d1d1f; /* outlines and label text */
+  --oui3-ink-soft: #6e6e73; /* the title */
+  --oui3-grid: rgba(80, 110, 140, 0.14); /* subtle grid paper for Paper sketches */
+  --oui3-font-hand: "Patrick Hand", "Chalkboard SE", "Bradley Hand", "Marker Felt", cursive;
+  --oui3-font-ui: -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --oui3-sky: #8ec5f2;
+  --oui3-mint: #8fdcb6;
+  --oui3-peach: #f7b894;
+  --oui3-lilac: #c6b4ee;
+  --oui3-lemon: #f5dc7f;
+  --oui3-gap: 0px;
+  --oui3-shadow: 0 2px 0 rgba(0, 0, 0, 0.06), 0 6px 18px rgba(0, 0, 0, 0.10);
+}
+
+@media (prefers-color-scheme: dark) {
+  body .openui-three-root {
+    --oui3-paper: #282a30;
+    --oui3-ink: #f2f2f4;
+    --oui3-ink-soft: #a1a1a8;
+    --oui3-grid: rgba(180, 200, 225, 0.12);
+    --oui3-sky: #3f78a8;
+    --oui3-mint: #3f8a68;
+    --oui3-peach: #a8694a;
+    --oui3-lilac: #7560a8;
+    --oui3-lemon: #a89030;
+    --oui3-shadow: 0 2px 0 rgba(0, 0, 0, 0.25), 0 8px 22px rgba(0, 0, 0, 0.28);
+  }
+}
+
+/* ---------- layout: floating transparent windows with room around them for shadows ---------- */
+/* The renderer's tree is: .openui-three-root > .oui3-stack > figure > (title, viewport). */
+body .openui-three-root {
+  height: 100%;
+  padding: 16px 18px 24px;
+}
+
+body .oui3-stack {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+body .oui3-figure {
+  position: relative; /* its zoom buttons (.fv-zoom) are placed from its corner */
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--fv-line);
+  border-radius: 18px;
+  background: var(--fv-surface);
+  box-shadow: var(--fv-float-shadow);
+  overflow: hidden;
+}
+
+/* The renderer writes an inline `height: 360px` (or whatever the AI asked) on the viewport on every
+   update. A rule marked !important beats an inline style, so the viewport always fills the space. */
+body .oui3-figure-viewport {
+  flex: 1 1 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+/* ---------- + and - on a 3D figure (src/zoom.ts) ---------- */
+.fv-zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  /* The 3D picture is one canvas laid over the page, with the labels one layer above it. Go one higher. */
+  z-index: calc(var(--oui3-canvas-z, 10) + 2);
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--fv-line);
+  border-radius: 9px;
+  background: var(--fv-surface);
+}
+.fv-zoom button {
+  appearance: none;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--oui3-ink);
+  font: 500 16px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.fv-zoom button + button { border-left: 1px solid var(--fv-line); }
+.fv-zoom button:hover { background: var(--fv-surface-hover); }
+.fv-zoom button:focus-visible { outline: 2px solid var(--fv-blue, #0a84ff); outline-offset: -2px; }
+/* The figure can't be moved while Mitra is still drawing it, so don't offer it yet. */
+.oui3-streaming .fv-zoom { display: none; }
+
+.fv-zoom .zoom-reset {
+  width: 46px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The authored planet scene owns the entire window. */
+body.planet .oui3-figure {
+  --oui3-ink: #f8faff;
+  --oui3-paper: #192131;
+  --oui3-font-hand: var(--oui3-font-ui);
+  --fv-surface: #ffffff0d;
+  --fv-surface-hover: #ffffff17;
+  --fv-line: #ffffff20;
+  padding-bottom: 90px;
+  background:
+    radial-gradient(circle at 30% 65%, #fff8 0.6px, transparent 1px) 0 0 / 113px 73px,
+    radial-gradient(circle at 60% 22%, #accafa80 0.7px, transparent 1.2px) 0 0 / 79px 133px,
+    radial-gradient(circle at 18% 27%, #fdf5e53d 0.5px, transparent 1px) 0 0 / 53px 47px,
+    radial-gradient(ellipse at 48% 45%, #3b3140, transparent 46%),
+    linear-gradient(145deg, #182639, #0a0e1a 72%);
+}
+body.planet .oui3-figure-title {
+  color: white;
+  font: 600 18px/1.2 system-ui;
+  padding: 18px 24px 0;
+}
+body.planet .fv-zoom { bottom: 17px; right: 20px; }
+#lesson:not([hidden]) {
+  position: fixed;
+  z-index: 100;
+  bottom: 41px;
+  left: 39px;
+  right: 39px;
+  color: #f3f5fb;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 6px;
+  pointer-events: none;
+}
+#caption { flex-basis: 100%; font: 500 14px/1.4 system-ui; }
+#lesson button {
+  pointer-events: auto;
+  color: #bbc3d3;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font: 600 12px system-ui;
+  height: 28px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+#lesson button[aria-pressed=true] { color: white; background: #ffffff16; }
+#lesson #playback { color: #22190e; background: #ffbc82; min-width: 80px; margin-right: 6px; }
+#lesson button:hover { background: #ffffff25; filter: brightness(1.12); }
+
+/* A small, quiet title instead of a ruled grid-paper bar. */
+body .oui3-figure-title {
+  flex: none;
+  padding: 0 12px 2px;
+  border: 0;
+  background: none;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--oui3-ink-soft);
+}
+
+/* Keep figure titles readable over both light and dark desktop content. */
+body:not(.planet) .openui-three-root .oui3-figure {
+  background: radial-gradient(ellipse at center, #313746, #151822);
+}
+body .openui-three-root .oui3-figure-title {
+  color: #f4f5fb;
+  padding: 12px 16px 4px;
+  font: 600 14px/1.3 -apple-system, system-ui, sans-serif;
+}
+
+/* A direct Figure root fills the window just like a single Figure in a Stack. */
+#stage .openui-three-root > .oui3-figure:only-child {
+  height: 100%;
+  background: radial-gradient(ellipse at 48% 40%, #324253, #121824);
+}
+#stage .openui-three-root > .oui3-figure:only-child .oui3-figure-viewport {
+  flex: 1 1 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+/* ---------- labels: at most 104 px wide, two lines, never cut off ---------- */
+/* The renderer keeps 110 px free beside the figure for labels, so a 104 px label always fits.
+   `width: max-content` matters: without it a label placed to the right of its anchor collapses to
+   one word per line. */
+body .oui3-label-tag {
+  width: max-content;
+  max-width: 104px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.25;
+  padding: 2px 7px;
+  border-width: 1px;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  /* Show at most two lines; a third would end in "…". */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+body .oui3-label-tag[data-tone] {
+  border-width: 1px;
+  border-left-width: 4px; /* the coloured stripe */
+  padding: 2px 7px 2px 6px;
+}
+
+body .oui3-label-line line {
+  stroke-width: 1.25;
+}
+
+/* ---------- the guide cursor (moved by src/guide.ts): an arrow, its sparkles and a ripple ---------- */
+#guide {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 1000; /* above the labels and the 3D canvas */
+  pointer-events: none; /* clicks pass straight through to the figure */
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+/* The arrow's tip is the point it shows, so it turns and bounces around its tip. */
+#guide svg {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 40px;
+  height: 44px;
+  overflow: visible;
+  transform-origin: 4px 4px;
+  transform: rotate(var(--lean, 0deg));
+  filter: drop-shadow(0 0 7px rgba(86, 110, 255, 0.75)) drop-shadow(0 3px 5px rgba(20, 20, 70, 0.35));
+}
+/* It arrived: a small happy bounce, and a ring that spreads from the tip. */
+#guide.here svg {
+  animation: guide-bounce 420ms ease-out;
+}
+#guide::before {
+  content: "";
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid #6d7bff;
+  opacity: 0;
+}
+#guide.here::before {
+  animation: guide-ring 620ms ease-out;
+}
+@keyframes guide-bounce {
+  30% { transform: rotate(0deg) scale(0.8); }
+  60% { transform: rotate(0deg) scale(1.14); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+@keyframes guide-ring {
+  from { opacity: 0.9; transform: scale(0.15); }
+  to { opacity: 0; transform: scale(1.25); }
+}
+/* One sparkle of the trail. guide.ts puts it where the arrow was; it falls a little and disappears. */
+.guide-spark {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  z-index: 999;
+  pointer-events: none;
+  background: var(--spark, #7c8cff);
+  /* a star with four points */
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  animation: guide-spark 850ms ease-out forwards;
+}
+@keyframes guide-spark {
+  from { opacity: 1; transform: translate(var(--x), var(--y)) scale(var(--size)) rotate(0deg); }
+  55% { opacity: 1; }
+  to { opacity: 0; transform: translate(calc(var(--x) + var(--dx)), calc(var(--y) + 18px)) scale(0.2) rotate(120deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #guide.here svg,
+  #guide.here::before {
+    animation: none;
+  }
+}
+
+/* =====================================================================================
+   Cards and plain pages (no 3D figure): news, videos, places, maps, weather, tables, number boxes.
+   Fits in: src/cards.ts builds the `.fv-*` elements; the renderer builds `.oui3-*` ones (Stack,
+   Card, Table, Metric, Tag, Text). Everything that restyles a renderer part is scoped to pages
+   WITHOUT a figure, so a page with a 3D figure looks and behaves exactly as it did before.
+   ===================================================================================== */
+
+/* Colours for floating widgets, light first. No grey window sits behind them, so surfaces are crisp and nearly opaque. */
+body .openui-three-root {
+  --fv-surface: rgba(252, 250, 246, 0.96);
+  --fv-surface-hover: rgba(255, 254, 251, 0.99);
+  --fv-line: color-mix(in srgb, var(--oui3-ink) 13%, transparent);
+  --fv-line-soft: color-mix(in srgb, var(--oui3-ink) 8%, transparent);
+  --fv-photo-bg: color-mix(in srgb, var(--oui3-ink) 9%, transparent);
+  --fv-blue: #0a84ff;
+  --fv-float-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.10);
+}
+@media (prefers-color-scheme: dark) {
+  body .openui-three-root {
+    --fv-surface: rgba(32, 34, 40, 0.95);
+    --fv-surface-hover: rgba(42, 45, 52, 0.98);
+    --fv-float-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);
+  }
+}
+
+/* ---------- the page itself: auto-sized with shadow room around floating widgets ---------- */
+/* Only a lone top-level 3D Figure locks to 100% height; sketches, cards, Tabs and mixed pages scroll. */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) {
+  --oui3-gap: 10px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 18px 24px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* Every stack is as tall as its content. (The pure-figure rule above stretches stacks to 100%.) */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack {
+  height: auto;
+  flex: none;
+  flex-direction: column;
+}
+
+/* A row of boxes sits side by side, equal widths, and is only as tall as its tallest box. */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack--row {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+/* Inside a mixed page or Tabs, give a 3D Figure a comfortable fixed height so it never collapses. */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-figure {
+  flex: none;
+  border: 1px solid var(--fv-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--oui3-paper) 55%, transparent);
+  overflow: hidden;
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-figure-viewport {
+  flex: none !important;
+  height: 340px !important;
+  min-height: 260px !important;
+}
+
+/* ---------- our cards ---------- */
+.fv-card {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--fv-line);
+  border-radius: 12px;
+  background: var(--fv-surface);
+  color: var(--oui3-ink);
+  box-shadow: var(--fv-float-shadow);
+  cursor: pointer;
+  /* Clickable even while the answer is still arriving: the renderer only blocks `.oui3-interactive`. */
+  pointer-events: auto;
+  outline: none;
+  transition: background 120ms ease-out, box-shadow 120ms ease-out;
+}
+.fv-card:hover {
+  background: var(--fv-surface-hover);
+}
+.fv-card:focus-visible {
+  box-shadow: 0 0 0 2px var(--fv-blue);
+}
+
+/* The newest card: a short, soft blue ring (src/cards.ts adds .fv-new and removes it after 1.5 s). */
+.fv-new {
+  animation: fv-ring 1.5s ease-out forwards;
+}
+@keyframes fv-ring {
+  from { box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.5), 0 0 14px 2px rgba(10, 132, 255, 0.3); }
+  to { box-shadow: 0 0 0 3px rgba(10, 132, 255, 0), 0 0 14px 2px rgba(10, 132, 255, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No fading: the ring just stays for the 1.5 s, then goes. */
+  .fv-new {
+    animation: none;
+    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.45);
+  }
+  .fv-card {
+    transition: none;
+  }
+}
+
+.fv-body {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  justify-content: center;
+}
+.fv-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.fv-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  opacity: 0.8;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.fv-meta {
+  font-size: 11px;
+  color: var(--oui3-ink-soft);
+}
+[hidden].fv-title, [hidden].fv-text, [hidden].fv-fact-label, [hidden].fv-fact-note, [hidden].fv-day-about, [hidden].fv-meta, [hidden].fv-length, [hidden].fv-address,
+[hidden].fv-trips, [hidden].fv-pin, [hidden].fv-map-title, [hidden].fv-days, [hidden].fv-w-words,
+[hidden].fv-w-feels, [hidden].fv-w-range, [hidden].fv-w-rain {
+  display: none; /* `display` above would otherwise win over the hidden attribute */
+}
+
+/* ---------- photos: 104 x 72 on the left of a place ---------- */
+.fv-photo {
+  display: none;
+  flex: none;
+  width: 104px;
+  height: 72px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--fv-photo-bg);
+}
+.fv-place.has-photo .fv-photo {
+  display: block;
+}
+
+/* ---------- video: a thumbnail that is always there, grey until its picture arrives ---------- */
+.fv-thumb {
+  position: relative;
+  flex: none;
+  width: 128px;
+  height: 72px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--fv-photo-bg);
+}
+.fv-thumb .fv-photo,
+.fv-video.has-photo .fv-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.fv-video:not(.has-photo) .fv-photo {
+  display: none;
+}
+.fv-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  display: grid;
+  place-items: center;
+}
+.fv-play svg {
+  margin-left: 2px; /* a triangle looks centred a little right of its box */
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.fv-length {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- place ---------- */
+.fv-place {
+  box-shadow: var(--oui3-shadow);
+  padding: 12px 14px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--fv-surface-hover) 95%, transparent), var(--fv-surface));
+}
+.fv-address {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.78;
+  overflow-wrap: anywhere;
+}
+.fv-trips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.fv-trip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--oui3-ink) 7%, transparent);
+  color: var(--oui3-ink);
+}
+.fv-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--fv-blue);
+}
+
+/* ---------- map: 420 x 300 of grey, with a pin, until the picture arrives ---------- */
+.fv-place-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fv-pin {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #ff383c; /* the pins on the map */
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.fv-map {
+  display: block;
+  width: 100%;
+  aspect-ratio: 696 / 300; /* the shape of the picture that PlaceFinder.swift draws */
+  padding: 0;
+  overflow: hidden;
+  background: var(--fv-photo-bg);
+}
+.fv-map-pin {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 500 13px/1.3 system-ui, sans-serif;
+  color: var(--oui3-ink);
+}
+.fv-map.has-photo .fv-map-pin {
+  display: none;
+}
+.fv-map .fv-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.fv-map.has-photo .fv-photo {
+  display: block;
+}
+.fv-map-title {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  max-width: calc(100% - 16px);
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--oui3-paper) 88%, transparent);
+  border: 1px solid var(--fv-line);
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- weather ---------- */
+.fv-weather {
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-color: color-mix(in srgb, #5aa4f5 30%, var(--fv-line));
+  background:
+    radial-gradient(circle at 88% -10%, color-mix(in srgb, #7cc2ff 34%, transparent), transparent 55%),
+    linear-gradient(155deg, color-mix(in srgb, #4b8fe8 18%, var(--fv-surface)), var(--fv-surface) 62%);
+  box-shadow: var(--oui3-shadow);
+}
+@media (prefers-color-scheme: dark) {
+  .fv-weather {
+    border-color: color-mix(in srgb, #6bb0ff 28%, var(--fv-line));
+    background:
+      radial-gradient(circle at 88% -10%, color-mix(in srgb, #3a7bd5 34%, transparent), transparent 55%),
+      linear-gradient(155deg, color-mix(in srgb, #1f3c68 48%, var(--fv-surface)), var(--fv-surface) 65%);
+  }
+}
+.fv-w-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+.fv-w-place {
+  font-size: 14px;
+  font-weight: 600;
+}
+.fv-w-nowrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0;
+}
+.fv-w-now {
+  font-size: 44px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.fv-w-unit {
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  margin-left: 1px;
+  vertical-align: top;
+  position: relative;
+  top: 4px;
+  color: var(--oui3-ink-soft);
+}
+.fv-w-words {
+  font-size: 13px;
+}
+.fv-w-right {
+  text-align: right;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--oui3-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.fv-w-feels {
+  color: var(--oui3-ink);
+}
+.fv-days {
+  display: flex;
+  flex-wrap: wrap; /* a narrow panel wraps the days onto a second row */
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--fv-line);
+}
+.fv-day {
+  flex: 1 1 76px;
+  max-width: 108px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 2px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fv-day-name {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--oui3-ink-soft);
+}
+.fv-day-high {
+  font-size: 13px;
+  font-weight: 600;
+}
+.fv-day-low {
+  color: var(--oui3-ink-soft);
+}
+.fv-day-rain {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 14px; /* days without rain keep the same height, so the rows line up */
+  font-size: 10.5px;
+  color: #2f7fd3;
+}
+.fv-credit {
+  font-size: 10px;
+  color: var(--oui3-ink-soft);
+  opacity: 0.8;
+}
+
+/* ---------- the little drawn icons ---------- */
+.fv-icon {
+  flex: none;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+.fv-i-weather {
+  stroke-width: 1.9;
+}
+.fv-i-line {
+  stroke-width: 1.5;
+  stroke: currentColor;
+  color: var(--oui3-ink-soft);
+}
+.fv-i-wheel {
+  fill: currentColor;
+}
+.fv-map-pin .fv-icon {
+  stroke: color-mix(in srgb, var(--oui3-ink) 35%, transparent);
+  stroke-width: 1.2;
+}
+.fv-i-sun { stroke: #f2a516; }
+.fv-i-sun.fv-i-fill { fill: color-mix(in srgb, #ffd35c 55%, transparent); }
+.fv-i-cloud { stroke: #8a95aa; fill: color-mix(in srgb, #ffffff 70%, transparent); }
+.fv-i-rain { stroke: #3f94e8; }
+.fv-i-rain.fv-i-fill { fill: color-mix(in srgb, #3f94e8 35%, transparent); }
+.fv-i-snow { stroke: #79aee0; }
+.fv-i-snow.fv-i-fill { fill: #bcdcf7; }
+.fv-i-fog { stroke: #98a2b3; }
+.fv-i-moon { stroke: #7c82d6; fill: color-mix(in srgb, #b9bdf5 45%, transparent); }
+.fv-i-bolt { stroke: #f2a516; fill: color-mix(in srgb, #ffd35c 80%, transparent); }
+@media (prefers-color-scheme: dark) {
+  body .openui-three-root { --fv-blue: #4ea1ff; } /* a lighter blue reads better on dark glass */
+  .fv-i-cloud { stroke: #aab4c8; fill: color-mix(in srgb, #ffffff 14%, transparent); }
+  .fv-i-rain { stroke: #6db3f5; }
+  .fv-i-moon { stroke: #aeb3f5; }
+  .fv-day-rain { color: #6db3f5; }
+}
+
+/* ---------- Paper sketches, handwritten notes, badges and Tabs ---------- */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-paper {
+  flex: none;
+  width: 100%;
+  border: 1.5px solid color-mix(in srgb, var(--oui3-ink) 28%, transparent);
+  border-radius: 14px;
+  background-color: var(--fv-surface);
+  box-shadow: var(--fv-float-shadow);
+  font-family: var(--oui3-font-hand);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-paper-title {
+  padding: 6px 14px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--oui3-ink-soft);
+  background: color-mix(in srgb, var(--oui3-paper) 88%, transparent);
+  border-bottom: 1px solid var(--fv-line);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-paper-heading {
+  padding: 12px 16px 2px;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--oui3-ink);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-node-text,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-sketch-text,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-note,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-badge {
+  font-family: var(--oui3-font-hand);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-note {
+  border-radius: 6px;
+  box-shadow: var(--oui3-shadow);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tabs {
+  flex: none;
+  gap: 0;
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tab-bar {
+  display: inline-flex;
+  align-self: flex-start;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--fv-line);
+  background: color-mix(in srgb, var(--oui3-ink) 6%, transparent);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tab {
+  font-family: var(--oui3-font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--oui3-ink-soft);
+  pointer-events: auto; /* stay clickable while streaming */
+  cursor: pointer;
+  transition: background 120ms ease-out, color 120ms ease-out;
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tab--active {
+  top: 0;
+  color: var(--oui3-ink);
+  background: var(--oui3-paper);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tab-panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  gap: var(--oui3-gap);
+}
+
+/* ---------- the renderer's own boxes, restyled to match (non-lone-figure pages) ---------- */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-metric,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table-wrap {
+  flex: none;
+  border: 1px solid var(--fv-line);
+  border-radius: 14px;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--fv-surface-hover) 96%, transparent), var(--fv-surface));
+  box-shadow: var(--fv-float-shadow);
+}
+/* In a row, boxes share the width, and one that wraps onto its own line fills that line. */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack--row > .oui3-card,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack--row > .oui3-metric,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack--row > .oui3-table-wrap {
+  flex: 1 1 240px;
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card {
+  padding: 14px 16px;
+  gap: 9px;
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card-title {
+  font: 650 14.5px/1.25 var(--oui3-font-ui);
+  letter-spacing: -0.01em;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--fv-line-soft);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-text {
+  font-size: 13px;
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-text--heading {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+/* Number boxes: a small grey label over a big number. */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-metric {
+  padding: 12px 16px;
+  gap: 3px;
+  border-top: 3px solid color-mix(in srgb, var(--fv-blue) 60%, transparent);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-metric-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--oui3-ink-soft);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-metric-value {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+/* Tables: thin solid lines (the renderer draws dashed ones with a more specific rule, so the
+   selectors below repeat its shape). */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table {
+  font-size: 13px;
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table th,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table td {
+  padding: 8px 14px;
+  border: 0;
+  vertical-align: middle;
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table th {
+  background: color-mix(in srgb, var(--oui3-ink) 4%, transparent);
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--oui3-ink-soft);
+  border-bottom: 1px solid var(--fv-line);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table tbody tr + tr td {
+  border-top: 1px solid var(--fv-line-soft);
+}
+
+/* Tags: small soft pills. */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tag {
+  border: 0;
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.7;
+  background: color-mix(in srgb, var(--oui3-ink) 9%, transparent);
+  color: var(--oui3-ink-soft);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tag--green {
+  background: color-mix(in srgb, #34c759 22%, transparent);
+  color: color-mix(in srgb, #1f9d45 85%, var(--oui3-ink));
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tag--red {
+  background: color-mix(in srgb, #ff453a 20%, transparent);
+  color: color-mix(in srgb, #d92d20 85%, var(--oui3-ink));
+}
+
+/* =====================================================================================
+   News: one big story, then tiles in two columns. Each card's background is its own photo, large and
+   blurred, so the colours always fit. (News photos are only about 200 px wide, so stretching the photo
+   itself over the panel would look bad.) Without a photo, the source's name gives the colour.
+   ===================================================================================== */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-news),
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-fact) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* Anything else between them, such as a table, keeps the full width. */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-news) > :not(.fv-news):not(.fv-fact),
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-fact) > :not(.fv-news):not(.fv-fact) {
+  grid-column: 1 / -1;
+}
+.fv-news {
+  --fv-hue: 220;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  clip-path: inset(0 round 14px); /* the blurred photo ignores border-radius in Safari */
+  align-items: center;
+  border: 0;
+  border-radius: 14px;
+  padding: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, hsl(var(--fv-hue) 48% 38%), hsl(calc(var(--fv-hue) + 45) 52% 24%));
+}
+.fv-news:hover {
+  background: linear-gradient(135deg, hsl(var(--fv-hue) 48% 42%), hsl(calc(var(--fv-hue) + 45) 52% 28%));
+}
+.fv-glow {
+  display: none;
+  position: absolute;
+  inset: -40px; /* past the edges, so the blur has no pale border */
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  /* Dark enough for white words on any photo. */
+  filter: blur(26px) saturate(1.7) brightness(0.48);
+}
+.fv-news.has-photo .fv-glow,
+.fv-news.has-photo .fv-photo {
+  display: block;
+}
+.fv-news .fv-body,
+.fv-news .fv-photo {
+  position: relative; /* above the glow */
+}
+.fv-news .fv-photo {
+  width: 200px;
+  height: 138px;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  transition: transform 180ms ease-out;
+}
+.fv-news:hover .fv-photo {
+  transform: scale(1.03);
+}
+.fv-news .fv-body {
+  gap: 7px;
+  padding: 6px 6px 6px 8px;
+}
+.fv-news .fv-meta {
+  align-self: flex-start;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fv-news .fv-title {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.18;
+  -webkit-line-clamp: 3;
+}
+/* Beside a photo the headline has half the width, so it is a little smaller and may take a fourth line. */
+.fv-news.has-photo .fv-title {
+  font-size: 18px;
+  -webkit-line-clamp: 4;
+}
+.fv-news .fv-text {
+  opacity: 0.88;
+}
+/* Every story after the first is a tile. */
+.fv-news ~ .fv-news {
+  grid-column: auto;
+  min-height: 92px;
+  padding: 9px;
+}
+.fv-news ~ .fv-news .fv-title {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.fv-news ~ .fv-news .fv-text {
+  display: none;
+}
+.fv-news ~ .fv-news .fv-photo {
+  width: 92px;
+  height: 74px;
+}
+.fv-news ~ .fv-news .fv-body {
+  gap: 5px;
+  padding: 0 0 0 3px;
+}
+.fv-news ~ .fv-news .fv-meta {
+  font-size: 10px;
+  padding: 1px 7px;
+}
+/* The last tile fills the row when it has no neighbour. */
+.fv-news:nth-child(even of .fv-news):not(:has(~ .fv-news)) {
+  grid-column: 1 / -1;
+}
+
+/* ---------- Fact: one big number, in a colour of its own ---------- */
+.fv-tile {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  border-radius: 14px;
+  box-shadow: var(--fv-float-shadow);
+}
+/* Nested cards inside a Card share the outer card's elevation instead of doubling dark shadows. */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card .fv-card,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card .fv-tile,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card .oui3-metric,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card .oui3-table-wrap {
+  box-shadow: var(--oui3-shadow);
+}
+/* Slim hero news photo when sitting inside a narrow corner widget window. */
+@media (max-width: 470px) {
+  .fv-news .fv-photo {
+    width: 126px;
+    height: 92px;
+  }
+  .fv-news .fv-title {
+    font-size: 16.5px;
+  }
+}
+.fv-fact {
+  --a: #2f7bff;
+  --b: #7a5cff;
+  padding: 14px 16px 13px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--a), var(--b));
+  overflow: hidden;
+}
+/* Exactly three fit in one row. */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-fact:nth-child(3 of .fv-fact)):not(:has(> .fv-fact:nth-child(4 of .fv-fact))) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* Otherwise an odd one at the end fills the row. */
+.fv-fact:nth-child(odd of .fv-fact):not(:nth-child(3 of .fv-fact)):not(:has(~ .fv-fact)) {
+  grid-column: 1 / -1;
+}
+.fv-fact:nth-child(4n + 2 of .fv-fact) { --a: #0b8f86; --b: #2473c8; }
+.fv-fact:nth-child(4n + 3 of .fv-fact) { --a: #c2410c; --b: #be2f6b; }
+.fv-fact:nth-child(4n + 4 of .fv-fact) { --a: #7c3aed; --b: #c02685; }
+.fv-fact::after { /* a soft round light in the corner */
+  content: "";
+  position: absolute;
+  right: -34px;
+  top: -44px;
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.13);
+}
+.fv-fact-label {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.92;
+}
+.fv-fact-value {
+  margin: 2px 0 1px;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.fv-fact-value.fv-long {
+  font-size: 23px;
+}
+.fv-fact-note {
+  font-size: 12px;
+  opacity: 0.88;
+}
+
+/* ---------- Day: one day of a trip, with a photo for every stop ---------- */
+.fv-trip-day {
+  --day: #e5484d;
+  flex: none;
+  padding: 12px;
+  border: 1px solid var(--fv-line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--day) 13%, var(--fv-surface)), var(--fv-surface) 60%);
+  color: var(--oui3-ink);
+}
+.fv-trip-day[data-color="1"] { --day: #0b8f86; }
+.fv-trip-day[data-color="2"] { --day: #7c5cf0; }
+.fv-trip-day[data-color="3"] { --day: #d06a00; }
+.fv-trip-day[data-color="4"] { --day: #2f7bff; }
+.fv-day-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 10px;
+}
+.fv-day-badge {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: var(--day);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+}
+.fv-day-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.fv-day-about {
+  margin: 1px 0 0;
+  font-size: 12px;
+  color: var(--oui3-ink-soft);
+}
+.fv-stops {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.fv-stop {
+  border-radius: 11px;
+  outline: none;
+}
+.fv-stop[role="link"] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.fv-stop-picture {
+  position: relative;
+  height: 142px;
+  border-radius: 11px;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--day) 78%, #fff), color-mix(in srgb, var(--day) 72%, #000));
+}
+.fv-stop:focus-visible .fv-stop-picture {
+  box-shadow: 0 0 0 2px var(--fv-blue);
+}
+.fv-stop svg {
+  stroke: #fff;
+}
+.fv-stop-art {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  opacity: 0.5;
+}
+.fv-stop .fv-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  transition: transform 260ms ease-out;
+}
+.fv-stop.has-photo .fv-photo {
+  display: block;
+}
+.fv-stop.has-photo:hover .fv-photo {
+  transform: scale(1.06);
+}
+.fv-stop-when,
+.fv-stop-pin {
+  position: absolute;
+  top: 7px;
+}
+.fv-stop-when {
+  left: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.5);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.fv-stop-pin {
+  right: 7px;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.fv-stop-name {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 26px 10px 8px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.fv-stop-tip {
+  padding: 5px 3px 0;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--oui3-ink-soft);
+}
+.fv-trip-day .fv-credit {
+  display: none;
+  margin-top: 7px;
+}
+/* Once, under the last day. */
+.fv-trip-day:has(.has-photo):not(:has(~ .fv-trip-day)) .fv-credit {
+  display: block;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fv-news .fv-photo,
+  .fv-stop .fv-photo {
+    transition: none;
+  }
+}
+
+.mitra-ink {
+  position: fixed; inset: 0; width: 100%; height: 100%; z-index: 99990;
+  pointer-events: none; fill: none; stroke: #ffac63; stroke-width: 3px;
+  stroke-linejoin: round; stroke-linecap: round;
+  filter: drop-shadow(0 1px 2px #55260788);
+}
+.mitra-ink.drawing { pointer-events: all; touch-action: none; cursor: crosshair; }
+.mitra-chosen { outline: 3px solid #ffac63 !important; outline-offset: 3px; }
+.mitra-target {
+  position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+  max-width: 75%; z-index: 99991; pointer-events: none; text-align: center;
+  border: 1px solid #ffb47966; border-radius: 14px; padding: 6px 12px;
+  color: #ffd2a8; background: #211d1bf5; font: 550 12px/1.3 system-ui;
+}

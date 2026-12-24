@@ -1,0 +1,380 @@
+// Mitra's home: what opens when the user points at the notch or clicks it.
+//
+//   ╭──── ● Mitra ───▐█ notch █▌─────────── ⚙ ────╮
+//   │ Good afternoon, Jai                          │   hello, and what is going on
+//   │ 2 robots at work · hold ⌃⌥ to talk            │
+//   │ ┌ Mitra asks ───────────────────────────┐   │   only while a question is open
+//   │ ROBOTS                                        │
+//   │ (o o) Mochi  Toothbrush page   Desktop › … ⌄ │   a click opens its card (JobViews.swift)
+//   │ RECENT                                  Clear │
+//   │ 14:05  Make a landing page on my desktop      │   what the user said,
+//   │        Mochi is building it on your desktop.  │   and the words Mitra really spoke
+//   │ 14:02  How does a rocket work?      [3D] (⤓) │   a 3D answer can be saved as a clip (Clips/ClipViews.swift)
+//   ╰───────────────────────────────────────────────╯
+//
+// Where it fits: StageView shows this for NotchStage.home. The robots come from the helper's "jobs"
+// message and the conversation from its "history" message (helper/src/history/store.ts).
+
+import MitraCore
+import SwiftUI
+
+struct HomeView: View {
+  let model: DockModel
+  let actions: DockActions
+
+  @AppStorage("Mitra.recentCollapsed") private var recentCollapsed = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var showsAllEntries = false
+  @State private var showsAllRobots = false
+  /// The first press on Clear asks, the second one deletes.
+  @State private var isClearing = false
+  @State private var startedFresh = false
+
+  static let width: CGFloat = 560
+  private static let fewRobots = 4
+
+  private var compact: Bool {
+    model.local != nil && model.question == nil && model.jobs.isEmpty && model.entries.isEmpty
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      topRow
+      VStack(alignment: .leading, spacing: 18) {
+        if let local = model.local, model.question == nil, model.focus == nil, !clipIsOpen {
+          AssistantView(model: local, greeting: Self.greeting(hour: Calendar.current.component(.hour, from: .now), name: Self.firstName))
+        } else {
+          hello
+        }
+        if let question = model.question { ask(question) }
+        if !model.jobs.isEmpty { robots }
+        if !model.entries.isEmpty { conversation }
+      }
+      .padding(.horizontal, 20)
+      .padding(.top, compact ? 5 : 12)
+      .padding(.bottom, compact ? 12 : 20)
+    }
+    .frame(width: compact ? max(500, model.notch.width + 192) : Self.width)
+    .fixedSize(horizontal: false, vertical: true)
+    .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.86), value: model.openEntry)
+    .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.86), value: model.jobs)
+  }
+
+  // ---- the top ----
+
+  /// Beside the camera, never under it.
+  private var topRow: some View {
+    HStack(spacing: 7) {
+      MitraMark(size: 15)
+      Text("Mitra").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+      Spacer(minLength: model.notch.width)
+      if let local = model.local {
+        CornerButton(symbol: "chevron.up", label: "Collapse Mitra") { local.toggle() }
+      }
+      CornerButton(symbol: "gearshape.fill", label: "Settings", action: actions.openSettings)
+    }
+    .padding(.leading, 20)
+    .padding(.trailing, 14)
+    .frame(height: max(model.notch.height, 32))
+  }
+
+  private var hello: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(Self.greeting(hour: Calendar.current.component(.hour, from: .now), name: Self.firstName))
+        .font(.system(size: 23, weight: .semibold)).foregroundStyle(.white)
+      HStack(spacing: 5) {
+        Text(status).foregroundStyle(.white.opacity(0.55))
+        KeyCap("⌃")
+        KeyCap("⌥")
+        Text("hold to talk").foregroundStyle(.white.opacity(0.55))
+      }
+      .font(.system(size: 12.5))
+    }
+  }
+
+  static func greeting(hour: Int, name: String) -> String {
+    let hello =
+      switch hour {
+      case 5..<12: "Good morning"
+      case 12..<17: "Good afternoon"
+      default: "Good evening"
+      }
+    return name.isEmpty ? hello : "\(hello), \(name)"
+  }
+
+  private static let firstName = NSFullUserName().split(separator: " ").first.map(String.init) ?? ""
+
+  private var status: String {
+    let atWork = model.jobs.filter(\.isWorking).count
+    if let asks = model.jobs.first(where: { $0.state == .question }) { return "\(asks.robot) needs you  ·" }
+    return atWork == 0 ? "Ready when you are  ·" : atWork == 1 ? "1 robot at work  ·" : "\(atWork) robots at work  ·"
+  }
+
+  private func ask(_ question: OpenQuestion) -> some View {
+    VStack(alignment: .leading, spacing: 9) {
+      HStack(spacing: 7) {
+        MitraMark(size: 13)
+        Text("Mitra asks").font(.system(size: 12, weight: .semibold)).foregroundStyle(MitraMark.orange)
+        Spacer()
+        CornerButton(symbol: "xmark", label: "Close the question", action: actions.closeQuestion)
+      }
+      QuestionBody(question: question, model: model, actions: actions)
+    }
+    .padding(14)
+    .background(MitraMark.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(MitraMark.orange.opacity(0.35), lineWidth: 1))
+  }
+
+  // ---- the robots ----
+
+  /// A clip is open in the list. It needs the room, so the robots step back to one line until it closes.
+  private var clipIsOpen: Bool { model.openEntry.map { model.clips?.items[$0] != nil } ?? false }
+
+  @ViewBuilder private var robots: some View {
+    if clipIsOpen {
+      if !model.jobs.isEmpty {
+        HStack {
+          SectionTitle("Minions")
+          Spacer()
+          MoreButton("Show \(model.jobs.count)") { model.openEntry = nil }
+        }
+      }
+    } else {
+      robotList
+    }
+  }
+
+  private var robotList: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      SectionTitle("Minions")
+      if showsAllRobots {
+        ScrollView { robotRows(model.jobs) }.frame(height: 330).scrollIndicators(.automatic)
+      } else {
+        robotRows(Array(model.jobs.prefix(Self.fewRobots)))
+      }
+      if model.jobs.count > Self.fewRobots {
+        MoreButton(showsAllRobots ? "Show fewer" : "Show all \(model.jobs.count)") { showsAllRobots.toggle() }
+      }
+    }
+  }
+
+  private func robotRows(_ jobs: [JobView]) -> some View {
+    VStack(spacing: 6) {
+      ForEach(jobs) { job in
+        let isOpen = model.focus?.id == job.id
+        VStack(spacing: 0) {
+          Button {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+              model.allClosed = isOpen
+              model.selected = isOpen ? nil : job.id
+              model.draft = ""
+            }
+          } label: {
+            JobRow(job: job, isOpen: isOpen)
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel("\(job.robot), \(job.name), \(job.line)")
+          if isOpen {
+            JobCard(
+              job: job, draft: Binding(get: { model.draft }, set: { model.draft = $0 }), press: actions.press,
+              answer: { id, words in
+                model.draft = ""
+                actions.answerRobot(id, words)
+              }
+            )
+            .padding([.horizontal, .bottom], 10)
+            .transition(.opacity)
+          }
+        }
+        .background(Color.white.opacity(isOpen ? 0.09 : 0.055), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+      }
+    }
+  }
+
+  // ---- what was said ----
+
+  /// Fewer while a robot's card or a question needs the room.
+  private var fewEntries: Int { (model.focus == nil || clipIsOpen) && model.question == nil ? 4 : 2 }
+
+  @ViewBuilder private var conversation: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack {
+        Button {
+          withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) {
+            recentCollapsed.toggle()
+            model.openEntry = nil
+          }
+        } label: {
+          HStack(spacing: 6) {
+            Image(systemName: "clock.arrow.circlepath")
+            Text("Recent")
+            Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+              .rotationEffect(.degrees(recentCollapsed ? 0 : 90))
+          }
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(.white.opacity(0.78))
+          .frame(height: 24).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(recentCollapsed ? "Show recent conversations" : "Hide recent conversations")
+        Spacer()
+        if !model.entries.isEmpty {
+          HStack(spacing: 10) {
+            MoreButton(startedFresh ? "Fresh session" : "New session") {
+              actions.newSession()
+              startedFresh = true
+            }
+            .task(id: startedFresh) {
+              guard startedFresh else { return }
+              try? await Task.sleep(for: .seconds(2))
+              startedFresh = false
+            }
+            MoreButton(isClearing ? "Delete all for good?" : "Clear", danger: isClearing) {
+              if isClearing { actions.clearHistory() }
+              isClearing.toggle()
+            }
+            .task(id: isClearing) {
+              guard isClearing else { return }
+              try? await Task.sleep(for: .seconds(4))
+              isClearing = false
+            }
+          }
+        }
+      }
+      if !recentCollapsed {
+        if showsAllEntries {
+          ScrollView { entryRows(model.entries) }.frame(height: clipIsOpen ? 420 : 300).scrollIndicators(.automatic)
+        } else {
+          entryRows(Array(model.entries.prefix(fewEntries)))
+        }
+        if model.entries.count > fewEntries {
+          MoreButton(showsAllEntries ? "Show fewer" : "Show older") { showsAllEntries.toggle() }.padding(.top, 2)
+        }
+      }
+    }
+    .padding(.top, 9)
+    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.12)).frame(height: 1) }
+    .padding(.top, -8)
+  }
+
+  private func entryRows(_ entries: [ConversationEntry]) -> some View {
+    LazyVStack(spacing: 5) {
+      ForEach(entries) { entry in
+        EntryRow(
+          entry: entry, isOpen: model.openEntry == entry.id, clip: model.clips?.items[entry.id], library: model.clips,
+          hovering: model.pointedEntry == entry.id
+        ) {
+          model.openEntry = model.openEntry == entry.id ? nil : entry.id
+        }
+      }
+    }
+  }
+}
+
+/// One exchange. Closed, it is two lines. Open, it holds every word, and the clip of a 3D answer.
+private struct EntryRow: View {
+  let entry: ConversationEntry
+  let isOpen: Bool
+  /// Set when this answer was drawn in 3D.
+  let clip: ClipItem?
+  let library: ClipLibrary?
+  @State var hovering: Bool
+  let toggle: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(alignment: clip == nil || isOpen ? .top : .center, spacing: 10) {
+        words
+        if let clip, let library, !isOpen { ClipChip(item: clip, library: library, isPointedAt: hovering, open: toggle) }
+      }
+      if let clip, let library, isOpen { ClipCard(item: clip, library: library).transition(.opacity) }
+    }
+    .padding(.horizontal, 10)
+    .padding(.vertical, 8)
+    .background(.white.opacity(isOpen ? 0.095 : hovering ? 0.075 : 0.04), in: RoundedRectangle(cornerRadius: clip == nil ? 12 : 16, style: .continuous))
+    .contentShape(Rectangle())
+    .onHover { hovering = $0 }
+  }
+
+  private var words: some View {
+    Button(action: toggle) {
+      HStack(alignment: .top, spacing: 12) {
+        Text(Self.time(entry.date)).font(.system(size: 11).monospacedDigit()).foregroundStyle(.white.opacity(0.62))
+          .frame(width: 58, alignment: .leading).padding(.top, 1.5)
+        VStack(alignment: .leading, spacing: isOpen ? 8 : 3) {
+          Text(entry.question).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.92))
+            .lineLimit(isOpen ? nil : 1)
+          HStack(alignment: .top, spacing: 7) {
+            MitraMark(size: 9).padding(.top, 3.5)
+            if clip?.saved != nil, !isOpen {
+              Text("Saved in Downloads").font(.system(size: 12.5)).foregroundStyle(Color(red: 0.36, green: 0.86, blue: 0.5))
+            } else {
+              Text(entry.reply.isEmpty ? "Stopped before it spoke" : entry.reply)
+                .font(.system(size: 12.5)).foregroundStyle(.white.opacity(entry.reply.isEmpty ? 0.52 : 0.72))
+                .lineLimit(isOpen ? nil : 1)
+            }
+          }
+        }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        Image(systemName: "chevron.down")
+          .font(.system(size: 10, weight: .semibold))
+          .rotationEffect(.degrees(isOpen ? 180 : 0))
+          .foregroundStyle(.white.opacity(hovering ? 0.95 : 0.45))
+          .padding(.top, 3)
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .contextMenu {
+      Button("Copy question") { copyEntry(entry.question) }
+      Button("Copy answer") { copyEntry(entry.reply) }.disabled(entry.reply.isEmpty)
+    }
+    .accessibilityLabel("You said: \(entry.question). Mitra said: \(entry.reply)")
+  }
+
+  private func copyEntry(_ text: String) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+  }
+
+  /// "14:05" today, "Yesterday", or "18 Dec".
+  private static func time(_ date: Date?) -> String {
+    guard let date else { return "" }
+    if Calendar.current.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
+    if Calendar.current.isDateInYesterday(date) { return "Yesterday" }
+    return date.formatted(.dateTime.day().month(.abbreviated))
+  }
+}
+
+private struct SectionTitle: View {
+  let text: String
+  init(_ text: String) { self.text = text }
+  var body: some View {
+    Text(text).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+  }
+}
+
+private struct MoreButton: View {
+  let text: String
+  let danger: Bool
+  let action: () -> Void
+  @State private var hovering = false
+
+  init(_ text: String, danger: Bool = false, action: @escaping () -> Void) {
+    self.text = text
+    self.danger = danger
+    self.action = action
+  }
+
+  var body: some View {
+    Button(action: action) {
+      Text(text).font(.system(size: 11.5, weight: .medium))
+        .foregroundStyle(danger ? Color(red: 1, green: 0.55, blue: 0.5) : .white.opacity(hovering ? 1 : 0.67))
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .onHover { hovering = $0 }
+  }
+}

@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- replay.html: the panel page plus a fake "app bar", played from a saved reply instead of a voice.
+     Development only. It has the same structure as ../index.html; the policy is the same shape,
+     with 'self' where the real page says file: (because this is served over http). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; connect-src 'self'"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>Mitra replay</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      /* Stands in for the glass the app shows behind the web view, so we judge contrast fairly. */
+      html { background: #e9ebef; }
+      @media (prefers-color-scheme: dark) { html { background: #2a2c31; } }
+      /* The 28 px bar the app draws over the page: it must cover nothing we drew. */
+      #appbar { position: fixed; top: 0; left: 0; right: 0; height: 28px; background: rgba(128, 128, 128, 0.18); z-index: 100; }
+    </style>
+  </head>
+  <body>
+    <div id="appbar"></div>
+    <div id="stage"></div>
+    <div id="guide"></div>
+    <script src="page.js"></script>
+    <script src="replay.js"></script>
+  </body>
+</html>

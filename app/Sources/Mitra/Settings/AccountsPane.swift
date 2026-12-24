@@ -1,0 +1,215 @@
+// Settings > Accounts: the API keys, each with a mark that says whether it works, and Gmail.
+//
+//   Sarvam                          ••••3f9a  ✓  ⋯      saved: change or remove it from the menu
+//   Hears you, and speaks
+//   ─────────────────────────────────────────────
+//   OpenAI                                              open: paste, and it is checked and saved
+//   [ Paste your key            ] [Cancel] [Save]
+//   Get a key from OpenAI ↗
+
+import MitraCore
+import SwiftUI
+
+struct AccountsPane: View {
+  let model: SettingsModel
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    Form {
+      if model.isSettingUp || model.nextStep != .ready {
+        Section { StatusCard(model: model) }
+      }
+      Section {
+        ForEach(model.neededKeys, id: \.self) { KeyRow(service: $0, model: model) }
+      } header: {
+        Text("Needed to talk")
+      } footer: {
+        Text(
+          SettingsStore.envFile == nil
+            ? "A key lets Mitra use a service with your own account. Keys are kept in your Mac's Keychain."
+            : "Keys are kept in your Mac's Keychain. Where there is none, Mitra uses the one in your .env file.")
+      }
+      Section("Optional") {
+        ForEach(model.optionalKeys, id: \.self) { KeyRow(service: $0, model: model) }
+      }
+      Section {
+        LabeledContent {
+          if model.gmailConnected {
+            Button("Disconnect") { model.signOutOfGmail() }
+          } else {
+            Text("Not connected")
+          }
+        } label: {
+          Text("Gmail")
+          Text("Reads your mail when you ask, and writes drafts. It never sends.")
+        }
+      } footer: {
+        Text(
+          model.gmailConnected
+            ? "Disconnecting signs Mitra out and removes its access at Google."
+            : "To connect, ask Mitra about your mail and sign in on the page it opens.")
+      }
+    }
+    .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: model.editing)
+    .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: model.keys.results)
+  }
+}
+
+private struct KeyRow: View {
+  let service: KeyService
+  let model: SettingsModel
+  @State private var isRemoving = false
+  @State private var problem: String?
+
+  private var isOpen: Bool { model.editing == service }
+  private var saved: String? { model.store.keys[service] }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(service.name)
+          Text(service.purpose).font(.callout).foregroundStyle(.secondary)
+        }
+        Spacer()
+        if !isOpen { state }
+      }
+      if isOpen { KeyBox(service: service, model: model).transition(.opacity) }
+      if let problem { Text(problem).font(.callout).foregroundStyle(.orange) }
+    }
+    .confirmationDialog("Remove your \(service.name) key?", isPresented: $isRemoving) {
+      Button("Remove Key", role: .destructive) {
+        problem = model.keys.remove(service) ? nil : "macOS couldn't change the Keychain. Try again."
+      }
+    } message: {
+      Text("Mitra forgets it. The key itself keeps working until you delete it at \(service.name).")
+    }
+  }
+
+  @ViewBuilder private var state: some View {
+    let result = model.keys.results[service]
+    if result == .missing {
+      Button("Add Key…") { model.editing = service }.accessibilityLabel("Add \(service.name) key")
+    } else {
+      HStack(spacing: 8) {
+        if result == .refused {
+          EmptyView()  // which key it was matters less than the way to change it
+        } else if model.keys.isFromEnvFile(service) {
+          Text("From your .env file").foregroundStyle(.secondary)
+        } else if let ending = saved.flatMap(keyEnding) {
+          Text("••••\(ending)").font(.callout.monospaced()).foregroundStyle(.secondary)
+            .accessibilityLabel("Key ending in \(ending)")
+        }
+        mark(result)
+        if result == .refused { Button("Change Key…") { model.editing = service } }
+        Menu {
+          if result != .refused { Button("Change Key…") { model.editing = service } }
+          if saved != nil { Button("Remove Key…", role: .destructive) { isRemoving = true } }
+          Divider()
+          Link("Open \(service.name)", destination: service.keyPage)
+        } label: {
+          Image(systemName: "ellipsis")
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("More for \(service.name)")
+      }
+    }
+  }
+
+  /// Works, not accepted, or not known. A new look at a key that worked doesn't blink.
+  @ViewBuilder private func mark(_ result: KeyResult?) -> some View {
+    switch result {
+    case .works:
+      Label("Works", systemImage: "checkmark.circle.fill").labelStyle(MarkStyle(color: .green))
+    case .refused:
+      Label("Not accepted", systemImage: "exclamationmark.triangle.fill").labelStyle(MarkStyle(color: .orange))
+    case .unsure:
+      Label("Couldn't check", systemImage: "questionmark.circle").labelStyle(MarkStyle(color: .secondary))
+        .help("\(service.name) didn't give a clear answer. Mitra uses the key all the same.")
+    case .missing, nil:
+      if model.keys.checking.contains(service) { ProgressView().controlSize(.small).accessibilityLabel("Checking") }
+    }
+  }
+}
+
+/// A coloured symbol and quiet words.
+private struct MarkStyle: LabelStyle {
+  let color: Color
+
+  func makeBody(configuration: Configuration) -> some View {
+    HStack(spacing: 4) {
+      configuration.icon.foregroundStyle(color)
+      configuration.title.foregroundStyle(.secondary)
+    }
+  }
+}
+
+/// Where a key is pasted. A pasted key is checked at once; a typed one when the user presses Return.
+private struct KeyBox: View {
+  let service: KeyService
+  let model: SettingsModel
+  @State private var text = ""
+  @State private var problem: String?
+  @State private var isChecking = false
+  @FocusState private var isFocused: Bool
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        SecureField("\(service.name) key", text: $text, prompt: Text("Paste your key"))
+          .labelsHidden()
+          .textFieldStyle(.roundedBorder)
+          .focused($isFocused)
+          .disabled(isChecking)
+          .onSubmit(submit)
+          .onChange(of: text) { old, new in
+            if !new.isEmpty { problem = nil }
+            if looksPasted(from: old, to: new) { submit() }
+          }
+        // The first keys have nothing to go back to.
+        if !model.isSettingUp { Button("Cancel") { model.editing = nil }.keyboardShortcut(.cancelAction) }
+        Button(action: submit) {
+          Text("Save").opacity(isChecking ? 0 : 1).overlay {
+            if isChecking { ProgressView().controlSize(.small) }
+          }
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(isChecking || cleanKey(text) == nil)
+        .accessibilityLabel(isChecking ? "Checking" : "Save")
+      }
+      HStack(spacing: 4) {
+        if let problem {
+          Text(problem).foregroundStyle(.orange)
+        } else {
+          Text(isChecking ? "Asking \(service.name)…" : "Need one?").foregroundStyle(.secondary)
+        }
+        if !isChecking { Link("Get a key from \(service.name)", destination: service.keyPage) }
+      }
+      .font(.callout)
+    }
+    .onAppear { isFocused = true }
+  }
+
+  private func submit() {
+    guard !isChecking, let key = cleanKey(text) else { return }
+    isChecking = true
+    problem = nil
+    Task {
+      let result = await model.keys.submit(key, for: service)
+      isChecking = false
+      switch result {
+      case .works, .unsure:
+        text = ""
+        model.keyAccepted(service)
+      case .refused:
+        problem = "\(service.name) doesn't know this key. Is all of it here?"
+        isFocused = true
+      case .missing:
+        problem = "macOS couldn't save the key. Try again."
+      }
+    }
+  }
+}

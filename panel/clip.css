@@ -1,0 +1,46 @@
+/* clip.css: the layout of the clip page. Loaded after style.css, whose colours it keeps.
+   The numbers match STAGE and LAYOUT in src/clip/paint.ts. */
+
+html,
+body {
+  width: 450px;
+  height: 450px;
+}
+
+/* The model stands between the title and the caption. */
+#stage {
+  position: absolute;
+  left: 0;
+  top: 56px;
+  width: 450px;
+  height: 314px;
+}
+
+/* No card round the model: the clip has its own background, title and edges. */
+body .openui-three-root {
+  padding: 0 10px !important;
+}
+body .oui3-stack--row {
+  flex-direction: row !important;
+}
+body .oui3-figure {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+body .oui3-figure-viewport {
+  flex: 1 1 0 !important;
+  height: auto !important;
+}
+body .oui3-figure-title {
+  display: none;
+}
+
+/* A little bigger than in the panel, because people watch on a phone. */
+body .oui3-label-tag {
+  font-size: 12.5px;
+  font-weight: 500;
+  max-width: 122px;
+  -webkit-line-clamp: 3;
+}

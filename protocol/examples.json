@@ -1,0 +1,273 @@
+{
+  "app": [
+    {
+      "type": "configure",
+      "keys": { "sarvam": "example-a", "fish": "example-b", "openai": "example-c" },
+      "model": "gpt-6.2-sol",
+      "voiceId": "voice-1"
+    },
+    {
+      "type": "configure",
+      "keys": { "brave": "example-d" },
+      "model": "gpt-6-luna",
+      "voiceId": "voice-1",
+      "region": "IN",
+      "city": "New Delhi",
+      "learn": false,
+      "fast": true
+    },
+    { "type": "turn.start", "turnId": "t1" },
+    { "type": "turn.start", "turnId": "t2", "jobId": "j1" },
+    { "type": "turn.audio", "turnId": "t1", "pcm": "AAEC/w==" },
+    { "type": "turn.end", "turnId": "t1" },
+    { "type": "turn.text", "turnId": "t3", "text": "27 inch" },
+    { "type": "turn.card", "turnId": "t4" },
+    { "type": "history.clear" },
+    {
+      "type": "turn.screen",
+      "turnId": "t1",
+      "status": "shown",
+      "app": "Safari",
+      "images": [{ "jpeg": "/9j/4A==", "markedAt": 2.1 }, { "jpeg": "/9j/4Q==" }]
+    },
+    { "type": "turn.screen", "turnId": "t1", "status": "not_allowed", "images": [] },
+    {
+      "type": "turn.screen",
+      "turnId": "t1",
+      "status": "shown",
+      "app": "Notes",
+      "images": [],
+      "textBox": { "state": "ready", "selected": "Running a bit late" }
+    },
+    { "type": "turn.screen", "turnId": "t1", "status": "off", "images": [], "textBox": { "state": "password" } },
+    {
+      "type": "turn.screen",
+      "turnId": "t1",
+      "status": "shown",
+      "app": "Safari",
+      "images": [{ "jpeg": "/9j/4A==" }],
+      "windows": [
+        { "app": "Safari", "box": { "x": 0, "y": 30, "width": 640, "height": 940 }, "front": true },
+        { "app": "Slack", "box": { "x": 600, "y": 80, "width": 400, "height": 600 } }
+      ]
+    },
+    {
+      "type": "turn.screen",
+      "turnId": "t1",
+      "status": "off",
+      "images": [],
+      "widgets": [
+        { "id": "video", "title": "How to tie a bowline", "state": "playing", "size": "medium", "box": { "x": 20, "y": 620, "width": 320, "height": 210 } },
+        { "id": "drawing:1", "title": "map, day1", "size": "large" },
+        { "id": "build:jaibhasin/example", "title": "example", "state": "running", "size": "medium" }
+      ]
+    },
+    { "type": "turn.cancel", "turnId": "t1", "linesPlayed": 2 },
+    {
+      "type": "places.found",
+      "id": "p1",
+      "from": "Connaught Place",
+      "places": [
+        { "placeId": "a1", "title": "Example Café", "address": "1 Example Road", "metres": 130.5, "walkMinutes": 2, "carMinutes": 11 },
+        { "placeId": "a2", "title": "Example Park", "address": "" }
+      ]
+    },
+    { "type": "places.found", "id": "p2", "error": "asking" },
+    { "type": "widget.closed", "id": "build:jaibhasin/example" },
+    { "type": "widget.closed", "id": "drawing" },
+    { "type": "google.disconnect" },
+    { "type": "key.check", "id": "k1", "service": "sarvam", "key": "example-a" },
+    { "type": "key.check", "id": "k2", "service": "brave" },
+    { "type": "voice.try", "id": "v1", "voiceId": "ishita_en_social" },
+    { "type": "job.do", "id": "j1", "button": "merge" },
+    { "type": "job.answer", "id": "j1", "text": "The login crash first" },
+    { "type": "app.did", "id": "a1", "status": "done", "text": "Playing now: Kesariya by Arijit Singh." },
+    { "type": "app.did", "id": "a2", "status": "waiting" },
+    { "type": "app.did", "id": "a3", "status": "not_allowed", "text": "Mitra isn't allowed to control that app." },
+    { "type": "app.outcome", "summary": "Quit Docker", "status": "cancelled" },
+    { "type": "app.outcome", "summary": "Run git push", "status": "done", "text": "Everything up-to-date" },
+    {
+      "type": "walk.next",
+      "turnId": "t5",
+      "walkId": "walk-1",
+      "step": 1,
+      "happened": ["clicked_target", "menu"],
+      "front": { "app": "Safari", "title": "Pull requests", "frame": { "x": 0, "y": 25, "width": 1440, "height": 875 } }
+    },
+    { "type": "walk.next", "turnId": "t6", "walkId": "walk-1", "step": 2, "happened": ["clicked_elsewhere"], "at": { "x": 120, "y": 940 } },
+    { "type": "walk.next", "turnId": "t7", "walkId": "walk-1", "step": 4, "happened": ["scrolled"] },
+    { "type": "walk.stop", "walkId": "walk-1", "why": "esc" }
+  ],
+  "helper": [
+    { "type": "turn.question", "turnId": "t1", "text": "Which size do you want?", "options": ["27 inch", "32 inch"] },
+    { "type": "turn.question", "turnId": "t1", "text": "What should it be called?", "options": [] },
+    {
+      "type": "history",
+      "entries": [{ "id": "t1", "at": "2026-12-20T10:00:00.000Z", "question": "Find a monitor", "reply": "Nova is on it." }]
+    },
+    { "type": "ready" },
+    { "type": "notice", "message": "Sarvam limit reached. Using your Mac's voice." },
+    { "type": "turn.transcribed", "turnId": "t1" },
+    { "type": "turn.speech", "turnId": "t1", "line": 0, "pcm": "AAEC/w==" },
+    { "type": "turn.speechEnd", "turnId": "t1", "line": 0, "text": "This is a rocket engine." },
+    { "type": "turn.drawing", "turnId": "t1", "line": 0, "code": "fan = Cyl(0.2, 0.5, [0, 1, 0], \"steel\")" },
+    { "type": "turn.source", "turnId": "t1", "number": 3, "url": "https://example.com/story" },
+    { "type": "turn.photo", "turnId": "t1", "number": 3, "mime": "image/jpeg", "data": "/9j/4A==" },
+    { "type": "turn.map", "turnId": "t1", "number": 9, "placeIds": ["a1", "a2"] },
+    { "type": "places.find", "id": "p1", "queries": ["café"], "near": "Connaught Place" },
+    { "type": "places.find", "id": "p2", "queries": ["Example Gate", "Example Park"] },
+    { "type": "places.cancel", "id": "p2" },
+    { "type": "video.play", "turnId": "t1", "videoId": "abc_DEF-123", "title": "An example video" },
+    { "type": "key.checked", "id": "k1", "result": "works" },
+    { "type": "voice.sample", "id": "v1", "pcm": "AAEC/w==" },
+    { "type": "voice.sampleEnd", "id": "v1" },
+    { "type": "voice.sampleEnd", "id": "v2", "message": "Can't reach Sarvam. Check your internet." },
+    { "type": "canvas.draw", "turnId": "t1", "line": 1, "item": { "kind": "spot", "id": "btn", "box": { "x": 580, "y": 640, "width": 70, "height": 34 } } },
+    { "type": "canvas.draw", "turnId": "t1", "line": 1, "item": { "kind": "connect", "id": "c1", "from": "day1", "to": "map", "style": "dotted", "note": "start here" } },
+    { "type": "canvas.draw", "turnId": "t1", "line": 2, "item": { "kind": "callout", "id": "n1", "at": "day1.2", "text": "Book ahead" } },
+    { "type": "canvas.draw", "turnId": "t1", "line": 2, "item": { "kind": "spotlight", "id": "f1", "at": "day2" } },
+    { "type": "canvas.draw", "turnId": "t1", "line": 0, "item": { "kind": "circle", "id": "g1", "around": ["btn"] } },
+    { "type": "canvas.draw", "turnId": "t1", "line": 0, "item": { "kind": "keep", "id": "k1", "around": ["btn", "code"] } },
+    { "type": "canvas.draw", "turnId": "t1", "line": 1, "item": { "kind": "order", "id": "o1", "around": ["step1", "step2", "step3"] } },
+    {
+      "type": "widget.place",
+      "turnId": "t1",
+      "anchor": { "x": 620, "y": 180, "width": 240, "height": 300 },
+      "size": "large"
+    },
+    { "type": "widget.place", "turnId": "t1", "size": "small" },
+    { "type": "widget.place", "turnId": "t1", "besideVideo": true, "size": "small" },
+    {
+      "type": "widget.update",
+      "id": "build:jaibhasin/example",
+      "title": "example",
+      "subtitle": "Fix login on Safari",
+      "state": "running",
+      "rows": [
+        { "label": "Deploy", "state": "running", "detail": "running" },
+        { "label": "Lint", "state": "passed", "detail": "18s" }
+      ],
+      "url": "https://github.com/jaibhasin/example/actions/runs/1",
+      "startedAt": "2026-12-19T12:00:00Z",
+      "updatedAt": "2026-12-19T12:02:14Z"
+    },
+    {
+      "type": "jobs",
+      "jobs": [
+        {
+          "id": "j1",
+          "robot": "Nova",
+          "name": "Find monitors",
+          "kind": "research",
+          "state": "question",
+          "color": 1,
+          "line": "Needs you",
+          "question": { "text": "27 or 32 inch?", "options": ["27 inch", "32 inch"] },
+          "buttons": ["stop"]
+        },
+        {
+          "id": "j2",
+          "robot": "Mochi",
+          "name": "Fix the login bug",
+          "kind": "coding",
+          "state": "done",
+          "color": 0,
+          "line": "Finished · 2 files changed · tests passed",
+          "summary": "Fixed the crash on Safari.",
+          "place": "Desktop › readflow",
+          "buttons": ["merge", "open", "dismiss"]
+        },
+        {
+          "id": "j3",
+          "robot": "Kiwi",
+          "name": "Clean up desktop",
+          "kind": "files",
+          "state": "done",
+          "color": 5,
+          "line": "Finished · 34 files sorted",
+          "summary": "34 files sorted into 5 folders.",
+          "buttons": ["undo", "dismiss"]
+        }
+      ]
+    },
+    { "type": "app.do", "id": "a1", "turnId": "t1", "action": { "kind": "type", "text": "Running 10 minutes late, sorry!\nSee you soon." } },
+    { "type": "app.do", "id": "a2", "turnId": "t1", "action": { "kind": "openApp", "name": "Notion" } },
+    { "type": "app.do", "id": "a3", "turnId": "t1", "action": { "kind": "quitApp", "name": "Docker" } },
+    { "type": "app.do", "id": "a4", "turnId": "t1", "action": { "kind": "openSite", "url": "github.com" } },
+    { "type": "app.do", "id": "a4b", "turnId": "t1", "action": { "kind": "openSite", "url": "jaibhasin.com/blog", "named": true } },
+    {
+      "type": "app.do",
+      "id": "a5",
+      "turnId": "t1",
+      "action": { "kind": "playTrack", "trackId": "6Jba1tdNl4mcBgaAhvWn2j", "title": "Kesariya" }
+    },
+    { "type": "app.do", "id": "a6", "turnId": "t1", "action": { "kind": "music", "command": "next" } },
+    { "type": "app.do", "id": "a7", "turnId": "t1", "action": { "kind": "volume", "percent": 30 } },
+    {
+      "type": "app.do",
+      "id": "a8",
+      "turnId": "t1",
+      "action": { "kind": "windows", "moves": [{ "app": "Chrome", "spot": "left" }, { "app": "Notion", "spot": "topRight" }] }
+    },
+    { "type": "app.do", "id": "a8b", "turnId": "t1", "action": { "kind": "widgets", "do": "close", "target": "all" } },
+    { "type": "app.do", "id": "a8c", "turnId": "t1", "action": { "kind": "widgets", "do": "move", "target": "video", "spot": "topRight" } },
+    { "type": "app.do", "id": "a8d", "turnId": "t1", "action": { "kind": "widgets", "do": "move", "target": "drawing:2", "at": { "x": 250, "y": 400 } } },
+    { "type": "app.do", "id": "a8e", "turnId": "t1", "action": { "kind": "widgets", "do": "resize", "target": "drawing", "size": "bigger" } },
+    { "type": "app.do", "id": "a9", "turnId": "t1", "action": { "kind": "reminder", "title": "Call mum", "at": "2026-12-20T18:00" } },
+    { "type": "app.do", "id": "a10", "turnId": "t1", "action": { "kind": "reminder", "title": "Buy milk" } },
+    {
+      "type": "app.do",
+      "id": "a11",
+      "turnId": "t1",
+      "action": { "kind": "event", "title": "Lunch with Riya", "from": "2026-12-21T13:00", "to": "2026-12-21T14:00", "place": "MG Road" }
+    },
+    { "type": "app.do", "id": "a12", "turnId": "t1", "action": { "kind": "note", "title": "Ideas", "text": "A notch that glows\nTwo lines" } },
+    { "type": "app.do", "id": "a13", "turnId": "t1", "action": { "kind": "readCalendar", "from": "2026-12-20", "to": "2026-12-21" } },
+    { "type": "app.do", "id": "a14", "turnId": "t1", "action": { "kind": "readReminders" } },
+    { "type": "app.do", "id": "a15", "turnId": "t1", "action": { "kind": "tabs" } },
+    { "type": "app.do", "id": "a16", "turnId": "t1", "action": { "kind": "goToTab", "query": "GitHub" } },
+    { "type": "app.do", "id": "a17", "turnId": "t1", "action": { "kind": "closeTab", "query": "YouTube" } },
+    {
+      "type": "app.do",
+      "id": "a18",
+      "turnId": "t1",
+      "action": { "kind": "script", "about": "Turn on dark mode", "script": "tell application \"System Events\" to tell appearance preferences to set dark mode to true" }
+    },
+    { "type": "app.do", "id": "a19", "turnId": "t1", "action": { "kind": "command", "program": "git", "arguments": ["status"], "folder": "/Users/example/Desktop/mitra" } },
+    { "type": "app.do", "id": "a20", "turnId": "t1", "action": { "kind": "command", "program": "npm", "arguments": ["test"] } },
+    { "type": "app.cancel", "id": "a3" },
+    { "type": "turn.done", "turnId": "t1" },
+    { "type": "turn.empty", "turnId": "t1" },
+    { "type": "turn.failed", "turnId": "t1", "message": "यह काम नहीं हुआ। Try again." },
+    {
+      "type": "walk.step",
+      "turnId": "t5",
+      "walkId": "walk-1",
+      "step": 2,
+      "goal": "Open a pull request",
+      "marks": [{ "x": 700, "y": 180, "width": 120, "height": 40, "style": "ring" }],
+      "waitFor": "click",
+      "words": "New pull request"
+    },
+    {
+      "type": "walk.step",
+      "turnId": "t6",
+      "walkId": "walk-1",
+      "step": 3,
+      "goal": "Open a pull request",
+      "marks": [{ "x": 300, "y": 400, "width": 400, "height": 40, "style": "circle", "label": "Title" }],
+      "waitFor": "type"
+    },
+    {
+      "type": "walk.step",
+      "turnId": "t6",
+      "walkId": "walk-1",
+      "step": 4,
+      "goal": "Open a pull request",
+      "marks": [{ "x": 100, "y": 120, "width": 800, "height": 860, "style": "ring" }],
+      "waitFor": "scroll_down"
+    },
+    { "type": "walk.look", "turnId": "t6", "walkId": "walk-1" },
+    { "type": "walk.end", "walkId": "walk-1", "reason": "done" }
+  ]
+}

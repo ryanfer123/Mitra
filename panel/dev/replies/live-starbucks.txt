@@ -1,0 +1,6 @@
+I’ll find the nearest Starbucks and how long it takes to get there.
+The nearest is Starbucks in MG Road, about 650 metres away.
+root = Stack([map, times], "row")
+map = Map(4)
+times = Card("Getting there", [Stack([Fact("Walk", "9 min", "650 m"), Fact("Drive", "4 min", "by car")], "row")])
+@photo 4 map

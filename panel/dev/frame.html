@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- frame.html: shows replay.html inside a box of exactly 720 x 560 px, the panel's size, whatever
+     size the browser window is. Use: /frame.html?reply=rocket&speed=2. Development only. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Mitra replay frame</title>
+    <style>
+      body { margin: 0; background: #888; }
+      iframe { display: block; width: 720px; height: 560px; border: 0; }
+    </style>
+  </head>
+  <body>
+    <iframe id="panel"></iframe>
+    <script>
+      // ?w=540&h=900 sets the box to one widget window's size instead of the panel's.
+      const box = new URLSearchParams(location.search);
+      const frame = document.getElementById("panel");
+      if (box.get("w")) frame.style.width = Number(box.get("w")) + "px";
+      if (box.get("h")) frame.style.height = Number(box.get("h")) + "px";
+      frame.src = "/" + location.search;
+    </script>
+  </body>
+</html>

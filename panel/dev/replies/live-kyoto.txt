@@ -1,0 +1,14 @@
+I’ll check current Kyoto travel guidance, then build a practical three-day sightseeing route.
+I’ve grouped the main sights by area; I’m checking their locations for a sensible route.
+This route groups Kyoto’s sights geographically; the map shows all eight stops.
+root = Stack([map, day1, day2, day3, holiday])
+map = Map(14)
+Day one pairs Fushimi Inari with Kiyomizu-dera, then Gion in the evening.
+day1 = Day(1, "Fushimi & Higashiyama", "Start early; finish in Gion.", [{place: 6, title: "Fushimi Inari Taisha", pin: 1, when: "Early morning", tip: "Explore the torii paths"}, {place: 7, title: "Kiyomizu-dera", pin: 2, when: "Afternoon", tip: "See the hillside temple"}, {place: 8, title: "Gion Kyoto", pin: 3, when: "Evening", tip: "Stroll historic lanes"}])
+Day two covers Arashiyama and Tenryu-ji, then Kinkaku-ji; day three visits Nanzen-ji and Nishiki Market.
+day2 = Day(2, "Arashiyama & Kinkaku-ji", "Visit the bamboo grove early.", [{place: 9, title: "Arashiyama Bamboo Grove", pin: 4, when: "Morning", tip: "Arrive before crowds"}, {place: 10, title: "Tenryu-ji", pin: 5, when: "Morning", tip: "Explore the temple garden"}, {place: 11, title: "Kinkaku-ji", pin: 6, when: "Afternoon", tip: "See the Golden Pavilion"}])
+day3 = Day(3, "Nanzen-ji & Nishiki", "Start at Nanzen-ji, then head downtown.", [{place: 13, title: "Nanzen-ji", pin: 8, when: "Morning", tip: "Explore the temple grounds"}, {place: 12, title: "Nishiki Market", pin: 7, when: "Afternoon", tip: "Browse Kyoto’s food market"}])
+Self Guide Japan warns that year-end shop closures and holiday transit schedules can affect plans.
+holiday = Paper("Year-end note", "Check before you go", [s1], {width: 420, height: 90})
+s1 = Sketch("From Dec 28 onward, verify openings and transit schedules.", [16, 22], 17)
+@photo 14 map

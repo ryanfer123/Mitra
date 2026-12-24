@@ -1,0 +1,7 @@
+Here are three coffee places near you.
+root = Stack([m, p1, p2, p3])
+m = Map(10, "Coffee near you")
+@photo 10 map
+p1 = Place(11, "Blue Tokai Coffee Roasters", "12 Main Road, Koregaon Park", "350 m", 5, 2)
+p2 = Place(12, "Cafe Goodluck", "Fergusson College Road", "1.2 km", 16, 5)
+p3 = Place(13, "Roastery & Co. with a rather long name that has to wrap", "A very long address line, Sector 12, Near the Old Bridge, Pune 411001", null, null, 18)

@@ -1,0 +1,6 @@
+Let me check current specifications.
+Pixel 10 Pro is the better value for photos, display detail, and zoom reach.
+root = Stack([comparison])
+comparison = Card("iPhone 17 Pro vs Pixel 10 Pro", [Table([Col("Category", ["Display", "Rear cameras", "Selfie camera", "Chip", "Updates", "India launch price"]), Col("iPhone 17 Pro", ["6.3 inch OLED, 120Hz, up to 3000 nits", "Triple 48MP; 4x optical telephoto, 8x optical quality", "18MP Center Stage", "A19 Pro, excellent sustained performance", "Apple does not specify a fixed update term", "₹1,34,900, 256GB"]), Col("Pixel 10 Pro", ["6.3 inch OLED, 120Hz, up to 3300 nits, sharper resolution", "50MP main, 48MP ultrawide, 48MP 5x optical telephoto", "42MP ultrawide with autofocus", "Tensor G5, tuned for Google AI features", "Seven years of OS and security updates", "₹1,09,999, 256GB"])])])
+iPhone 17 Pro is stronger for sustained performance, video, and Apple ecosystem features.
+At Indian launch, matching 256GB models cost ₹1,34,900 and ₹1,09,999, respectively.

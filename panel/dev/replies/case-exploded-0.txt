@@ -1,0 +1,22 @@
+The fan compresses incoming air; fuel ignites it, and hot gases drive the turbine.
+root = Stack([fig])
+fig = Figure("Jet engine — exploded view", [fan, hub, compressor, inlet, lCompressor, casing, combustor, injectors, lCombustor, turbine, shaft, lTurbine, nozzle, exhaust, thrust, lNozzle], {height: 600})
+fan = Gear(0.7, 18, 0.14, [-2.05, 0, 0], "steel", {axis: "x", hole: 0.12})
+hub = Sphere(0.2, [-2.05, 0, 0], "paint:#B9C7D5")
+compressor = Repeat(Gear(0.48, 14, 0.09, [0, 0, 0], "paint:#7396B5", {axis: "x", hole: 0.12}), 3, {line: {step: [0.43, 0, 0]}}, [-1.25, 0, 0])
+inlet = Arrow3D([[-2.9, 0, 0], [-2.5, 0, 0]], "paint:#65BCEB", {r: 0.045})
+lCompressor = Label(compressor, "Fan and compressor", {side: "above", tone: "sky"})
+Fuel burns inside the cutaway combustor, heating the compressed air.
+casing = Cyl(0.88, 1.45, [0.35, 0, 0], "paint:#708090", {axis: "x", inner: 0.72, arc: 250})
+combustor = Cyl(0.58, 0.78, [0.35, 0, 0], "paint:#E28743", {axis: "x", inner: 0.42, arc: 250})
+injectors = Repeat(Sphere(0.075, [0, 0, 0], "paint:#FFD166"), 6, {ring: {radius: 0.49, axis: "x"}}, [0.35, 0, 0])
+lCombustor = Label(combustor, "Cutaway combustor", {side: "above", tone: "peach"})
+Hot gases spin turbine wheels, which drive the compressor through a central shaft.
+turbine = Repeat(Gear(0.52, 16, 0.12, [0, 0, 0], "paint:#C8814A", {axis: "x", hole: 0.12}), 2, {line: {step: [0.4, 0, 0]}}, [1.35, 0, 0])
+shaft = Cyl(0.11, 3.5, [-0.15, 0, 0], "paint:#B5BDC7", {axis: "x"})
+lTurbine = Label(turbine, "Turbine stages", {side: "above", tone: "lemon"})
+The nozzle accelerates exhaust rearward, while the engine receives forward thrust.
+nozzle = Cyl(0.7, 0.72, [2.2, 0, 0], "paint:#708090", {axis: "x", rTop: 0.4, inner: 0.28, arc: 250})
+exhaust = Flow([[2.5, 0, 0], [3.15, 0, 0]], "#FF8A55", {speed: 1.2, count: 12})
+thrust = Arrow3D([[2.45, -0.58, 0], [1.75, -0.58, 0]], "paint:#65BCEB", {r: 0.05})
+lNozzle = Label(nozzle, "Exhaust nozzle", {side: "above", tone: "mint"})

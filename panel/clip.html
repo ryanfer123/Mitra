@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- clip.html: the page that turns a saved 3D answer into a video. The Mac app opens it in a web view
+     that is never on the screen (app/Sources/Mitra/ClipStudio.swift). Like index.html, it may use only
+     its own script and styles, and has no network. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; img-src data: blob:"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>Mitra clip</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="clip.css" />
+  </head>
+  <body>
+    <div id="stage"></div>
+    <!-- Only its position is used: src/clip/paint.ts draws the arrow itself. -->
+    <div id="guide" aria-hidden="true"></div>
+    <script src="clip.js"></script>
+  </body>
+</html>

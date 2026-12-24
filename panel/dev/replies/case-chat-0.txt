@@ -1,0 +1,21 @@
+Cats purr when rhythmic signals make their voice box vibrate as air moves.
+root = Stack([fig])
+fig = Figure("How cats purr", [throat, voice, airflow, comfort, throatLabel, voiceLabel, airLabel, comfortLabel])
+throat = Group([airway, larynx], [0, 0, 0])
+airway = Cyl(0.36, 1.8, [0, 0, 0], "paint:#E8B7A6", {inner: 0.23})
+larynx = Cyl(0.58, 0.65, [0, -0.05, 0], "paint:#D88791", {inner: 0.29, arc: 250})
+throatLabel = Label(throat, "Voice box", {tone: "peach", side: "left"})
+Tiny laryngeal muscles repeatedly move the vocal folds, making them vibrate.
+voice = Group([foldLeft, foldRight, musclePair], [0, 0, 0])
+foldLeft = Box([0.34, 0.08, 0.12], [-0.17, 0, 0.31], "paint:#B85F70")
+foldRight = Box([0.34, 0.08, 0.12], [0.17, 0, 0.31], "paint:#B85F70")
+musclePair = Repeat(Cyl(0.11, 0.24, [0.43, 0, 0.31], "paint:#C76B64", {axis: "x"}), 2, {line: {step: [-0.86, 0, 0]}})
+voiceLabel = Label(voice, "Vibrating folds", {tone: "lilac", side: "right"})
+Vibrations continue during inhaling and exhaling, creating the familiar steady rumble.
+airflow = Group([inArrow, outArrow], [0, 0, 0])
+inArrow = Arrow3D([[0, -0.82, 0.48], [0, 0.78, 0.48]], "paint:#5798C7", {r: 0.045})
+outArrow = Arrow3D([[0, 0.78, 0.55], [0, -0.82, 0.55]], "paint:#8A70B8", {r: 0.045})
+airLabel = Label(airflow, "Air both ways", {tone: "sky", side: "left"})
+Cats may also purr for comfort, bonding, or reassurance when stressed or unwell.
+comfort = Note("Comfort • contact • coping", [0.9, -0.45, 0], "lemon")
+comfortLabel = Label(comfort, "Why they purr", {tone: "lemon", side: "right"})

@@ -1,0 +1,2 @@
+Mochi is building your to-do list app on your Desktop in the background.
+You can carry on while it works.

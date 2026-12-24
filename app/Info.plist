@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>app.mitra.mac</string>
+  <key>CFBundleName</key><string>Mitra</string>
+  <key>CFBundleExecutable</key><string>Mitra</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Transcribe local commands on this Mac.</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSLocationUsageDescription</key><string>Mitra uses your location only when you ask for something nearby. It stays on this Mac and with Apple's maps.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Mitra uses your location only when you ask for something nearby. It stays on this Mac and with Apple's maps.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Mitra controls other apps, such as Spotify, only when you ask it to.</string>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Mitra adds and reads reminders only when you ask. Each new one can be undone.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Mitra adds and reads calendar events only when you ask. It never invites anyone.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Mitra tidies your Desktop only when you ask, after you say yes to its plan. It never deletes anything.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Mitra tidies or looks in Documents only when you ask. It never deletes anything.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Mitra saves a clip here when you click Download. It tidies Downloads only when you ask, after you say yes to its plan, and never deletes anything.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Mitra listens when you use the microphone or hold Control and Option.</string>
+</dict>
+</plist>

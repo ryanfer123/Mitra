@@ -1,0 +1,11 @@
+Let me check Kyoto’s highlights.
+I’d group Kyoto by neighborhood to reduce backtracking and keep each day focused.
+root = Stack([map, day1, day2, day3])
+map = Map(14)
+Day one explores Higashiyama’s temple lanes, then finishes with an evening stroll through Gion.
+day1 = Day(1, "Higashiyama and Gion", "Temple lanes and old-town atmosphere", [{place: 6, title: "Kiyomizu-dera Temple Kyoto", pin: 1, when: "Morning", tip: "Start early for Kiyomizu-dera."}, {place: 7, title: "Sannenzaka Kyoto", pin: 2, when: "Late morning", tip: "Walk downhill through the historic lanes."}, {place: 8, title: "Yasaka Shrine Kyoto", pin: 3, when: "Afternoon", tip: "Visit Yasaka Shrine."}, {place: 9, title: "Gion Kyoto", pin: 4, when: "Evening", tip: "Stroll Gion respectfully; geiko sightings aren't guaranteed."}])
+Day two heads west for Arashiyama’s bamboo grove, temple gardens, and riverside lunch.
+day2 = Day(2, "Arashiyama", "Bamboo, gardens, and river views", [{place: 10, title: "Arashiyama Bamboo Grove Kyoto", pin: 5, when: "Morning", tip: "Visit the grove early."}, {place: 11, title: "Tenryu-ji Kyoto", pin: 6, when: "Late morning", tip: "Explore Tenryu-ji’s garden."}, {title: "Riverside lunch", when: "Afternoon", tip: "Leave time to wander Arashiyama."}])
+Day three starts at Fushimi Inari, then leaves the afternoon for Nishiki Market and downtown.
+day3 = Day(3, "Fushimi and downtown", "Shrine trails, food, and shopping", [{place: 12, title: "Fushimi Inari Taisha Kyoto", pin: 7, when: "Morning", tip: "Go early; walk as much of the torii trail as you like."}, {place: 13, title: "Nishiki Market Kyoto", pin: 8, when: "Afternoon", tip: "Browse the market and sample local specialties."}, {title: "Downtown Kyoto", when: "Evening", tip: "Keep this flexible for dinner or a relaxed final stroll."}])
+@photo 14 map

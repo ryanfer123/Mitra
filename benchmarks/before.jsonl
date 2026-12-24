@@ -1,0 +1,6 @@
+{"id":"bench0","kind":"fact","stt":240,"first_text":654,"audio":1014,"playable":1014,"status":"turn.done","done":1694}
+{"id":"bench1","kind":"table","stt":247,"first_text":505,"draw":655,"parts":["Stack","Table"],"table":655,"audio":868,"playable":868,"status":"turn.done","done":1165}
+{"id":"bench2","kind":"fact","stt":234,"first_text":438,"draw":682,"parts":["Figure","Lathe","Lathe","Lathe","Lathe","Label","Label","Label","Label"],"audio":738,"playable":738,"status":"turn.done","done":1135}
+{"id":"bench3","kind":"3d","stt":242,"first_text":486,"draw":643,"parts":["Figure","Sphere","Sphere","Sphere","Group","Group"],"audio":738,"playable":738,"answer_audio":1164,"status":"turn.done","done":1455}
+{"id":"bench4","kind":"fact","stt":269,"first_text":475,"audio":786,"playable":786,"status":"turn.done","done":1542}
+{"id":"bench5","kind":"table","stt":237,"first_text":478,"draw":631,"parts":["Stack","Table"],"table":631,"audio":854,"playable":854,"status":"turn.done","done":1087}

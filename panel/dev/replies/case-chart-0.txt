@@ -1,0 +1,8 @@
+The chart shows battery-pack prices falling sharply from 2014 to 2024.
+root = Stack([summary])
+summary = Card("The price trend", [Stack([Fact("2014", "$700/kWh", "Starting point"), Fact("2024", "$115/kWh", "About 84% lower"), Fact("2020–24", "$160 to $115", "Declines slowed")], "row")])
+Prices dropped from about $700 to $115 per kilowatt-hour—roughly 84 percent.
+The article attributes the 2022 slowdown to lithium costs spiking; prices still edged down.
+@pen {"kind":"spot","id":"chart","box":{"x":28,"y":395,"width":555,"height":370}}
+@pen {"kind":"keep","id":"_pen2","around":["chart"]}
+@pen {"kind":"callout","id":"_pen3","at":"chart","text":"Sharp fall; slower lately"}

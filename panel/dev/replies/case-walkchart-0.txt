@@ -1,0 +1,26 @@
+Let’s trace the blue line left to right; each point shows average battery-pack prices per kilowatt-hour.
+2014 starts at $700, the chart’s highest point.
+By 2016, the price falls to $400, a sharp drop.
+In 2018, it reaches $220, continuing the steep decline.
+The 2020 price is $160; the decrease is now much slower.
+In 2022, it slips only to $150 as lithium costs spiked.
+By 2024, it reaches $115, roughly 85% below its 2014 level.
+@pen {"kind":"spot","id":"safari","box":{"x":0,"y":30,"width":620,"height":950}}
+@pen {"kind":"keep","id":"_pen2","around":["safari"]}
+@pen {"kind":"spot","id":"p1","box":{"x":47,"y":411,"width":18,"height":18}}
+@pen {"kind":"circle","id":"_pen4","around":["p1"]}
+@pen {"kind":"spot","id":"p2","box":{"x":148,"y":547,"width":18,"height":18}}
+@pen {"kind":"circle","id":"_pen7","around":["p2"]}
+@pen {"kind":"order","id":"_pen8","around":["p1","p2"]}
+@pen {"kind":"spot","id":"p3","box":{"x":250,"y":631,"width":18,"height":18}}
+@pen {"kind":"circle","id":"_pen10","around":["p3"]}
+@pen {"kind":"order","id":"_pen11","around":["p1","p2","p3"]}
+@pen {"kind":"spot","id":"p4","box":{"x":353,"y":657,"width":18,"height":18}}
+@pen {"kind":"circle","id":"_pen13","around":["p4"]}
+@pen {"kind":"order","id":"_pen14","around":["p1","p2","p3","p4"]}
+@pen {"kind":"spot","id":"p5","box":{"x":454,"y":663,"width":18,"height":18}}
+@pen {"kind":"circle","id":"_pen16","around":["p5"]}
+@pen {"kind":"order","id":"_pen17","around":["p1","p2","p3","p4","p5"]}
+@pen {"kind":"spot","id":"p6","box":{"x":556,"y":679,"width":18,"height":18}}
+@pen {"kind":"circle","id":"_pen19","around":["p6"]}
+@pen {"kind":"order","id":"_pen20","around":["p1","p2","p3","p4","p5","p6"]}

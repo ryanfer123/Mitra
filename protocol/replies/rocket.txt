@@ -1,0 +1,16 @@
+A rocket engine burns propellants inside a chamber connected to a widening nozzle.
+root = Stack([engine])
+engine = Figure("Rocket engine", [shell, shellLabel, fuelLine, oxidizerLine, fuelLabel, oxidizerLabel, flame, flameLabel, exhaust, thrustLabel])
+shell = Lathe([[0.46, -1.15], [0.2, -0.25], [0.2, 0.3], [0.38, 0.65]], [0, 0, 0], "paint:#6689A8", {thick: 0.06, arc: 240})
+shellLabel = Label(shell, "Combustion chamber and nozzle", {side: "left", tone: "sky"})
+Propellant lines feed fuel and oxidizer into the chamber, where ignition starts combustion.
+fuelLine = Tube([[-0.9, 0.45, 0], [-0.48, 0.45, 0], [-0.25, 0.3, 0]], 0.07, [0, 0, 0], "paint:#45A7D4")
+oxidizerLine = Tube([[0.9, 0.45, 0], [0.48, 0.45, 0], [0.25, 0.3, 0]], 0.07, [0, 0, 0], "paint:#76C99A")
+fuelLabel = Label(fuelLine, "Fuel", {side: "left", tone: "sky"})
+oxidizerLabel = Label(oxidizerLine, "Oxidizer", {side: "right", tone: "mint"})
+Hot, high-pressure gas forms and accelerates as it squeezes through the nozzle throat.
+flame = Flow([[0, 0.3, 0.12], [0, -0.2, 0.12]], "#FF9C43", {speed: 1, count: 18, size: 0.08})
+flameLabel = Label(flame, "Hot expanding gas", {side: "right", tone: "peach"})
+Exhaust rushes backward out the nozzle, pushing the rocket forward by equal reaction.
+exhaust = Arrow3D([[0, -0.35, 0.2], [0, -1.55, 0.2]], "paint:#F06C45", {r: 0.09})
+thrustLabel = Label(exhaust, "Exhaust flow and thrust", {side: "left", tone: "lemon"})

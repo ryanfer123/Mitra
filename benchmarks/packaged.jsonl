@@ -1,0 +1,7 @@
+{"id":"bench0","kind":"fact","stt":240,"first_text":415,"audio":776,"playable":776,"status":"turn.done","done":1098}
+{"id":"bench1","kind":"table","stt":257,"first_text":393,"draw":521,"parts":["Stack","Table"],"preview":522,"table":522,"audio":762,"playable":762,"status":"turn.done","done":1125}
+{"id":"bench2","kind":"fact","stt":228,"first_text":323,"audio":639,"playable":639,"status":"turn.done","done":1006}
+{"id":"bench3","kind":"3d","stt":242,"draw":243,"parts":["Figure","Sphere","Tube","Sphere","Tube","Sphere","Label","Label"],"paint":true,"preview":243,"labels":true,"audio":594,"playable":594,"status":"turn.done","done":2361}
+{"id":"bench4","kind":"fact","stt":233,"first_text":332,"audio":663,"playable":663,"status":"turn.done","done":781}
+{"id":"bench5","kind":"table","stt":273,"first_text":684,"draw":731,"parts":["Stack","Table"],"preview":732,"table":732,"audio":1078,"playable":1078,"status":"turn.done","done":1321}
+{"id":"bench6","kind":"generated","stt":250,"first_text":385,"draw":594,"parts":["Stack","Figure","Lathe","Lathe","Cyl","Group","Group","Group","Cyl","Label","Label","Label","Label","Label","Label","Label","Flow","Label","Arrow3D","Label","Stack","Figure","Lathe","Lathe","Cyl","Group","Group","Group","Cyl","Label","Label","Label","Label","Label","Label","Label","Cyl","Label","Lathe","Label"],"paint":true,"preview":718,"audio":916,"playable":916,"labels":true,"status":"turn.done","done":4402}

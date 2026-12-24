@@ -1,0 +1,11 @@
+Select your data, then choose Insert and PivotTable; the diagram shows what to do next.
+root = Stack([steps])
+steps = Paper("Excel pivot table", "Build a pivot table", [n1, n2, n3, n4, a1, a2, a3], {width: 480, height: 220})
+n1 = Node("Select your data", [20, 65], [100, 44], "sky")
+n2 = Node("Insert → PivotTable", [145, 65], [115, 44], "mint")
+n3 = Node("Choose location", [285, 65], [95, 44], "lemon")
+n4 = Node("Arrange fields", [400, 65], [70, 44], "peach")
+a1 = Arrow(n1, n2, "ink")
+a2 = Arrow(n2, n3, "ink")
+a3 = Arrow(n3, n4, "ink")
+Drag fields into Rows, Columns, Values, or Filters; Excel summarizes the values automatically.
