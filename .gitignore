@@ -15,3 +15,5 @@ panel/screens/
 CLAUDE.md
 
 .venv/
+
+supabase/.temp/
