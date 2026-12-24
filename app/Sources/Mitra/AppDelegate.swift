@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let helper = HelperProcess()
   private lazy var controller = AppController(settings: settings, helper: helper)
   private var notch: NotchPanel?
+  private var welcomeWindow: NSWindow?
   private var statusItem: NSStatusItem?
   private lazy var settingsWindow = SettingsWindow(model: controller.settingsModel)
 
@@ -27,6 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     controller.start()
     controller.connect(local)
     controller.launcherReady(since: launchBegan)
+    if !UserDefaults.standard.bool(forKey: "MitraWelcomeShown") && SettingsStore.envFile == nil {
+      showWelcome()
+    }
   }
 
   func applicationWillTerminate(_ notification: Notification) {
@@ -48,10 +52,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     item.button?.image = menuBarImage
     let menu = NSMenu()
-    menu.addItem(withTitle: "Local commands    ⌥Space", action: #selector(toggleCommands), keyEquivalent: "").target = self
+    menu.addItem(withTitle: "Open Mitra    ⌥Space", action: #selector(toggleCommands), keyEquivalent: "").target = self
     let hint = NSMenuItem(title: "Hold ⌃⌥ to talk", action: nil, keyEquivalent: "")
     hint.isEnabled = false
     menu.addItem(hint)
+    menu.addItem(withTitle: "Welcome to Mitra…", action: #selector(showWelcome), keyEquivalent: "").target = self
     menu.addItem(withTitle: "Test microphone with spoken sample", action: #selector(testMic), keyEquivalent: "").target = self
     menu.addItem(.separator())
     menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
@@ -78,6 +83,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     main.addItem(editItem)
     main.addItem(windowsItem)
     NSApp.mainMenu = main
+  }
+
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    if let welcomeWindow, welcomeWindow.isVisible { welcomeWindow.makeKeyAndOrderFront(nil) }
+    else { local.show() }
+    return true
+  }
+
+  @objc private func showWelcome() {
+    if welcomeWindow == nil {
+      let view = WelcomeView(
+        start: { [weak self] in self?.welcomeWindow?.close(); self?.local.show() },
+        accounts: { [weak self] in
+          self?.welcomeWindow?.close()
+          self?.controller.settingsModel.pane = .accounts
+          self?.openSettings()
+        },
+        demo: { [weak self] in self?.welcomeWindow?.close(); self?.local.run("Saturn") })
+      let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+      window.title = "Welcome to Mitra"
+      window.titleVisibility = .hidden
+      window.titlebarAppearsTransparent = true
+      window.styleMask = [.titled, .closable, .fullSizeContentView]
+      window.isMovableByWindowBackground = true
+      window.appearance = NSAppearance(named: .darkAqua)
+      window.isReleasedWhenClosed = false
+      window.center()
+      welcomeWindow = window
+    }
+    NSApp.activate()
+    welcomeWindow?.makeKeyAndOrderFront(nil)
+    UserDefaults.standard.set(true, forKey: "MitraWelcomeShown")
   }
 
   @objc private func toggleCommands() { local.toggle() }

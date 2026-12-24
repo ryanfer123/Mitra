@@ -35,6 +35,8 @@ export function makeSelection(stage:HTMLElement, program:()=>string, post:(id:st
   layer.append(stroke);
   const hint=document.createElement("div");
   hint.className="mitra-target";
+  hint.setAttribute("role","status");
+  hint.setAttribute("aria-atomic","true");
   hint.hidden=true;
   document.body.append(layer,hint);
   let points:Point[]=[];
@@ -77,7 +79,8 @@ export function makeSelection(stage:HTMLElement, program:()=>string, post:(id:st
       selected.classList.add("mitra-chosen");
       stroke.removeAttribute("points");
       const name=selected.closest(".oui3-label")?.querySelector(".oui3-label-tag")?.textContent || found.id;
-      hint.textContent="Ask about “"+name.slice(0,38)+"”";
+      // Let CSS wrap the intact label. Slicing code units can split Indic clusters.
+      hint.textContent="Ask about “"+name+"”";
       post(found.id);
     } else {
       hint.textContent="Ink only · Mark a label or card to ask about it";

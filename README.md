@@ -2,9 +2,17 @@
 
 A macOS desktop assistant built from [Jai Bhasin’s Fiever](https://github.com/jaibhasin/fiever/tree/46ab3397a140234fceb96059651ef57ef60cd7f0). The upstream MIT notice is in [LICENSE](LICENSE). The bundled OpenUI Three.js renderer has a [separate notice](panel/vendor/LICENSE).
 
-## Run on a Mac
+## Install on Apple silicon
+
+Download the [private macOS release](https://github.com/ryanfer123/Mitra/releases/latest) for macOS 26 or later. Drag Mitra into Applications. The app includes its own Node runtime. This ad hoc build has no Apple notarization and macOS may block it. See [Apple’s guidance](https://support.apple.com/en-us/102445).
+
+Choose **Visuals → Earth and Moon** or try one of the three molecules, the motor or Saturn. English and Hindi lessons are bundled for offline playback. Online answers and conversational visual edits use your own Sarvam account under **Settings → Accounts**. [Read the release notes](docs/releases/0.2.0.md) for permissions and privacy details.
+
+## Build on a Mac
 
 Use macOS 26 or later, Xcode with Swift 6.2 or later, Node 24 and npm. Run `./script/build_and_run.sh --verify` from this folder. The local build uses the installed Node executable by absolute path. Rebuild after moving Node. The script signs for this Mac and opens `build/Mitra.app`.
+
+To package a private installer, run `./script/release.sh` on an Apple silicon Mac with Python 3 available, then `./script/verify-release.sh`. The scripts check the pinned Node archive, assemble the app from a fixed list of resources, mount the DMG, copy it into a temporary folder, verify the signature and test the helper with a clean home directory. The installer and SHA-256 file are under `build/`.
 
 ## Try offline
 

@@ -18,6 +18,7 @@ resources="$bundle/Contents/Resources"
 mkdir -p "$bundle/Contents/MacOS" "$resources/helper"
 cp "$bin_dir/Mitra" "$bundle/Contents/MacOS/"
 cp app/Info.plist "$bundle/Contents/"
+cp app/Assets/Mitra.icns "$resources/"
 plutil -insert MitraNodePath -string "$node_bin" "$bundle/Contents/Info.plist"
 # Only the path belongs in this development bundle. Never copy the private file.
 if [[ -f "$PWD/.env" ]]; then
@@ -25,6 +26,7 @@ if [[ -f "$PWD/.env" ]]; then
 fi
 cp -R panel/dist "$resources/panel"
 bash script/bundle-helper.sh "$resources/helper"
+node script/lessons.mjs "$resources/lessons.json"
 cp LICENSE "$resources/Fiever-LICENSE.txt"
 cp panel/vendor/LICENSE "$resources/Renderer-LICENSE.txt"
 codesign --force --sign - "$bundle"

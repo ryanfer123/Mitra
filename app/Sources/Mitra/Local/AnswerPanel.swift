@@ -15,9 +15,10 @@ import MitraCore
         hidesOnDeactivate = false
         isMovableByWindowBackground = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        let view = AnswerView(model: model, limit: min(510, bounds.height - 164)) { [weak self] height in
+        let view = AnswerView(model: model, limit: min(510, max(44, bounds.height - 180))) { [weak self] height in
             guard let self else { return }
-            let top = min(bounds.maxY, max(self.frame.maxY, bounds.minY + height))
+            let area = self.screen?.visibleFrame ?? bounds
+            let top = min(area.maxY, max(self.frame.maxY, area.minY + height))
             self.setFrame(NSRect(x: self.frame.minX, y: top - height, width: width, height: height), display: true)
         }
         contentView = FirstClickHostingView(rootView: view)
@@ -38,19 +39,28 @@ struct AnswerView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                MitraMark(size: 13)
+                MitraMark(size: 13).accessibilityHidden(true)
                 Text("Mitra").fontWeight(.semibold)
-                Text(model.generating ? "Thinking…" : model.speaking ? "Speaking" : "On this Mac")
-                    .foregroundStyle(.white.opacity(0.7))
                 Spacer()
+                Label(model.generating ? "Thinking…" : model.speaking ? "Speaking" : model.screenSession ? "Screen text" : "On this Mac",
+                      systemImage: model.speaking ? "waveform" : model.screenSession ? "text.viewfinder" : "desktopcomputer")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(model.speaking ? accent : .white.opacity(0.74))
                 if model.generating { ProgressView().controlSize(.small) }
                 CornerButton(symbol: "xmark", label: "Close answer", action: model.close)
+            }
+            .overlay {
+                Capsule().fill(.white.opacity(0.3)).frame(width: 32, height: 3)
+                    .frame(width: 80, height: 22).overlay(PanelDragHandle()).accessibilityHidden(true)
             }
             ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if card.chart == nil {
-                        Text(card.question).font(.system(size: 13)).foregroundStyle(.white.opacity(0.72))
+                        Text(card.question).font(.system(size: 13, weight: .medium)).lineSpacing(2)
+                            .foregroundStyle(.white.opacity(0.76))
+                            .padding(.leading, 10)
+                            .overlay(alignment: .leading) { Capsule().fill(accent.opacity(0.65)).frame(width: 2) }
                     }
                     if let error = card.error {
                         Text(error)
@@ -59,7 +69,10 @@ struct AnswerView: View {
                         if !card.title.isEmpty {
                             Text(card.title).font(.system(size: 23, weight: .semibold, design: .rounded))
                         }
-                        if !card.summary.isEmpty { Text(card.summary).lineSpacing(3).id(0) }
+                        if !card.summary.isEmpty {
+                            Text(card.summary).font(.system(size: 16)).lineSpacing(4)
+                                .foregroundStyle(model.spokenLine == 0 ? accent : .white).id(0)
+                        }
                         if let chart = card.chart { bars(chart) }
                         if card.layout == "sequence" && !card.points.isEmpty { flow }
                         ForEach(card.points.indices, id: \.self) { index in
@@ -83,12 +96,16 @@ struct AnswerView: View {
                 }
             }
             }
+            Divider().overlay(.white.opacity(0.09))
             HStack(spacing: 14) {
                 if model.generating {
                     Button("Stop", systemImage: "stop.fill", action: model.cancel)
                 } else {
                     Button(card.error == nil ? "Follow up" : "Edit question", systemImage: "arrow.turn.down.right", action: model.onFollowUp)
-                        .fontWeight(.semibold).foregroundStyle(accent)
+                        .fontWeight(.semibold).foregroundStyle(Color(white: 0.1))
+                        .padding(.horizontal, 13).frame(height: 31)
+                        .background(accent, in: Capsule())
+                        .contentShape(Capsule())
                     Spacer()
                     if !card.text.isEmpty && card.error == nil {
                         Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") {
@@ -101,9 +118,9 @@ struct AnswerView: View {
                         }
                     }
                 }
-            }.frame(height: 28)
+            }.frame(height: 32)
         }
-        .padding(19)
+        .padding(.horizontal, 19).padding(.vertical, 14)
         .font(.system(size: 13)).foregroundStyle(.white)
         .buttonStyle(.plain).colorScheme(.dark)
         .background(LinearGradient(colors: [Color(white: 0.145), Color(white: 0.066)], startPoint: .topLeading, endPoint: .bottomTrailing),
@@ -113,12 +130,18 @@ struct AnswerView: View {
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize($0) }
         .onChange(of: card.question) { copied = false }
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(for: .seconds(1.6))
+            if !Task.isCancelled { copied = false }
+        }
         .animation(reduce ? nil : .easeOut(duration: 0.18), value: card.points.count)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    private let tones = [Color(red: 1, green: 0.72, blue: 0.46), .mint, .cyan,
-                         Color(red: 0.83, green: 0.72, blue: 1)]
+    private var tones: [Color] {
+        card.layout == "comparison" ? [accent, .mint, .cyan, Color(red: 0.83, green: 0.72, blue: 1)] : [accent]
+    }
     private var flow: some View {
         HStack(spacing: 8) {
             ForEach(card.points.indices, id: \.self) { i in
@@ -163,11 +186,11 @@ struct AnswerView: View {
                 Text(String(i + 1)).font(.system(size: 13, weight: .bold, design: .rounded))
                     .frame(width: 25, height: 25).background(color.opacity(0.16), in: Circle()).foregroundStyle(color)
             } else {
-                Capsule().fill(color).frame(width: 3, height: 20).accessibilityHidden(true)
+                Capsule().fill(color).frame(width: 3, height: 20).frame(width: 25).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.label).font(.system(size: 15, weight: .semibold)).foregroundStyle(color)
-                Text(item.detail).font(.system(size: 14)).lineSpacing(2).foregroundStyle(.white.opacity(0.88))
+                Text(item.detail).font(.system(size: 14)).lineSpacing(3).foregroundStyle(.white.opacity(0.88))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

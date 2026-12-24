@@ -112,7 +112,14 @@ export function watchZoom(stage: HTMLElement): () => void {
   stage.addEventListener("wheel", onWheel, { capture: true, passive: false });
 
   // Figures appear while the answer streams in, so look again whenever something is added.
-  const addMissing = () => stage.querySelectorAll(".oui3-figure-viewport").forEach(addButtons);
+  const addMissing = () => {
+    stage.querySelectorAll(".oui3-figure-viewport").forEach(addButtons);
+    // A clamped title still exposes its full wording on hover as the scene streams.
+    stage.querySelectorAll<HTMLElement>(".oui3-figure-title").forEach(title => {
+      const full = title.textContent?.trim() ?? "";
+      if (title.title !== full) title.title = full;
+    });
+  };
   const added = new MutationObserver(addMissing);
   added.observe(stage, { childList: true, subtree: true });
   addMissing();

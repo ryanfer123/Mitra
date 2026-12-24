@@ -11,24 +11,39 @@ struct ScreenPane: View {
     let store = model.store
     Form {
       Section {
-        Toggle("Let Mitra see my screen", isOn: Bindable(model.store).sharesScreen)
-          .disabled(model.chosenModel.service == .sarvam)
-        if store.canShareScreen && !model.permissions.screenRecording {
-          LabeledContent {
+        LabeledContent {
+          if !model.permissions.screenRecording {
             Button("Open System Settings") { model.permissions.openScreenRecording() }
-          } label: {
-            Label {
-              Text("macOS doesn't allow it yet")
-              Text("Switch on Mitra under Screen Recording, then reopen it.").font(.callout).foregroundStyle(.secondary)
-            } icon: {
-              Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-            }
+          }
+        } label: {
+          Label(model.permissions.screenRecording ? "Display access allowed" : "Choose a window each time",
+                systemImage: model.permissions.screenRecording ? "display" : "macwindow")
+        }
+        Label("Try “Point to Settings” or “Explain my screen”.", systemImage: "text.viewfinder")
+          .foregroundStyle(.secondary)
+      } header: {
+        Text("On-device text recognition")
+      } footer: {
+        Text("Mitra reads text on this Mac. Use Visuals → Explain a window to choose just one window. Full display access requires Screen Recording permission.")
+      }
+      Section {
+        if model.chosenModel.service == .sarvam {
+          Label("Screenshots stay off for Sarvam", systemImage: "lock.shield")
+        } else {
+          Toggle("Share screenshots with " + model.chosenModel.service.name, isOn: Bindable(model.store).sharesScreen)
+          if store.canShareScreen && !model.permissions.screenRecording {
+            Text("Allow Screen Recording in System Settings, then reopen Mitra.")
+              .font(.callout).foregroundStyle(.secondary)
           }
         }
+      } header: {
+        Text("Model access")
       } footer: {
-        Text(
-          model.chosenModel.service == .sarvam ? "Sarvam receives no screenshots. Ask “Explain my screen” or “Point to Settings” for local text recognition on the display under your pointer. These commands use Screen Recording permission and respect the exclusions below." : "Mitra looks only while you hold the keys, and after each step when it guides you through something. The pictures go to \(model.chosenModel.service.name) with your question and aren't saved on this Mac."
-        )
+        if model.chosenModel.service == .sarvam {
+          Text("Voice requests can still send audio to Sarvam for transcription.")
+        } else {
+          Text("When enabled, Mitra sends screenshots with your spoken question and after each guided step. It does not save these screenshots.")
+        }
       }
       Section {
         ForEach(store.blockedApps) { app in
@@ -36,11 +51,10 @@ struct ScreenPane: View {
         }
         Button("Add App…", systemImage: "plus", action: addApps).buttonStyle(.borderless)
       } header: {
-        Text("Never show these apps")
+        Text("Excluded apps")
       } footer: {
-        Text("Their windows are left out of every picture.")
+        Text("Mitra excludes these apps from screen questions and the window picker.")
       }
-      .disabled(!store.sharesScreen && model.chosenModel.service != .sarvam)
     }
     .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: store.blockedApps)
     .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: store.sharesScreen)

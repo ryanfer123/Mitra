@@ -171,3 +171,17 @@ describe("what it leaves alone", () => {
     expect(zoom()).toBeCloseTo(1);
   });
 });
+
+it("exposes a long streamed figure title in full, including Indic clusters", async () => {
+  const { figure } = addFigure();
+  const title = document.createElement("div");
+  title.className = "oui3-figure-title";
+  title.textContent = "विद्युत मोटर";
+  figure.prepend(title);
+  await Promise.resolve();
+  expect(title.title).toBe(title.textContent);
+  title.textContent += " और उसके विभिन्न हिस्सों की कार्यप्रणाली";
+  await Promise.resolve();
+  expect(title.title).toBe(title.textContent);
+  expect(figure.querySelectorAll(".fv-zoom")).toHaveLength(1);
+});

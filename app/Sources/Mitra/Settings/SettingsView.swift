@@ -27,6 +27,8 @@ struct SettingsView: View {
       List(SettingsPane.allCases, selection: selection) { pane in
         HStack {
           Label(pane.title, systemImage: pane.symbol)
+            .font(.body.weight(model.pane == pane ? .semibold : .regular))
+            .frame(minHeight: 28)
           if pane == .accounts, model.pane != .accounts, model.accountsNeedAttention {
             Spacer()
             Circle().fill(.orange).frame(width: 7, height: 7).accessibilityLabel("Needs a key")
@@ -37,6 +39,28 @@ struct SettingsView: View {
       // Five rows never scroll, and the edge macOS draws for scrolling would be a pale band at the top.
       .scrollDisabled(true)
       .scrollEdgeEffectHidden(true, for: .top)
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        VStack(alignment: .leading, spacing: 10) {
+          HStack(spacing: 7) {
+            MitraMark(size: 12)
+            Text("Mitra").font(.headline)
+            Spacer()
+            if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+              Text(version).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+          }
+          Divider().overlay(.white.opacity(0.15))
+          shortcut("Ask", "⌥ Space", "Press Option and Space to type a question")
+          shortcut("Hold to talk", "⌃ ⌥", "Hold Control and Option to talk, then release")
+        }
+        .padding(12)
+        .foregroundStyle(.white)
+        .background(
+          LinearGradient(colors: [Color(white: 0.19), Color(white: 0.10)],
+                         startPoint: .topLeading, endPoint: .bottomTrailing),
+          in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(10)
+      }
       .navigationSplitViewColumnWidth(180)
       .toolbar(removing: .sidebarToggle)
     } detail: {
@@ -57,6 +81,18 @@ struct SettingsView: View {
         if NSApp.windows.contains(where: { $0.isVisible && $0.identifier == SettingsWindow.identifier }) { model.refresh() }
       }
     }
+  }
+
+  private func shortcut(_ title: String, _ keys: String, _ description: String) -> some View {
+    HStack {
+      Text(title).foregroundStyle(.white.opacity(0.88))
+      Spacer(minLength: 4)
+      Text(keys).fontWeight(.semibold).foregroundStyle(Color(red: 1, green: 0.76, blue: 0.57))
+    }
+    .font(.callout)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(description)
+    .help(description)
   }
 
   /// A click on the empty part of the sidebar would leave no pane at all, so that is ignored.

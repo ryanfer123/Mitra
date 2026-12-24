@@ -15,32 +15,44 @@ struct AssistantView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let amber = Color(red: 1, green: 0.69, blue: 0.42)
 
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var showTools: Bool { !answers.visible && model.message.isEmpty }
+    private var hasQuery: Bool { !model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var active: Bool { model.listening || model.activeLine != nil }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Text(answers.visible ? "Follow up" : model.message.isEmpty ? greeting : "Your answer")
                     .foregroundStyle(.white)
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .font(.system(size: 21, weight: .semibold)).tracking(-0.4)
                     .lineLimit(1).minimumScaleFactor(0.8)
-                Spacer()
-                if model.activeLine != nil || model.listening {
-                    Image(systemName: "waveform")
-                        .symbolEffect(.variableColor, isActive: !reduceMotion)
-                    Text(model.listening ? "Listening" : "Speaking")
-                } else if model.startingVoice {
-                    Image(systemName: "waveform").foregroundStyle(amber)
-                    Text("Starting Sarvam…")
-                } else if model.holdAvailable {
-                    Text("Hold")
-                    KeyCap("⌃")
-                    KeyCap("⌥")
-                    Text("to talk")
-                } else {
-                    Text(model.hint)
-                }
+                Spacer(minLength: 6)
+                HStack(spacing: 5) {
+                    if active {
+                        Image(systemName: "waveform")
+                            .symbolEffect(.variableColor, isActive: !reduceMotion)
+                        Text(model.listening ? "Listening" : "Speaking")
+                    } else if model.startingVoice {
+                        Image(systemName: "waveform").foregroundStyle(amber)
+                        Text("Starting Sarvam…")
+                    } else if model.holdAvailable {
+                        HStack(spacing: 4) {
+                            Text("Hold")
+                            KeyCap("⌃")
+                            KeyCap("⌥")
+                            Text("to talk")
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Hold Control and Option to talk")
+                    } else {
+                        Text(model.hint)
+                    }
+                }.fixedSize().layoutPriority(1)
             }
             .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(model.activeLine != nil || model.listening ? amber : .white.opacity(0.75))
+            .foregroundStyle(active ? amber : .white.opacity(0.78))
 
             composer
             if answers.visible {
@@ -52,43 +64,7 @@ struct AssistantView: View {
                     Button("New chat") { answers.close(); model.query = ""; focused = true }
                         .foregroundStyle(amber).frame(minHeight: 27)
                 }.font(.system(size: 13, weight: .medium))
-            } else if model.message.isEmpty {
-                HStack(spacing: 0) {
-                    shortcut("Scan folder", "folder")
-                    Spacer()
-                    shortcut("Capture text", "text.viewfinder")
-                    Spacer()
-                    shortcut("Read clipboard", "speaker.wave.2")
-                    Spacer()
-                    Menu {
-                        Button("How do rainbows form?") { model.run("How do rainbows form? Explain in three steps.") }
-                        Button("Compare trains and flights") { model.run("Compare trains and flights for a weekend trip.") }
-                        Divider()
-                        Button("Chart monthly sales") {
-                            model.query = "Chart sales: Jan 32, Feb 48, Mar 41, Apr 67"
-                            focused = true
-                        }
-                        Button("Compare fruit in Hindi") {
-                            model.query = "Compare apples and oranges by taste and texture in a table. Explain in Hindi."
-                            focused = true
-                        }
-                        Button("Plan a Tokyo trip") {
-                            model.query = "Plan four days in Tokyo with a map and photos for each day."
-                            focused = true
-                        }
-                        Divider()
-                        Button("Explain a window…") { model.explainWindow() }
-                        Button("Explain my screen on this Mac") { model.run("Explain my screen") }
-                        Button("Point to text on screen…") { model.query = "Point to "; focused = true }
-                        Button("Electric motor cutaway") { model.run("Draw a 3D electric motor") }
-                        Button("Water molecule") { model.run("Draw a 3D water molecule") }
-                        Button("Saturn in 3D") { model.run("Saturn") }
-                    } label: {
-                        Label("Visuals", systemImage: "cube")
-                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(amber)
-                    }.menuStyle(.borderlessButton).fixedSize().help("Try a visual question")
-                }
-            } else {
+            } else if !model.message.isEmpty {
                 result
             }
         }
@@ -109,65 +85,132 @@ struct AssistantView: View {
     }
 
     private var composer: some View {
-        HStack(spacing: 12) {
-            let hint = answers.visible ? "Ask about this answer…" : "Ask anything…"
-            if isStill {
-                // ImageRenderer cannot paint the AppKit field editor.
-                Text(model.query.isEmpty ? hint : model.query)
-                    .font(.system(size: 16))
-                    .foregroundStyle(.white.opacity(model.query.isEmpty ? 0.55 : 1))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                TextField(hint, text: $model.query, prompt: Text(hint).foregroundColor(.white.opacity(0.62)))
-                    .focused($focused).textFieldStyle(.plain).font(.system(size: 16))
-                    .onSubmit { submit() }
-            }
-            if model.busy {
-                ProgressView().controlSize(.small)
-            } else if model.query.isEmpty || model.listening {
-                Button { model.dictate() } label: {
-                    Image(systemName: model.listening ? "stop.fill" : "waveform")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.black)
-                        .frame(width: 35, height: 35)
-                        .background(LinearGradient(colors: [Color(red: 1, green: 0.84, blue: 0.66), MitraMark.orange],
-                                                   startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
-                        .shadow(color: MitraMark.orange.opacity(model.listening ? 0.55 : 0.22), radius: 8)
-                }
-                .accessibilityLabel(model.listening ? "Stop dictation" : "Dictate a question")
-                .help("Dictate in English, then press Return")
-                .contextMenu {
-                    Button("Test microphone with spoken sample") { model.dictate(testing: true) }
-                }
-            } else {
-                Button { model.query = ""; focused = true } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.45))
-                }.accessibilityLabel("Clear command")
-                Button(action: submit) {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 17, weight: .bold)).foregroundStyle(.black)
-                        .frame(width: 35, height: 35).background(amber, in: Circle())
-                }.accessibilityLabel("Ask Mitra")
+        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
+        return VStack(spacing: 0) {
+            inputRow
+            if showTools {
+                Rectangle().fill(.white.opacity(contrast == .increased ? 0.4 : 0.10))
+                    .frame(height: 1).padding(.horizontal, 13)
+                tools
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: model.query.isEmpty)
-        .padding(.leading, 15).padding(.trailing, 8)
-        .frame(height: 52)
         .background {
-            let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-            shape.fill(.white.opacity(0.09))
-            shape.fill(RadialGradient(colors: [MitraMark.orange.opacity(focused ? 0.16 : 0.06), .clear],
-                                      center: .trailing, startRadius: 0, endRadius: 160))
-            shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.15), .white.opacity(0.10),
-                                                        amber.opacity(focused ? 0.64 : 0.20)],
-                                             startPoint: .leading, endPoint: .trailing))
+            shape.fill(LinearGradient(colors: [Color(white: 0.155), Color(white: 0.095)],
+                                      startPoint: .top, endPoint: .bottom))
+            shape.fill(RadialGradient(colors: [amber.opacity(focused ? 0.10 : 0.04), .clear],
+                                      center: .topTrailing, startRadius: 0, endRadius: 130))
+            shape.strokeBorder(focused ? amber.opacity(contrast == .increased ? 1 : 0.55)
+                                       : .white.opacity(contrast == .increased ? 0.65 : 0.18),
+                               lineWidth: contrast == .increased ? 2 : 1)
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: focused)
+        .animation(reduceMotion || isStill ? nil : .easeOut(duration: 0.16), value: focused)
         .disabled(model.busy)
     }
 
+    private var inputRow: some View {
+        let hint = answers.visible ? "Ask about this answer…" : "Ask anything…"
+        return HStack(spacing: 8) {
+            if isStill {
+                // ImageRenderer cannot paint the AppKit field editor.
+                Text(model.query.isEmpty ? hint : model.query)
+                    .font(.system(size: 17))
+                    .foregroundStyle(.white.opacity(model.query.isEmpty ? 0.68 : 1))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                TextField(hint, text: $model.query, prompt: Text(hint).foregroundColor(.white.opacity(0.68)))
+                    .focused($focused).textFieldStyle(.plain).font(.system(size: 17))
+                    .onSubmit { submit() }
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .contentShape(Rectangle())
+                    .onTapGesture { focused = true }
+            }
+            if model.busy {
+                ProgressView().controlSize(.small).frame(width: 36)
+                    .accessibilityLabel("Working")
+            } else {
+                if !model.query.isEmpty && !model.listening {
+                    Button { model.query = ""; focused = true } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.68))
+                            .frame(width: 26, height: 32).contentShape(Rectangle())
+                    }.accessibilityLabel("Clear command").help("Clear command")
+                }
+                if hasQuery && !model.listening {
+                    Button(action: submit) { actionIcon("arrow.up") }
+                        .accessibilityLabel("Ask Mitra").help("Ask Mitra (Return)")
+                } else {
+                    Button { model.dictate() } label: {
+                        actionIcon(model.listening ? "stop.fill" : "waveform")
+                    }
+                    .accessibilityLabel(model.listening ? "Stop dictation" : "Dictate a question")
+                    .help(model.listening ? "Stop dictation" : "Dictate in English, then press Return")
+                    .contextMenu {
+                        Button("Test microphone with spoken sample") { model.dictate(testing: true) }
+                    }
+                }
+            }
+        }
+        .padding(.leading, 16).padding(.trailing, 9)
+        .frame(height: 54)
+    }
+
+    private func actionIcon(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(.black)
+            .frame(width: 36, height: 36)
+            .background(LinearGradient(colors: [Color(red: 1, green: 0.84, blue: 0.66), amber],
+                                       startPoint: .top, endPoint: .bottom), in: Circle())
+            .shadow(color: amber.opacity(model.listening ? 0.42 : 0.12), radius: 7)
+            .contentShape(Circle())
+    }
+
+    private var tools: some View {
+        HStack(spacing: 0) {
+            shortcut("Scan folder", "folder")
+            Spacer(minLength: 2)
+            shortcut("Capture text", "text.viewfinder")
+            Spacer(minLength: 2)
+            shortcut("Read clipboard", "speaker.wave.2")
+            Spacer(minLength: 2)
+            Menu {
+                Section("Interactive 3D") {
+                    Button("Electric motor cutaway") { model.run("Draw a 3D electric motor") }
+                    Button("Earth and Moon") { model.run("Show the Moon orbiting Earth in 3D") }
+                    Button("Water molecule") { model.run("Draw a 3D water molecule") }
+                    Button("Methane molecule") { model.run("Draw a 3D methane molecule") }
+                    Button("Carbon dioxide molecule") { model.run("Draw a 3D carbon dioxide molecule") }
+                    Button("Saturn in 3D") { model.run("Saturn") }
+                }
+                Section("On this Mac") {
+                    Button("Explain a window…") { model.explainWindow() }
+                    Button("Explain my screen") { model.run("Explain my screen") }
+                    Button("Point to text on screen…") { compose("Point to ") }
+                }
+                Section("Explore") {
+                    Button("Chart monthly sales…") { compose("Chart sales: Jan 32, Feb 48, Mar 41, Apr 67") }
+                    Button("Compare fruit in Hindi…") {
+                        compose("Compare apples and oranges by taste and texture in a table. Explain in Hindi.")
+                    }
+                    Button("Plan a Tokyo trip…") { compose("Plan four days in Tokyo with a map and photos for each day.") }
+                    Button("How do rainbows form?") { model.run("How do rainbows form? Explain in three steps.") }
+                    Button("Compare trains and flights") { model.run("Compare trains and flights for a weekend trip.") }
+                }
+            } label: {
+                Label("Visuals", systemImage: "cube")
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(amber)
+            }
+            .menuStyle(.borderlessButton).fixedSize().help("Explore 3D models, screen tools and examples")
+        }
+        .padding(.horizontal, 9).frame(height: 37)
+    }
+
+    private func compose(_ text: String) {
+        model.query = text
+        focused = true
+    }
+
     private func submit() {
-        guard !model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard hasQuery, !model.busy, !model.listening else { return }
         model.run(model.query)
     }
 
@@ -175,11 +218,11 @@ struct AssistantView: View {
         Button { model.run(title) } label: {
             HStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(hovered == title ? amber : .white.opacity(0.64))
+                    .foregroundStyle(hovered == title ? amber : .white.opacity(0.76))
                 Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1)
             }
-            .foregroundStyle(.white.opacity(hovered == title ? 1 : 0.75))
-            .padding(.horizontal, 4).frame(height: 27)
+            .foregroundStyle(.white.opacity(hovered == title ? 1 : 0.86))
+            .padding(.horizontal, 4).frame(height: 29)
             .background(.white.opacity(hovered == title ? 0.10 : 0), in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }
@@ -239,8 +282,8 @@ struct AssistantView: View {
                     Button("Explain on Mac") { model.explainLocally(model.message) }
                 }
                 if !model.lesson.isEmpty {
-                    Button("English") { model.playSaturn(hindi: false) }
-                    Button("हिन्दी") { model.playSaturn(hindi: true) }
+                    Button("English") { model.playLesson(hindi: false) }
+                    Button("हिन्दी") { model.playLesson(hindi: true) }
                 }
                 Spacer()
                 Button("Clear") { model.stop(); model.finish("") }

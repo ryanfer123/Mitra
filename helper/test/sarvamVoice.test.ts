@@ -95,3 +95,33 @@ it.each([["வணக்கம்", "ta-IN"], ["ನಮಸ್ಕಾರ", "kn-IN"],
   await collect(createSarvamVoice({ key: "test", voiceId: "ishita", fetch }).speak(text, signal));
   expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body)).language_code).toBe(code);
 });
+
+it.each([
+  ["तुमच्या फोल्डरमध्ये १२ फोटो आहेत.", "mr-IN"],
+  ["मुंबई में १२ लोग हैं।", "hi-IN"],
+  ["The word नमस्ते is a common greeting.", "en-IN"],
+  ["नमस्ते என்றால் வணக்கம் என்று பொருள்.", "ta-IN"],
+  ["ଓଡ଼ିଆ ଭାଷା", "od-IN"], ["తెలుగు", "te-IN"], ["മലയാളം", "ml-IN"],
+  ["ગુજરાતી", "gu-IN"], ["ਪੰਜਾਬੀ", "pa-IN"],
+])("normalizes %s as %s without changing the chosen voice", async (text, language_code) => {
+  const fetch = answering();
+  await collect(createSarvamVoice({ key: "test", voiceId: "ishita", fetch }).speak(text, signal));
+  expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toMatchObject({text, language_code, speaker: "ishita"});
+});
+
+it("splits oversized speech without cutting emoji or losing text", async () => {
+  const fetch = answering();
+  const voice = createSarvamVoice({ key: "test", voiceId: "ishita", fetch });
+  const text = "x".repeat(3499) + "🎉 next";
+  await collect(voice.speak(text, signal));
+  const parts = fetch.mock.calls.map(call => JSON.parse(String(call[1]?.body)).text);
+  expect(parts).toEqual(["x".repeat(3499), "🎉 next"]);
+});
+
+it("interrupts before fetching another passage", async () => {
+  const fetch = answering();
+  const voice = createSarvamVoice({ key: "test", voiceId: "ishita", fetch });
+  const abort = new AbortController();
+  for await (const _ of voice.speak("hello ".repeat(700), abort.signal)) abort.abort();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

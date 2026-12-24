@@ -40,7 +40,12 @@ final class HelperProcess {
     let current = generation
     let launched = retryOrigin ?? ContinuousClock.now
     retryOrigin = nil
-    guard let node = Bundle.main.object(forInfoDictionaryKey: "MitraNodePath") as? String,
+    // Distribution builds carry their own runtime. Only a local development
+    // build has a MitraNodePath entry.
+    let embedded = Bundle.main.bundleURL.appending(path: "Contents/Helpers/node")
+    let node = FileManager.default.isExecutableFile(atPath: embedded.path)
+      ? embedded.path : Bundle.main.object(forInfoDictionaryKey: "MitraNodePath") as? String
+    guard let node,
       let script = Bundle.main.resourceURL?.appending(path: "helper/src/main.mjs")
     else {
       onStopped(true)

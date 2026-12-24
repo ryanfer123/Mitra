@@ -15,13 +15,14 @@ final class LocalCommands: NSObject, ObservableObject {
             guard let self, !busy, !lesson.isEmpty else { return }
             switch action {
             case "stop": if presenting { stop() }
-            case "en", "hi": playSaturn(hindi: action == "hi")
+            case "en", "hi": playLesson(hindi: action == "hi")
             default: break
             }
         }
         return drawing
     }()
     @Published private(set) var lesson: [String] = []
+    private var offlineLesson: OfflineLesson?
     private var presenting = false
     private var hindi = false
     private var shortcut: EventHotKeyRef?
@@ -136,17 +137,19 @@ final class LocalCommands: NSObject, ObservableObject {
         voice.stop()
     }
 
-    func playSaturn(hindi: Bool) {
+    func playLesson(hindi: Bool) {
         stop()
         self.hindi = hindi
         groups = []
         busy = false
-        message = hindi ? "शनि ग्रह" : "Saturn"
-        lesson = Saturn.narration(hindi: hindi)
+        let content = hindi ? offlineLesson?.hi : offlineLesson?.en
+        message = hindi ? (offlineLesson?.hindiTitle ?? "शनि ग्रह") : (offlineLesson?.title ?? "Saturn")
+        lesson = content?.speech ?? Saturn.narration(hindi: hindi)
         scene.resetPlacement()
         dock?.closeHome()
         scene.startDrawing()
-        for (line, statements) in Saturn.drawing(hindi: hindi).enumerated() {
+        let drawing = content.map { [$0.lines] } ?? Saturn.drawing(hindi: hindi)
+        for (line, statements) in drawing.enumerated() {
             for code in statements { scene.draw(line: line, code: code) }
         }
         presenting = true
@@ -155,7 +158,7 @@ final class LocalCommands: NSObject, ObservableObject {
     }
 
     func narrate() {
-        if !lesson.isEmpty { playSaturn(hindi: hindi); return }
+        if !lesson.isEmpty { playLesson(hindi: hindi); return }
         stop()
         dock?.closeHome()
         if groups.isEmpty {
@@ -292,6 +295,7 @@ final class LocalCommands: NSObject, ObservableObject {
     func finish(_ text: String, files: [FileGroup] = []) {
         if !lesson.isEmpty { scene.closeAll() }
         lesson = []
+        offlineLesson = nil
         hasCapture = false
         groups = files
         message = text
@@ -333,6 +337,12 @@ final class LocalCommands: NSObject, ObservableObject {
         if case .unknown = Command(input) {
             query = ""
             finish("")
+            if !useCloud(), let (lesson, hindi) = OfflineLesson.match(input) {
+                answers.close()
+                offlineLesson = lesson
+                playLesson(hindi: hindi)
+                return
+            }
             let screen = dock?.screen
             dock?.closeHome()
             let localQuestion = startingVoice && answers.canAnswerDuringStartup(input)
@@ -351,7 +361,9 @@ final class LocalCommands: NSObject, ObservableObject {
         Task {
             do {
                 switch Command(input) {
-                case .saturn(let hindi): playSaturn(hindi: hindi)
+                case .saturn(let hindi):
+                    offlineLesson = nil
+                    playLesson(hindi: hindi)
                 case .open(let name):
                     guard let url = Desktop.app(named: name) else {
                         finish("Couldn’t find “\(name)”. Use the app’s full name, like Open Safari.")

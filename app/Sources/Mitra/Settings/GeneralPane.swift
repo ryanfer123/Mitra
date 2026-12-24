@@ -16,7 +16,7 @@ struct GeneralPane: View {
     let choice = model.chosenModel
     Form {
       Section { StatusCard(model: model) }
-      Section("Answers") {
+      Section("Model and response speed") {
         Picker(selection: Bindable(model.store).model) {
           ForEach([KeyService.sarvam, .openai, .anthropic], id: \.self) { service in
             Section(service.name) {
@@ -34,7 +34,7 @@ struct GeneralPane: View {
         speedPicker(choice)
       }
       Section {
-        TextField("City", text: $city, prompt: Text("Not set"))
+        TextField("City", text: $city, prompt: Text("Optional"))
           .onChange(of: city) { _, new in
             if new.count > 100 { city = String(new.prefix(100)) }  // the same limit cleanCity applies
           }
@@ -48,7 +48,7 @@ struct GeneralPane: View {
       } header: {
         Text("Weather")
       } footer: {
-        Text("Mitra uses it when you ask about the weather. Its name goes to the AI and to Open-Meteo, a weather service.")
+        Text("Weather requests share your city with the selected model and Open-Meteo.")
       }
     }
   }
@@ -63,7 +63,7 @@ struct GeneralPane: View {
       Text("Fast").tag(true)
     } label: {
       Text("Speed")
-      Text(choice.hasFast ? "Fast answers sooner, at twice the price." : "\(choice.label) has no fast mode.")
+      Text(choice.hasFast ? "Fast mode costs twice as much per request." : "\(choice.label) uses standard speed.")
     }
     .pickerStyle(.segmented)
     .disabled(!choice.hasFast)

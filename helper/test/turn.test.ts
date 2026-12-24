@@ -2024,3 +2024,39 @@ it("anchors the rotor, changes its speed and preserves the rest of the cutaway",
   expect(parts("b").every(line=>line.includes("#3284FF"))).toBe(true);
   expect(t.modelCalls).toHaveLength(0);
 });
+
+it("carries an explicit Indic preference to a short follow-up and permits an English override", async () => {
+  const t = setup({modelService: () => "Sarvam"});
+  await t.converse("a", "Define evaporation in Tamil.", "தண்ணீர்.");
+  await t.converse("b", "Tell me more.", "ஆவி.");
+  await t.converse("c", "Explain it in English.", "It evaporates.");
+  expect(t.modelCalls[0]!.system).toContain("Use Tamil for speech");
+  expect(t.modelCalls[1]!.system).toContain("Use Tamil for speech");
+  expect(t.modelCalls[2]!.system).toContain("Use English only");
+});
+
+it("uses a compact table for independent comparisons and avoids a second Sarvam opener", async () => {
+  const opening = vi.fn(async () => "Opening.");
+  const t = setup({modelService: () => "Sarvam", opening});
+  await t.converse("a", "Compare ceramic and steel by durability.", "Steel bends.");
+  expect(t.modelCalls[0]!.system).toContain("Table(");
+  expect(t.modelCalls[0]!.system.length).toBeLessThan(650);
+  await t.converse("b", "How does a jet engine work in Telugu?", "ఇంజిన్.");
+  expect(t.modelCalls[1]!.system).toContain("Use Telugu for speech");
+  expect(opening).not.toHaveBeenCalled();
+});
+
+it("animates Earth and the Moon locally with matching English and Hindi labels", async () => {
+  const t = setup({modelService: () => "Sarvam"});
+  const parts = (id: string) => t.sent.flatMap(m => m.type === "turn.drawing" && m.turnId === id ? [m.code] : []);
+  await t.runner.reply("en", "Show the Moon orbiting Earth in 3D");
+  expect(parts("en").filter(code => code.includes('spinAxis:"y"'))).toHaveLength(2);
+  expect(parts("en").join("\n")).toContain('Label(moon,"Moon"');
+  await t.runner.reply("hi", "पृथ्वी और चाँद दिखाओ।");
+  expect(parts("hi").join("\n")).toContain('Label(moon,"चाँद"');
+  await t.runner.reply("translated", "Draw a 3D Earth-Moon system in Hindi.");
+  expect(parts("translated")).toEqual(parts("hi"));
+  expect(t.modelCalls).toHaveLength(0);
+  await t.converse("other", "Explain Earth and Moon eclipses.", "An eclipse occurs when bodies align.");
+  expect(t.modelCalls).toHaveLength(1);
+});

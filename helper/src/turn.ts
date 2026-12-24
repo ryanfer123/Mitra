@@ -57,7 +57,8 @@ import { colorEdit, fixMaterial } from "./drawing/edit.ts";
 import { tripCity, tripDays, tripPrompt, parseDay, itinerary } from "./drawing/trip.ts";
 import { motorScene, motorMotion } from "./drawing/motor.ts";
 import { moleculeScene } from "./drawing/molecule.ts";
-import { systemPrompt, shortInstructions, directScene } from "./prompt.ts";
+import { orbitScene } from "./drawing/orbit.ts";
+import { systemPrompt, shortInstructions, directScene, responseLanguage } from "./prompt.ts";
 import type { ApiKeys, HelperMessage } from "./protocol.ts";
 import { describeScreen } from "./screen.ts";
 import type { ScreenInfo } from "./screen.ts";
@@ -530,9 +531,9 @@ export class TurnRunner {
     }
     // Short self-contained render requests already lead with a fact. Don't race it
     // against a second model call and an extra sentence of introductory speech.
-    if (this.deps.modelService() !== "Sarvam" || (!tripDays(question) && !colorEdit(question, this.drawing.statements(), turn.focus) && !motorMotion(question,this.drawing.statements()) && !motorScene(question) && !moleculeScene(question) && (this.history.length || !directScene(question)))) {
-      this.startOpening(turn);
-    }
+    // Sarvam streams its spoken lead before the drawing. A speculative
+    // second completion can repeat that lead or switch languages mid-answer.
+    if (this.deps.modelService() !== "Sarvam") this.startOpening(turn);
     if (!turn.typed) await this.waitForScreen(turn);
     this.logTime(turn, "screen");
 
@@ -629,7 +630,7 @@ export class TurnRunner {
     // Geometry, labels and narration share the same source. These local scenes
     // and paint edits never need a context fetch or a chat completion.
     if (service === "Sarvam" && !turn.walk && !turn.card) {
-      const scene = moleculeScene(turn.question) ?? motorScene(turn.question);
+      const scene = moleculeScene(turn.question) ?? motorScene(turn.question) ?? orbitScene(turn.question);
       const changes = scene?.lines ?? motorMotion(turn.question,drawing) ?? colorEdit(turn.question, drawing, turn.focus);
       if (changes) {
         turn.instantDrawing = true;
@@ -666,7 +667,11 @@ export class TurnRunner {
       this.instructions = systemPrompt(abilities);
       this.toolList = abilities.map(toTool);
     }
-    const system = brief ?? this.instructions;
+    const language = service === "Sarvam" && !turn.card && !turn.walk
+      ? responseLanguage(turn.question, past.at(-1)?.question) : undefined;
+    const system = (brief ?? this.instructions) + (language && !(brief && directScene(turn.question))
+      ? "\nUse " + language + " for speech, titles and labels. Keep tool names, drawing syntax and quoted text unchanged."
+      : "");
     const tools = brief ? [] : this.toolList;
     if (brief) messages.splice(0, messages.length, { role: "user", content: turn.question });
     // Plain talk thinks less, so its first word comes sooner. See effort.ts.

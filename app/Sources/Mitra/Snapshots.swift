@@ -20,17 +20,18 @@ enum Snapshots {
     let home = DockModel()
     home.local = local
     home.stage = .home
-    save(Desktop {
+    saveNative(Desktop {
       StageView(model: home, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 580, height: 205)
     }, "mitra-home", in: folder)
     local.query = "Explain Saturn in Hindi"
     controller.showForSnapshot(state: .listening)
-    save(Desktop {
+    saveNative(Desktop {
       VStack(spacing: 24) {
         GlowView(controller: controller, layout: layout).frame(height: notchSize.height)
         DictationStrip(model: local)
       }.frame(width: 580)
     }, "mitra-dictation", in: folder)
+    save(WelcomeView(start: {}, accounts: {}, demo: {}), "mitra-welcome", in: folder)
     if ProcessInfo.processInfo.environment["MITRA_LAUNCHER_ONLY"] == "1" { return }
 
     let robots = sampleRobots
@@ -517,6 +518,19 @@ enum Snapshots {
         .background(
           LinearGradient(colors: [Color(red: 0.36, green: 0.42, blue: 0.62), Color(red: 0.72, green: 0.6, blue: 0.7)], startPoint: .top, endPoint: .bottom))
     }
+  }
+
+  // SwiftUI's ImageRenderer replaces menus and AppKit drag regions with warning tiles.
+  private static func saveNative(_ view: some View, _ name: String, in folder: URL) {
+    let host = NSHostingView(rootView: view)
+    let size = host.fittingSize
+    let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+    window.contentView = host
+    host.layoutSubtreeIfNeeded()
+    guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return print("SNAPSHOT-FAILED \(name)") }
+    host.cacheDisplay(in: host.bounds, to: bitmap)
+    guard let png = bitmap.representation(using: .png, properties: [:]) else { return print("SNAPSHOT-FAILED \(name)") }
+    write(png, "\(name).png", in: folder)
   }
 
   private static func save(_ view: some View, _ name: String, in folder: URL) {
