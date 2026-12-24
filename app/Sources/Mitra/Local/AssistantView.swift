@@ -77,6 +77,7 @@ struct AssistantView: View {
                             focused = true
                         }
                         Divider()
+                        Button("Explain a window…") { model.explainWindow() }
                         Button("Explain my screen on this Mac") { model.run("Explain my screen") }
                         Button("Point to text on screen…") { model.query = "Point to "; focused = true }
                         Button("Electric motor cutaway") { model.run("Draw a 3D electric motor") }

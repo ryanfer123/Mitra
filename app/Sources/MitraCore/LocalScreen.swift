@@ -20,6 +20,23 @@ public enum LocalScreen: Equatable, Sendable {
     return nil
   }
 
+  /// Quartz window and display frames both use a top-left origin, including on external displays.
+  public static func onDisplay(_ words: [FoundWords], window: CGRect, display: CGRect) -> [FoundWords] {
+    guard !window.isEmpty, !display.isEmpty else { return [] }
+    return words.compactMap { word in
+      let r = word.box
+      let box = CGRect(x: window.minX + window.width * r.minX / 1000,
+                       y: window.minY + window.height * r.minY / 1000,
+                       width: window.width * r.width / 1000, height: window.height * r.height / 1000)
+        .intersection(display)
+      guard !box.isEmpty else { return nil }
+      return FoundWords(box: CGRect(x: (box.minX - display.minX) * 1000 / display.width,
+                                    y: (box.minY - display.minY) * 1000 / display.height,
+                                    width: box.width * 1000 / display.width,
+                                    height: box.height * 1000 / display.height), alone: word.alone)
+    }
+  }
+
   public static func marks(_ matches: [FoundWords], display: CGSize) -> [ScreenMark] {
     guard display.width > 0, display.height > 0 else { return [] }
     let exact = matches.filter(\.alone)

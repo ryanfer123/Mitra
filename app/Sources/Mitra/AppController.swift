@@ -126,6 +126,10 @@ final class AppController {
       self?.handle(.escape)
       self?.readLocally(request)
     }
+    commands.onWindowRead = { [weak self] in
+      self?.handle(.escape)
+      self?.readLocally(.explain, chooseWindow: true)
+    }
     commands.useCloud = { [weak self] in
       guard let self else { return false }
       return !self.settingsModel.neededKeys.contains(where: self.settingsModel.isMissing)
@@ -789,32 +793,62 @@ final class AppController {
 
   @ObservationIgnored private var localReading: Task<Void, Never>?
 
-  private func readLocally(_ request: LocalScreen) {
-    localReading?.cancel()
+  private func readLocally(_ request: LocalScreen, chooseWindow: Bool = false) {
+    let previous = localReading
+    previous?.cancel()
     guard let target = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main,
           let id = target.displayID else { return }
     let excluded = settings.blockedIDs
-    let started = ContinuousClock.now
-    show("Reading text on this Mac…")
     localReading = Task { [weak self] in
+      // The system picker is shared. Let the prior observer detach before presenting again.
+      await previous?.value
+      guard !Task.isCancelled, excluded == self?.settings.blockedIDs else { return }
       do {
-        let (text, matches) = try await ScreenWatcher.localRead(request, display: id, hidden: excluded)
+        var started = ContinuousClock.now
+        var display = target
+        let text: String
+        let matches: [FoundWords]
+        do {
+          guard !chooseWindow, ScreenCapturer.isAllowed else { throw ScreenCapturer.Failure.notAllowed }
+          self?.show("Reading text on this Mac…")
+          (text, matches) = try await ScreenWatcher.localRead(request, display: id, hidden: excluded)
+        } catch ScreenCapturer.Failure.notAllowed {
+          try Task.checkCancellation()
+          self?.show("Choose one window for this question")
+          let selection = try await WindowReader().read(excluding: excluded)
+          guard !Task.isCancelled, excluded == self?.settings.blockedIDs else { return }
+          started = .now
+          self?.show("Reading window text…")
+          let result = try await ScreenWatcher.recognize(request, in: selection.image)
+          text = result.0
+          let screens = NSScreen.screens.compactMap { screen in screen.displayID.map { (screen, CGDisplayBounds($0)) } }
+          func area(_ rect: CGRect) -> CGFloat {
+            let overlap = rect.intersection(selection.frame)
+            return overlap.isNull ? 0 : overlap.width * overlap.height
+          }
+          guard let (screen, frame) = screens.max(by: { area($0.1) < area($1.1) }), area(frame) > 0
+          else { throw ScreenCapturer.Failure.failed }
+          display = screen
+          matches = LocalScreen.onDisplay(result.1, window: selection.frame, display: frame)
+        }
         guard let self, !Task.isCancelled, excluded == self.settings.blockedIDs else { return }
         self.message = nil
         switch request {
         case .point:
-          let marks = LocalScreen.marks(matches, display: target.frame.size)
+          let marks = LocalScreen.marks(matches, display: display.frame.size)
           self.timing.screenLookup(found: !marks.isEmpty, since: started)
-          guard !marks.isEmpty else { return self.show("No matching text on this display.") }
-          self.canvas.show(marks, on: target)
+          guard !marks.isEmpty else { return self.show("No matching text found.") }
+          self.canvas.show(marks, on: display)
         case .explain:
-          guard !text.isEmpty else { return self.show("No readable text on this display.") }
+          guard !text.isEmpty else { return self.show("No readable text found.") }
           self.dock.model.local?.explainLocally(text)
         }
+      } catch is CancellationError {
+        if !Task.isCancelled { self?.message = nil }
       } catch ScreenCapturer.Failure.notAllowed {
-        if !Task.isCancelled { self?.show("Allow Screen Recording for Mitra, then reopen the app.") }
+        if !Task.isCancelled { self?.show("Window unavailable. Check Mitra’s screen exclusions.") }
       } catch {
-        if !Task.isCancelled { self?.show("Could not read this display.") }
+        if !Task.isCancelled { self?.show("Could not read this screen.") }
       }
     }
   }

@@ -40,12 +40,9 @@ struct ScreenCapturer {
   /// `widgets` is the widget windows on screen: the only windows of ours that may be in the picture.
   /// `menuBar`: keep the menu bar, for a walkthrough whose next step may be in an app's menus.
   func capture(
-    display: CGDirectDisplayID, hiding blocked: Set<String>, showing widgets: Set<CGWindowID>, menuBar: Bool = false,
-    requestAccess: Bool = false
+    display: CGDirectDisplayID, hiding blocked: Set<String>, showing widgets: Set<CGWindowID>, menuBar: Bool = false
   ) async throws(Failure) -> CGImage {
-    // Only an explicit local screen command can ask ScreenCaptureKit to present its
-    // permission dialog. Passive and shared-screen paths always require preflight.
-    guard requestAccess || Self.isAllowed else { throw .notAllowed }
+    guard Self.isAllowed else { throw .notAllowed }
     do {
       return try await grab(display: display, hiding: blocked, showing: widgets, menuBar: menuBar)
     } catch let error as Failure {

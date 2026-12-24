@@ -32,6 +32,7 @@ final class LocalCommands: NSObject, ObservableObject {
     var meter: @MainActor @Sendable (Float) -> Void = { _ in }
     private let voice = Voice()
     let answers = AnswerSession()
+    var onWindowRead: () -> Void = {}
     var onLocalScreen: (LocalScreen) -> Void = { _ in }
     @Published private(set) var hasCapture = false
     var useCloud: () -> Bool = { false }
@@ -298,6 +299,15 @@ final class LocalCommands: NSObject, ObservableObject {
         if capturing || !files.isEmpty { show() }
         capturing = false
         focus = UUID()
+    }
+
+    func explainWindow() {
+        stop()
+        answers.close()
+        query = ""
+        finish("")
+        dock?.closeHome()
+        onWindowRead()
     }
 
     func explainLocally(_ text: String) {

@@ -21,3 +21,15 @@ import Testing
   #expect(LocalScreen.marks(Array(repeating: sentence, count: 9), display: size).count == 5)
   #expect(LocalScreen.marks([sentence], display: .zero).isEmpty)
 }
+
+@Test func selectedWindowMatchesRespectDisplayOffsetAndClipping() {
+  let display = CGRect(x: -1600, y: -100, width: 1600, height: 1000)
+  let window = CGRect(x: -800, y: 100, width: 1000, height: 500)
+  let words = [FoundWords(box: CGRect(x: 200, y: 100, width: 160, height: 80), alone: true),
+               FoundWords(box: CGRect(x: 720, y: 0, width: 160, height: 80), alone: false),
+               FoundWords(box: CGRect(x: 900, y: 0, width: 100, height: 80), alone: true)]
+  let placed = LocalScreen.onDisplay(words, window: window, display: display)
+  #expect(placed == [FoundWords(box: CGRect(x: 625, y: 250, width: 100, height: 40), alone: true),
+                     FoundWords(box: CGRect(x: 950, y: 200, width: 50, height: 40), alone: false)])
+  #expect(LocalScreen.onDisplay(words, window: window, display: .zero).isEmpty)
+}
