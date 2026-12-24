@@ -26,6 +26,7 @@ private struct ResponseCard {
 
 struct Answer {
     var question: String
+    var hosted = false
     var title = ""
     var summary = ""
     var layout = "notes"
@@ -90,7 +91,7 @@ final class AnswerSession: ObservableObject {
         }
     }
 
-    func ask(_ question: String, read: Bool, screen: NSScreen?, screenText: String? = nil) {
+    func ask(_ question: String, read: Bool, screen: NSScreen?, screenText: String? = nil, hosted: MitraCloud? = nil) {
         cancel()
         card = Answer(question: question)
         generating = true
@@ -103,6 +104,22 @@ final class AnswerSession: ObservableObject {
             card.title = chart.title
             card.summary = "Highest value · " + top.label + " (" + top.value.formatted() + ")"
             complete(read: read)
+            return
+        }
+        if let hosted, !screenSession {
+            card.hosted = true
+            work = Task {
+                do {
+                    let text = try await hosted.ask(question)
+                    guard !Task.isCancelled else { return }
+                    card.summary = text
+                    generating = false
+                    work = nil
+                    if read { listen() } else { onSpeech(nil, 0) }
+                } catch {
+                    if !Task.isCancelled { fail(error.localizedDescription) }
+                }
+            }
             return
         }
         guard SystemLanguageModel.default.isAvailable else {

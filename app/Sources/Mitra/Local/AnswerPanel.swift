@@ -42,7 +42,7 @@ struct AnswerView: View {
                 MitraMark(size: 13).accessibilityHidden(true)
                 Text("Mitra").fontWeight(.semibold)
                 Spacer()
-                Label(model.generating ? "Thinking…" : model.speaking ? "Speaking" : model.screenSession ? "Screen text" : "On this Mac",
+                Label(model.generating ? "Thinking…" : model.speaking ? "Speaking" : model.screenSession ? "Screen text" : card.hosted ? "Hosted Sarvam" : "On this Mac",
                       systemImage: model.speaking ? "waveform" : model.screenSession ? "text.viewfinder" : "desktopcomputer")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(model.speaking ? accent : .white.opacity(0.74))
@@ -101,7 +101,7 @@ struct AnswerView: View {
                 if model.generating {
                     Button("Stop", systemImage: "stop.fill", action: model.cancel)
                 } else {
-                    Button(card.error == nil ? "Follow up" : "Edit question", systemImage: "arrow.turn.down.right", action: model.onFollowUp)
+                    Button(card.error == nil ? (card.hosted ? "New question" : "Follow up") : "Edit question", systemImage: "arrow.turn.down.right", action: model.onFollowUp)
                         .fontWeight(.semibold).foregroundStyle(Color(white: 0.1))
                         .padding(.horizontal, 13).frame(height: 31)
                         .background(accent, in: Capsule())

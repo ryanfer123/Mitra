@@ -6,7 +6,7 @@ import MitraCore
 import Observation
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-  case general, voice, screen, memory, accounts
+  case general, voice, screen, memory, accounts, cloud
 
   var id: Self { self }
   var title: String { rawValue.capitalized }
@@ -17,6 +17,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case .screen: "macbook"
     case .memory: "book.closed"
     case .accounts: "key"
+    case .cloud: "cloud"
     }
   }
 }
@@ -24,6 +25,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 @MainActor @Observable
 final class SettingsModel {
   let store: SettingsStore
+  let cloud = MitraCloud()
   let keys: KeyChecker
   let preview = VoicePreview()
   let permissions = Permissions()
@@ -48,7 +50,7 @@ final class SettingsModel {
   var voice: VoiceChoice { VoiceChoice.with(id: store.voiceId) }
 
   /// The keys Mitra can't talk without: hearing and speaking, and the chosen model.
-  var neededKeys: [KeyService] { [.sarvam, chosenModel.service] }
+  var neededKeys: [KeyService] { chosenModel.service == .sarvam ? [.sarvam] : [.sarvam, chosenModel.service] }
   var optionalKeys: [KeyService] { KeyService.allCases.filter { !neededKeys.contains($0) } }
 
   var nextStep: SetupStep {
@@ -68,7 +70,7 @@ final class SettingsModel {
   func opened() {
     refresh()
     keys.checkAll()
-    if store.needsSetup { startSetup() }
+    if store.needsSetup && !cloud.signedIn && pane != .cloud { startSetup() }
   }
 
   func closed() {

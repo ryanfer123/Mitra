@@ -24,7 +24,7 @@ struct AssistantView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                Text(answers.visible ? "Follow up" : model.message.isEmpty ? greeting : "Your answer")
+                Text(answers.visible ? (answers.card.hosted ? "New question" : "Follow up") : model.message.isEmpty ? greeting : "Your answer")
                     .foregroundStyle(.white)
                     .font(.system(size: 21, weight: .semibold)).tracking(-0.4)
                     .lineLimit(1).minimumScaleFactor(0.8)
@@ -34,6 +34,8 @@ struct AssistantView: View {
                         Image(systemName: "waveform")
                             .symbolEffect(.variableColor, isActive: !reduceMotion)
                         Text(model.listening ? "Listening" : "Speaking")
+                    } else if model.cloud?.useHosted == true && !answers.screenSession {
+                        Label("Hosted Sarvam", systemImage: "cloud").foregroundStyle(amber)
                     } else if model.startingVoice {
                         Image(systemName: "waveform").foregroundStyle(amber)
                         Text("Starting Sarvam…")
@@ -108,7 +110,7 @@ struct AssistantView: View {
     }
 
     private var inputRow: some View {
-        let hint = answers.visible ? "Ask about this answer…" : "Ask anything…"
+        let hint = answers.visible && !answers.card.hosted ? "Ask about this answer…" : "Ask anything…"
         return HStack(spacing: 8) {
             if isStill {
                 // ImageRenderer cannot paint the AppKit field editor.
@@ -185,6 +187,13 @@ struct AssistantView: View {
                     Button("Explain a window…") { model.explainWindow() }
                     Button("Explain my screen") { model.run("Explain my screen") }
                     Button("Point to text on screen…") { compose("Point to ") }
+                }
+                if let cloud = model.cloud, !cloud.examples.isEmpty {
+                    Section("Shared library") {
+                        ForEach(cloud.examples) { example in
+                            Button(example.title) { compose(example.prompt) }
+                        }
+                    }
                 }
                 Section("Explore") {
                     Button("Chart monthly sales…") { compose("Chart sales: Jan 32, Feb 48, Mar 41, Apr 67") }

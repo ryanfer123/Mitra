@@ -22,6 +22,7 @@ struct HomeView: View {
   let model: DockModel
   let actions: DockActions
 
+  @Environment(\.isStill) private var isStill
   @AppStorage("Mitra.recentCollapsed") private var recentCollapsed = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var showsAllEntries = false
@@ -42,7 +43,7 @@ struct HomeView: View {
       topRow
       VStack(alignment: .leading, spacing: 18) {
         if let local = model.local, model.question == nil, model.focus == nil, !clipIsOpen {
-          AssistantView(model: local, greeting: Self.greeting(hour: Calendar.current.component(.hour, from: .now), name: Self.firstName))
+          AssistantView(model: local, greeting: Self.greeting(hour: Calendar.current.component(.hour, from: .now), name: isStill ? "" : Self.firstName))
         } else {
           hello
         }
@@ -80,7 +81,7 @@ struct HomeView: View {
 
   private var hello: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Text(Self.greeting(hour: Calendar.current.component(.hour, from: .now), name: Self.firstName))
+      Text(Self.greeting(hour: Calendar.current.component(.hour, from: .now), name: isStill ? "" : Self.firstName))
         .font(.system(size: 23, weight: .semibold)).foregroundStyle(.white)
       HStack(spacing: 5) {
         Text(status).foregroundStyle(.white.opacity(0.55))

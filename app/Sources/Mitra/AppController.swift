@@ -113,6 +113,11 @@ final class AppController {
   }
 
   func connect(_ commands: LocalCommands) {
+    commands.cloud = settingsModel.cloud
+    settingsModel.cloud.compose = { [weak commands] prompt in
+      commands?.query = prompt
+      commands?.show()
+    }
     commands.indicate = { [weak self] activity in
       guard let self else { return }
       if activity != .idle { self.onTurnStarted() }

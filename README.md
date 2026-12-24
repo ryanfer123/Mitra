@@ -1,67 +1,110 @@
-# Mitra
+<p align="center">
+  <img src="docs/images/icon.png" width="96" alt="Mitra app icon">
+</p>
+<h1 align="center">Mitra</h1>
+<p align="center">
+  Ask a question from any Mac app. Hear the answer, follow live captions, or turn a 3D model to see how it works.
+</p>
+<p align="center">
+  <a href="https://github.com/ryanfer123/Mitra/releases/latest"><strong>Download for Apple silicon</strong></a> ·
+  <a href="docs/releases/0.3.0.md">Release notes</a> ·
+  <a href="#mitra-cloud">Mitra Cloud</a> ·
+  <a href="#development">Build from source</a>
+</p>
 
-A macOS desktop assistant built from [Jai Bhasin’s Fiever](https://github.com/jaibhasin/fiever/tree/46ab3397a140234fceb96059651ef57ef60cd7f0). The upstream MIT notice is in [LICENSE](LICENSE). The bundled OpenUI Three.js renderer has a [separate notice](panel/vendor/LICENSE).
+<p align="center">
+  <img src="docs/images/mitra-home.png" width="760" alt="Mitra launcher with a question field, microphone, folder scan, text capture, clipboard and Visuals menu">
+</p>
 
-## Install on Apple silicon
+## Your first minute
 
-Download the [private macOS release](https://github.com/ryanfer123/Mitra/releases/latest) for macOS 26 or later. Drag Mitra into Applications. The app includes its own Node runtime. This ad hoc build has no Apple notarization and macOS may block it. See [Apple’s guidance](https://support.apple.com/en-us/102445).
+On **macOS 26 or later**, open the [private release](https://github.com/ryanfer123/Mitra/releases/latest), download the DMG and drag Mitra into Applications. Launch it from Applications. Mitra lives in the menu bar. The app includes Node and works without a development setup.
 
-Choose **Visuals → Earth and Moon** or try one of the three molecules, the motor or Saturn. English and Hindi lessons are bundled for offline playback. Online answers and conversational visual edits use your own Sarvam account under **Settings → Accounts**. [Read the release notes](docs/releases/0.2.0.md) for permissions and privacy details.
+This build is ad hoc signed and has no Apple notarization. macOS may block a downloaded copy. [Apple’s guidance on downloaded apps](https://support.apple.com/en-us/102445).
 
-## Build on a Mac
+| To do this | Use |
+| --- | --- |
+| Ask from another app | Press **⌥ Space**, type a question and press **Return**. |
+| Ask by voice | Hold **⌃ Control + ⌥ Option**, speak and release. Hold again to interrupt. |
+| Edit a transcript before sending | Click the waveform in the launcher. |
+| Move or copy a caption | Drag the text or click **Copy** during playback. |
+| Stop a response and dismiss widgets | Press **Esc** or use the stop control. |
 
-Use macOS 26 or later, Xcode with Swift 6.2 or later, Node 24 and npm. Run `./script/build_and_run.sh --verify` from this folder. The local build uses the installed Node executable by absolute path. Rebuild after moving Node. The script signs for this Mac and opens `build/Mitra.app`.
+<p align="center">
+  <img src="docs/images/mitra-dictation.png" width="680" alt="Listening indicator at the notch and a movable transcript reading Explain Saturn in Hindi">
+</p>
 
-To package a private installer, run `./script/release.sh` on an Apple silicon Mac with Python 3 available, then `./script/verify-release.sh`. The scripts check the pinned Node archive, assemble the app from a fixed list of resources, mount the DMG, copy it into a temporary folder, verify the signature and test the helper with a clean home directory. The installer and SHA-256 file are under `build/`.
+## Explore in 3D
 
-## Try offline
+Choose **Visuals → Earth and Moon**. Drag to rotate, scroll to zoom and choose **हिन्दी** to switch the explanation. The six built-in lessons cover Saturn, Earth and Moon, an electric motor, water, methane and carbon dioxide. They work offline with the voices installed on your Mac.
 
-Hover over the notch or press Option + Space to open Mitra. Click the notch to pin the home open. Use **Visuals → Saturn in 3D** to play the authored Saturn explanation. The home collapses during narration so the widget has room. Reopen it for the transcript, English and Hindi controls, or Stop audio. Narration uses the voices available on this Mac.
+| Electric motor | Water in Hindi | Earth and Moon |
+| :---: | :---: | :---: |
+| [![Cutaway showing the motor shaft, winding, rotor and stator](docs/images/motor.png)](docs/images/motor.png) | [![Water molecule with oxygen and hydrogen labeled in Hindi](docs/images/water-hi.png)](docs/images/water-hi.png) | [![Earth and the Moon with a schematic orbital path](docs/images/orbit.png)](docs/images/orbit.png) |
+| See how the rotor turns. | Inspect the bent molecule. | Follow the orbit. |
 
-Try **Scan folder** to see top-level file sizes, expand a category and reveal a file in Finder. **Capture text** uses macOS screen selection and local OCR. **Read clipboard** speaks copied text. Type `Open Calculator` or `Safari kholo`.
+Drag a visual by its handle. Resize it from the lower-right corner or use the diagonal arrows to fit it again. In a direct Sarvam session, select the pencil and circle a part. An orange outline confirms the selection. Ask **“Make this green.”** The assistant receives the selected part reference. Unmatched ink stays on the widget.
 
-### Hold to talk without Sarvam
+## Things to try
 
-Allow Microphone and Speech Recognition for Mitra in macOS Privacy & Security. Hold **Control + Option** until “Speak a command” appears. Say “Explain Saturn in Hindi” or “Open Calculator” and release. The local recognizer uses on-device English where available. Watch the live text near the bottom of the screen. A completed command runs on release. For a chance to edit first, click the waveform instead and submit with Return.
+| Ask Mitra | What happens | Requires |
+| --- | --- | --- |
+| “Open Calculator” or “Safari kholo” | Opens an installed app. | Local commands |
+| `Chart sales: Jan 32, Feb 48, Mar 41, Apr 67` | Plots your values in a floating chart. | Local commands |
+| “Explain my screen” | Summarizes recognized screen text on the Mac. | Screen access and Apple Intelligence |
+| “Explain rainbows in Tamil” | Answers in the requested language. | Approved hosted access or a personal Sarvam key |
+| “Draw a 3D water molecule” then “Make the oxygen blue” | Updates the selected atom during the conversation. | Personal Sarvam key for edits |
+| “Plan four days in Tokyo with a map and photos” | Builds day cards, pins matched stops and adds available photos. | Direct online tools |
 
-Right-click the waveform and choose **Test microphone with spoken sample** to play a short phrase and see how many partial transcripts arrive. This test never executes the phrase. Headphones, muted speakers or echo cancellation can prevent the microphone from hearing it.
+**Scan folder** shows file sizes. **Capture text** runs local OCR on a selection. **Read clipboard** reads copied text aloud. With Apple Intelligence available, general questions can use Apple’s on-device model. **Follow up** uses excerpts from up to two previous local exchanges. **New chat** clears that context.
 
-Without Accessibility, Mitra checks modifier state only in other apps. It cannot detect Escape or other ordinary keys in those apps, so long holds of other Control + Option shortcuts may also start listening. Use the stop button on the caption to review without submitting.
+## Mitra Cloud
 
-## General questions and live visuals
+<p align="center">
+  <img src="docs/images/mitra-welcome.png" width="42%" alt="Welcome window with shortcuts, Saturn demo and Sarvam setup">
+  <img src="docs/images/mitra-cloud.png" width="46%" alt="Mitra Cloud settings with sign-in, account creation and a shared examples library">
+</p>
 
-Type a question with **Option + Space** or use **Control + Option**. With no Sarvam setup, general questions use Apple's on-device language model on supported Macs with Apple Intelligence enabled. A floating answer streams in as the model writes. Try “How do rainbows form?” or “Compare trains and flights for a weekend trip.” Choose **Follow up** to ask another question. Mitra includes excerpts from up to two completed local exchanges. Closing the answer or choosing **New chat** clears that context. Voice questions read the result aloud. Typed answers have a **Listen** button.
+Open **Settings → Cloud**. Each feature is optional.
 
-For an exact local bar chart use `Chart sales: Jan 32, Feb 48, Mar 41, Apr 67`. Provide 2–12 named values separated by commas. The chart parser supports negative values and decimals. This path needs no model. **Visuals** also offers sample questions and a 3D lesson.
+- **Shared library.** Select **Load examples** to fetch published prompts through Render. Select one to edit it in the launcher. Only **Return** submits it. The examples also appear under **Visuals** for the rest of the session.
+- **Private settings.** Create an account, confirm your email and sign in. **Save to cloud** stores your model and voice choices in Supabase. **Restore on this Mac** applies those choices on another Mac. Sign-in lasts for the current app session.
+- **Hosted Sarvam.** Approved accounts can enable **Use hosted Sarvam for questions** without supplying a personal provider key. The gateway sends only the current text question to Sarvam 105B Conversations. Each question stands alone. The default allowance is 10 requests per UTC day. Approval is manual.
 
-The on-device model can make factual errors and cannot look up current information. It only receives screen text after an explicit local request. Its generated content is displayed as text and native symbols and cannot run system commands. Known local commands are handled separately.
+The gateway runs on Render’s free tier and may take time to wake up. Supabase stores published examples, account information, the two preferences and a daily usage counter for approved accounts. The gateway does not save question text or answers. [Cloud setup and access controls](docs/cloud.md).
 
-## Voice agent
+### Direct Sarvam and privacy
 
-For local development, set `SARVAM_API_KEY` in the project’s ignored `.env` file before building. The build records the file’s absolute path in the app bundle. Rebuild if you move the project. You can also configure Sarvam in Settings → Accounts.
+For live Sarvam transcription, Bulbul speech, conversational visual edits and desktop tools, add your own key under **Settings → Accounts**. Direct voice sessions can send audio, questions, relevant tool results and reply text to Sarvam. Usage may incur charges. The installer contains no Sarvam key.
 
-Hold **Control + Option** to stream microphone audio to Saaras v4 and watch the live transcript. Release to submit. To type instead, press **Option + Space**. Try “Show a table comparing apples and oranges by taste and texture. Explain in Hindi.” Mitra can display a visual alongside a spoken answer with captions.
+For local dictation, grant Microphone and Speech Recognition. Accessibility enables broader keyboard handling. Without it, global Escape may be unavailable. Right-click the waveform for a microphone test. For screen tools, allow Screen Recording or use **Visuals → Explain a window…** when macOS offers a picker. Screen summaries stay on the Mac. A spoken command can still go through the configured transcription provider.
 
-The helper sends general questions and tool results to `sarvam-105b-conversations` and reply text to Bulbul for speech. It infers the speech language from each sentence’s script, so Romanized Hindi can sound English. Automatic screenshot sharing is disabled for this model. Built-in typed desktop commands and explicit data charts run locally.
+## Development
 
-## Try a conversation
+Use Xcode with Swift 6.2 or later, Node 24 and npm on macOS 26 or later. The active Swift target is in [app](app/), the assistant runs in [helper](helper/), and [panel](panel/) renders the visuals.
 
-Hold **Control + Option**, speak and release. Press the same keys again during playback to interrupt. **Escape** stops the current answer and dismisses widgets. While **Starting Sarvam…** appears, supported Macs can use on-device English dictation and Apple Intelligence for simple knowledge questions. For the Sarvam demo, wait until that indicator clears.
+```sh
+./script/build_and_run.sh --verify
+swift test --package-path app
+(cd helper && npm ci && npm run typecheck && npm test)
+(cd panel && npm ci && npm run typecheck && npm test)
+node --test cloud/server.test.mjs
+```
 
-Drag the bottom caption by its text. The microphone bars track the input level, then the caption shows the sentence as playback starts. Copy saves that sentence to the clipboard. Stop interrupts playback.
+The development bundle uses your installed Node path and can reference an ignored local `.env` containing `SARVAM_API_KEY`. Rebuild after moving the checkout or Node. The release script excludes that development configuration. Provider tests use simulated responses and local loopback servers.
 
-Move a visual by its top handle. Drag the lower-right corner to resize it or click the diagonal arrows to fit it again. To ask about a specific part, click the pencil, then click or circle a label or card. Look for the orange outline. Only the part reference goes to the assistant. Unmatched ink stays on the widget. Click the pencil again to clear it.
+Run `node script/live-timings.mjs` to inspect local startup and voice timings. The [benchmark guide](benchmarks/README.md) describes what each event measures.
 
-- Choose **Visuals → Electric motor cutaway**. Try “Pause rotation”, “Reverse the motor” or “Make it spin faster”. Select the **Winding** label and say “Make this green.” The motor is an authored schematic with a rotating magnet assembly. It illustrates the parts and motion without simulating the magnetic field.
+<details>
+<summary>Build and verify a private installer</summary>
 
-- Say “Draw a 3D water molecule.” While Mitra is talking, ask “Make the oxygen blue.” The geometry and narration for water, carbon dioxide and methane come from the same local definitions. Sarvam synthesizes the speech. Try “Draw a 3D methane molecule in Hindi.” Simple English colour changes work on named or labelled solids with a material, without a second chat request. Other objects use generated geometry and can be less accurate.
-- Say “Plan four days in Tokyo with a map and photos for each day.” Short, single-city itineraries of one to four days can use the dedicated planner. Apple Maps matches the stops. Partial results keep the day cards, with pins only for matched names. Photos depend on Wikipedia coverage. Opening a route launches Google Maps.
-- Type “Point to Settings” to highlight matching words on the display under the pointer. Try “Explain my screen” for an on-device summary with Apple Intelligence. With Screen Recording permission these commands read the display under the pointer. Otherwise macOS asks you to pick one window. Choose **Visuals → Explain a window…** to limit a summary to a single window even with full permission. Mitra excludes its own windows and blocked apps. Screen text stays on the Mac. A spoken command can still go through Sarvam transcription. Follow-ups to the local answer stay local until the card is closed. Use **New chat** to return to ordinary questions.
+On Apple silicon with Python 3 installed, run the following from the repository root.
 
-Run `node script/live-timings.mjs` for the latest microphone turns, startup and screen lookup timings. This reports local measurements without making API calls. See [benchmarks](benchmarks/README.md) for measurement details. The file `~/Library/Logs/Mitra/timing.log` records event names, sequence numbers, input mode and elapsed milliseconds. It contains no prompts, audio or screenshots. The build script waits for the helper's ready event when run with `--verify`.
+```sh
+./script/release.sh
+./script/verify-release.sh
+```
 
-## Verification
+The scripts check the pinned Node archive, build the app, mount the DMG and copy it to a temporary folder. They verify the signature, start the helper with a clean home directory and render native previews. Find the DMG and SHA-256 file in `build/`.
 
-Run `swift test --package-path app`. In both `helper` and `panel`, run `npm ci`, `npm run typecheck` and `npm test`. Some helper tests use local loopback servers. The tests simulate provider responses. A live check still needs a configured provider account.
-
-The original local-only Swift prototype is archived under `prototype/`. The active Swift target is in `app/`.
+</details>

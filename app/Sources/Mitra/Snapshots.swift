@@ -32,6 +32,9 @@ enum Snapshots {
       }.frame(width: 580)
     }, "mitra-dictation", in: folder)
     save(WelcomeView(start: {}, accounts: {}, demo: {}), "mitra-welcome", in: folder)
+    let account = SettingsModel(store: SettingsStore(sampleKeys: ApiKeys()))
+    saveNative(CloudPane(model: account, cloud: account.cloud)
+      .formStyle(.grouped).frame(width: 500, height: 475).environment(\.colorScheme, .dark), "mitra-cloud", in: folder)
     if ProcessInfo.processInfo.environment["MITRA_LAUNCHER_ONLY"] == "1" { return }
 
     let robots = sampleRobots

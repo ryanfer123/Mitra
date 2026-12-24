@@ -20,9 +20,17 @@ struct AccountsPane: View {
         Section { StatusCard(model: model) }
       }
       Section {
+        Button {
+          model.left(.accounts)
+          model.pane = .cloud
+        } label: {
+          Label("Shared examples and hosted answers", systemImage: "cloud")
+        }
+      }
+      Section {
         ForEach(model.neededKeys, id: \.self) { KeyRow(service: $0, model: model) }
       } header: {
-        Text("Needed to talk")
+        Text("Direct provider access")
       } footer: {
         Text(
           SettingsStore.envFile == nil

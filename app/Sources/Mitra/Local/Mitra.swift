@@ -36,6 +36,7 @@ final class LocalCommands: NSObject, ObservableObject {
     var onWindowRead: () -> Void = {}
     var onLocalScreen: (LocalScreen) -> Void = { _ in }
     @Published private(set) var hasCapture = false
+    weak var cloud: MitraCloud?
     var useCloud: () -> Bool = { false }
     @Published var query = ""
     @Published var message = ""
@@ -337,7 +338,8 @@ final class LocalCommands: NSObject, ObservableObject {
         if case .unknown = Command(input) {
             query = ""
             finish("")
-            if !useCloud(), let (lesson, hindi) = OfflineLesson.match(input) {
+            let hosted = cloud?.useHosted == true ? cloud : nil
+            if (hosted != nil || !useCloud()), let (lesson, hindi) = OfflineLesson.match(input) {
                 answers.close()
                 offlineLesson = lesson
                 playLesson(hindi: hindi)
@@ -346,12 +348,12 @@ final class LocalCommands: NSObject, ObservableObject {
             let screen = dock?.screen
             dock?.closeHome()
             let localQuestion = startingVoice && answers.canAnswerDuringStartup(input)
-            if !answers.screenSession && !localQuestion && useCloud() && ChartRequest(input) == nil {
+            if hosted == nil && !answers.screenSession && !localQuestion && useCloud() && ChartRequest(input) == nil {
                 answers.close()
                 dock?.actions.reply(input)
             } else {
                 indicate(.thinking)
-                answers.ask(input, read: spoken, screen: screen)
+                answers.ask(input, read: spoken, screen: screen, hosted: hosted)
             }
             return
         }

@@ -36,7 +36,7 @@ struct SettingsView: View {
         }
         .tag(pane)
       }
-      // Five rows never scroll, and the edge macOS draws for scrolling would be a pale band at the top.
+      // Six rows never scroll, and the edge macOS draws for scrolling would be a pale band at the top.
       .scrollDisabled(true)
       .scrollEdgeEffectHidden(true, for: .top)
       .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -113,6 +113,7 @@ struct SettingsView: View {
     case .screen: ScreenPane(model: model)
     case .memory: MemoryPane(model: model)
     case .accounts: AccountsPane(model: model)
+    case .cloud: CloudPane(model: model, cloud: model.cloud)
     }
   }
 }
