@@ -6,6 +6,7 @@
   Ask a question from any Mac app. Hear the answer, follow live captions, or turn a 3D model to see how it works.
 </p>
 <p align="center">
+  <a href="https://mitra-mac.vercel.app/#demo"><strong>Watch the demo</strong></a> ·
   <a href="https://github.com/ryanfer123/Mitra/releases/latest"><strong>Download for Apple silicon</strong></a> ·
   <a href="docs/releases/0.4.0.md">Release notes</a> ·
   <a href="#mitra-cloud">Mitra Cloud</a> ·
@@ -15,6 +16,12 @@
 <p align="center">
   <img src="docs/images/mitra-home.png" width="760" alt="Mitra launcher with a question field, microphone, folder scan, text capture, clipboard and Visuals menu">
 </p>
+
+[![Watch the Mitra demo showing a Mumbai itinerary with a map and two day cards](site/poster.jpg)](https://mitra-mac.vercel.app/#demo)
+
+[Watch the 72-second walkthrough](https://mitra-mac.vercel.app/#demo) · [Open the MP4](https://mitra-mac.vercel.app/mitra.mp4)
+
+The walkthrough combines staged desktop scenes, native sample screens and Mitra’s 3D renderer. It shows a Mumbai itinerary, an edit to a water molecule, two background jobs, voice selection and an explanation in Hindi. Timing is edited.
 
 ## Your first minute
 
