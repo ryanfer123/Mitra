@@ -11,7 +11,7 @@
  *
  * Measured on 20 December 2026. The free Fish Audio voice took 0.5 to 1.2 s.
  */
-import { ServiceError } from "../errors.ts";
+import { ServiceError, problemForStatus } from "../errors.ts";
 import { streamSound } from "./streamSound.ts";
 import type { TextToSpeech } from "./types.ts";
 
@@ -54,8 +54,7 @@ function languageFor(text: string): string {
 
 // Bulbul HTTP streaming accepts up to 3,500 characters per request. Split
 // unusually long pasted passages at a space, or a grapheme for unbroken text.
-function* passages(text: string) {
-  const max = 3500;
+function* passages(text: string, max = 3500) {
   while (text.length > max) {
     const part = text.slice(0, max);
     let end = Math.max(part.lastIndexOf(" "), part.lastIndexOf("\n")) + 1;
@@ -70,32 +69,82 @@ function* passages(text: string) {
   yield text;
 }
 
-export function createSarvamVoice(opts: { key?: string; voiceId: string; fetch?: typeof fetch }): TextToSpeech {
+type VoiceOptions = {
+  key?: string; voiceId: string; fetch?: typeof fetch; narrationModel?: string; sample?: boolean;
+};
+
+// Keep markup in a quoted passage from becoming a performance direction.
+function spokenText(text: string) {
+  return text.replace(/<\/?(?:happy|sad|angry|fear|confused|lust|whisper|shout)>|\[(?:laugh|cry|sigh|cough)\]/gi, " ").trim();
+}
+
+async function recorded(body: object, key: string, signal: AbortSignal, transport = fetch) {
+  const response = await transport("https://api.sarvam.ai/text-to-speech", {
+    method: "POST", redirect: "error", signal,
+    headers: { "api-subscription-key": key, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    throw new ServiceError("Sarvam", problemForStatus(response.status));
+  }
+  const data = await response.json() as { audios?: unknown[] };
+  const encoded = data?.audios?.[0];
+  if (typeof encoded !== "string" || encoded.length > 12_000_000)
+    throw new ServiceError("Sarvam", "unavailable");
+  const pcm = Buffer.from(encoded, "base64");
+  if (!pcm.length || pcm.length % 2 !== 0) throw new ServiceError("Sarvam", "unavailable");
+  return pcm;
+}
+
+export function createSarvamVoice(opts: VoiceOptions): TextToSpeech {
   const key = (opts.key ?? "").trim();
+  const expressive = opts.voiceId === "narration";
+  const model = expressive ? opts.narrationModel : undefined;
+  let streamAllowed = true;
+  let disabled = !model;
+  const standard = expressive ? "ishita" : opts.voiceId;
   return {
     service: "Sarvam",
     async *speak(text, signal) {
       if (key === "") throw new ServiceError("Sarvam", "missing_key");
-      for (const part of passages(text)) {
+      const stream = (body: object) => streamSound({
+        service:"Sarvam", url:URL, headers:{"api-subscription-key":key}, body, signal, fetch:opts.fetch,
+      });
+      for (const part of passages(expressive ? spokenText(text) : text, expressive ? 500 : 3500)) {
         if (signal.aborted) return;
         if (!READABLE.test(part)) continue;
-        yield* streamSound({
-          service: "Sarvam",
-          url: URL,
-          headers: { "api-subscription-key": key },
-          body: {
-            text: part,
-            language_code: languageFor(part),
-            model: modelFor(opts.voiceId),
-            speaker: opts.voiceId,
-            pace: PACE,
-            // Raw samples, the same shape the app already plays.
-            output_audio_codec: "linear16",
-            speech_sample_rate: 24000,
-          },
-          signal,
-          fetch: opts.fetch,
-        });
+        const language = languageFor(part);
+        const audio = { text:part, language_code:language, output_audio_codec:"linear16", speech_sample_rate:24000 };
+        if (expressive && opts.sample && !model) throw new ServiceError("Sarvam", "refused");
+        if (model && !disabled) {
+          const speaker = language === "hi-IN" ? "ishita_hi_edtech" : "aparna_en_companion";
+          const body = { ...audio, model, speaker, pace: 1 };
+          let played = false;
+          try {
+            if (streamAllowed) {
+              try {
+                for await (const bytes of stream(body)) { played = true; yield bytes; }
+                if (played || signal.aborted) continue;
+              } catch (error) {
+                if (played || signal.aborted || !(error instanceof ServiceError) ||
+                    !["bad_key", "refused"].includes(error.problem)) throw error;
+                streamAllowed = false;
+              }
+            }
+            const pcm = await recorded(body, key, signal, opts.fetch);
+            if (signal.aborted) return;
+            for (let i=0; i<pcm.length && !signal.aborted; i+=48000) yield pcm.subarray(i,i+48000);
+            continue;
+          } catch (error) {
+            if (signal.aborted) return;
+            // Never repeat audio after a partial stream or mask a failed audition.
+            const failure = error instanceof ServiceError ? error : new ServiceError("Sarvam","unavailable");
+            if (played || opts.sample || failure.problem === "limit") throw failure;
+            if (["bad_key","refused"].includes(failure.problem)) disabled = true;
+          }
+        }
+        yield* stream({ ...audio, model:modelFor(standard), speaker:standard, pace:PACE });
       }
     },
   };

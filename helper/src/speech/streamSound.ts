@@ -32,6 +32,7 @@ export async function* streamSound(options: {
   try {
     response = await (options.fetch ?? fetch)(options.url, {
       method: "POST",
+      redirect: "error",
       headers: { "content-type": "application/json", ...options.headers },
       body: JSON.stringify(options.body),
       signal,

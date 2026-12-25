@@ -38,6 +38,7 @@ struct ModelChoice: Identifiable {
 /// helper/src/speech/voices.ts. The first one is the default, the same as DEFAULT_VOICE there.
 struct VoiceChoice: Identifiable {
   enum Group: String, CaseIterable {
+    case narration = "Expressive narration"
     case ishita = "Ishita"
     case hinglish = "Ishita, English and Hindi"
     case others = "Other voices"
@@ -56,6 +57,15 @@ struct VoiceChoice: Identifiable {
     let styled = style.map { "\(name), \($0.lowercased())" } ?? name
     return group == .hinglish ? "\(styled), English and Hindi" : styled
   }
+
+  // Optional provider identifiers live on the participant's Mac, outside the bundle.
+  static let narrationModel: String? = {
+    let url = URL.applicationSupportDirectory.appending(path: "Mitra/narration-model")
+    guard let data = try? Data(contentsOf: url), data.count < 100,
+      let value = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+      value.range(of: #"^[A-Za-z0-9:_-]{1,80}$"#, options: .regularExpression) != nil else { return nil }
+    return value
+  }()
 
   static let all = [
     // Sarvam has many voices named Ishita. A plain "ishita" belongs to the older v3 model; the ones
@@ -77,7 +87,10 @@ struct VoiceChoice: Identifiable {
     VoiceChoice(
       id: "536d3a5e000945adb7038665781a4aca", name: "Ethan", group: .others,
       note: "American English, from Fish Audio. Starts a little later.", service: .fish),
-  ]
+  ] + (narrationModel == nil ? [] : [
+    VoiceChoice(id: "narration", name: "Mitra", style: "Expressive", group: .narration,
+                note: "Sarvam’s latest TTS model · Access required")
+  ])
 
   static func with(id: String) -> VoiceChoice { all.first { $0.id == id } ?? all[0] }
 }

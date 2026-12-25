@@ -63,6 +63,7 @@ final class AnswerSession: ObservableObject {
     var onSpeech: ([String]?, Int) -> Void = { _, _ in }
     var onFollowUp: () -> Void = {}
     var onSettings: () -> Void = {}
+    var onCloud: () -> Void = {}
 
     func listen(from start: Int = 0) {
         if speaking && start == 0 { onSpeech(nil, 0); return }

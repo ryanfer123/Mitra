@@ -43,7 +43,7 @@ struct AnswerView: View {
                 Text("Mitra").fontWeight(.semibold)
                 Spacer()
                 Label(model.generating ? "Thinking…" : model.speaking ? "Speaking" : model.screenSession ? "Screen text" : card.hosted ? "Hosted Sarvam" : "On this Mac",
-                      systemImage: model.speaking ? "waveform" : model.screenSession ? "text.viewfinder" : "desktopcomputer")
+                      systemImage: model.speaking ? "waveform" : model.screenSession ? "text.viewfinder" : card.hosted ? "cloud" : "desktopcomputer")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(model.speaking ? accent : .white.opacity(0.74))
                 if model.generating { ProgressView().controlSize(.small) }
@@ -64,7 +64,7 @@ struct AnswerView: View {
                     }
                     if let error = card.error {
                         Text(error)
-                        Button("Open Accounts", action: model.onSettings).foregroundStyle(accent)
+                        Button(card.hosted ? "Open Cloud settings" : "Open Accounts", action: card.hosted ? model.onCloud : model.onSettings).foregroundStyle(accent)
                     } else {
                         if !card.title.isEmpty {
                             Text(card.title).font(.system(size: 23, weight: .semibold, design: .rounded))

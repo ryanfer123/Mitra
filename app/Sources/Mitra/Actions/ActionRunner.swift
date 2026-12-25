@@ -161,7 +161,7 @@ final class ActionRunner {
       cards.showCopy(text)
       let why =
         allowed
-        ? "because the text box wasn't active any more"
+        ? "for review instead of automatic pasting"
         : "because Mitra isn't allowed to type yet. The user can allow it in System Settings, Privacy & Security, Accessibility"
       return ActionResult(.done, "Shown on a card with a Copy button, \(why).")
     }

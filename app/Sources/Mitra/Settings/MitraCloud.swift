@@ -1,9 +1,10 @@
 import Foundation
 import Observation
+import MitraCore
 
 @MainActor @Observable
 final class MitraCloud {
-  struct Example: Decodable, Identifiable { let id: Int; let title, prompt: String }
+  typealias Example = SharedExample
   private struct Session: Decodable {
     let access_token, refresh_token: String
     let expires_in: Int
@@ -141,7 +142,7 @@ final class MitraCloud {
   }
   func loadExamples() async throws -> String {
     let data = try await send("/v1/examples", gateway:true)
-    examples = try JSONDecoder().decode([Example].self, from:data)
+    examples = try SharedExample.library(data)
     return examples.isEmpty ? "No examples published yet." : ""
   }
   func ask(_ question: String) async throws -> String {

@@ -16,8 +16,8 @@ export const DEFAULT_VOICE = "ishita";
 
 const FISH_ID = /^[0-9a-f]{32}$/;
 
-export function createVoice(voiceId: string, keys: ApiKeys): TextToSpeech {
+export function createVoice(voiceId: string, keys: ApiKeys, sample = false): TextToSpeech {
   return FISH_ID.test(voiceId)
     ? createFish({ key: keys.fish, voiceId })
-    : createSarvamVoice({ key: keys.sarvam, voiceId: voiceId || DEFAULT_VOICE });
+    : createSarvamVoice({ key: keys.sarvam, voiceId: voiceId || DEFAULT_VOICE, sample, narrationModel: process.env.MITRA_NARRATION_MODEL });
 }

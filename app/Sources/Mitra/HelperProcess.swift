@@ -57,6 +57,7 @@ final class HelperProcess {
     // A short list of our own, so the helper doesn't inherit unrelated settings or secrets.
     var environment = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin"]
     environment["MITRA_ENV_FILE"] = SettingsStore.envFile
+    environment["MITRA_NARRATION_MODEL"] = VoiceChoice.narrationModel
     process.environment = environment
 
     let stdin = Pipe()

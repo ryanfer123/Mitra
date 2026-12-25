@@ -2060,3 +2060,27 @@ it("animates Earth and the Moon locally with matching English and Hindi labels",
   await t.converse("other", "Explain Earth and Moon eclipses.", "An eclipse occurs when bodies align.");
   expect(t.modelCalls).toHaveLength(1);
 });
+
+it("keeps a language through several follow-ups and stops at a new topic", async () => {
+  const t = setup({modelService: () => "Sarvam"});
+  await t.converse("a", "Explain evaporation हिन्दी में", "भाप।");
+  await t.converse("b", "Tell me more.", "पानी।");
+  await t.converse("c", "Give an example.", "बारिश।");
+  expect(t.modelCalls[2]!.system).toContain("Use Hindi in Devanagari");
+  await t.converse("d", "Why do owls hunt at night?", "Low light.");
+  expect(t.modelCalls[3]!.system).not.toContain("Use Hindi in Devanagari for speech");
+  await t.converse("e", "Continue in Telugu.", "అవును.");
+  expect(t.modelCalls[4]!.system).toContain("Use Telugu for speech");
+});
+
+it("keeps independent facts compact after unrelated chat without losing dependent context", async () => {
+  const t = setup({modelService: () => "Sarvam"});
+  await t.converse("a", "Explain a rainbow.", "Light bends.");
+  await t.converse("b", "What is the capital of Japan?", "Tokyo.");
+  expect(t.modelCalls[1]!.messages).toEqual([{role:"user",content:"What is the capital of Japan?"}]);
+  expect(t.modelCalls[1]!.system.length).toBeLessThan(500);
+  await t.converse("c", "Who invented it?", "Which invention?");
+  expect(t.modelCalls[2]!.messages.length).toBeGreaterThan(1);
+  await t.converse("d", "Define entropy with sources.", "Entropy.");
+  expect(t.modelCalls[3]!.system).toBe(systemPrompt([]));
+});

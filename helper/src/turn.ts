@@ -58,7 +58,7 @@ import { tripCity, tripDays, tripPrompt, parseDay, itinerary } from "./drawing/t
 import { motorScene, motorMotion } from "./drawing/motor.ts";
 import { moleculeScene } from "./drawing/molecule.ts";
 import { orbitScene } from "./drawing/orbit.ts";
-import { systemPrompt, shortInstructions, directScene, responseLanguage } from "./prompt.ts";
+import { systemPrompt, shortInstructions, directScene, responseLanguage, independentFact } from "./prompt.ts";
 import type { ApiKeys, HelperMessage } from "./protocol.ts";
 import { describeScreen } from "./screen.ts";
 import type { ScreenInfo } from "./screen.ts";
@@ -659,7 +659,7 @@ export class TurnRunner {
     const days = service === "Sarvam" && !turn.walk && !turn.card && abilities.some(a => a.name === "find_places")
       ? tripDays(turn.question) : 0;
     const brief = (days ? tripPrompt(days, turn.question) : undefined) ?? (service === "Sarvam" && !turn.walk && !turn.card && !images.length && !drawing.length &&
-      !past.length && !turn.screen?.widgets?.length && !turn.screen?.textBox?.selected
+      (!past.length || independentFact(turn.question)) && !turn.screen?.widgets?.length && !turn.screen?.textBox?.selected
       ? shortInstructions(turn.question) : undefined);
     if (!brief && (!this.instructions || this.registered.length !== abilities.length ||
         abilities.some((ability, i) => ability !== this.registered[i]))) {
@@ -668,7 +668,7 @@ export class TurnRunner {
       this.toolList = abilities.map(toTool);
     }
     const language = service === "Sarvam" && !turn.card && !turn.walk
-      ? responseLanguage(turn.question, past.at(-1)?.question) : undefined;
+      ? responseLanguage(turn.question, past) : undefined;
     const system = (brief ?? this.instructions) + (language && !(brief && directScene(turn.question))
       ? "\nUse " + language + " for speech, titles and labels. Keep tool names, drawing syntax and quoted text unchanged."
       : "");

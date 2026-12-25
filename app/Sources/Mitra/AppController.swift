@@ -139,6 +139,10 @@ final class AppController {
       guard let self else { return false }
       return !self.settingsModel.neededKeys.contains(where: self.settingsModel.isMissing)
     }
+    commands.answers.onCloud = { [weak self] in
+      self?.settingsModel.pane = .cloud
+      self?.dock.actions.openSettings()
+    }
     commands.answers.onSettings = { [weak self] in
       self?.settingsModel.pane = .accounts
       self?.dock.actions.openSettings()
@@ -500,7 +504,8 @@ final class AppController {
     if action == .start {
       localReading?.cancel()
       localHold = state == .idle && dock.answering == nil &&
-        (dock.model.local?.answers.screenSession == true || dock.model.local?.canListenDuringStartup == true ||
+        (settingsModel.cloud.useHosted || dock.model.local?.answers.screenSession == true ||
+         dock.model.local?.canListenDuringStartup == true ||
          settingsModel.neededKeys.contains(where: settingsModel.isMissing))
     }
     if localHold, let local = dock.model.local {

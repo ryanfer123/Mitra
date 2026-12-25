@@ -36,6 +36,8 @@ struct AssistantView: View {
                         Text(model.listening ? "Listening" : "Speaking")
                     } else if model.cloud?.useHosted == true && !answers.screenSession {
                         Label("Hosted Sarvam", systemImage: "cloud").foregroundStyle(amber)
+                    } else if answers.screenSession {
+                        Label("Screen text · On Mac", systemImage: "lock").foregroundStyle(amber)
                     } else if model.startingVoice {
                         Image(systemName: "waveform").foregroundStyle(amber)
                         Text("Starting Sarvam…")

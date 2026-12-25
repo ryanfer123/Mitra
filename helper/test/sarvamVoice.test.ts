@@ -125,3 +125,50 @@ it("interrupts before fetching another passage", async () => {
   for await (const _ of voice.speak("hello ".repeat(700), abort.signal)) abort.abort();
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+describe("optional narration", () => {
+  const settings = {key:"k", voiceId:"narration", narrationModel:"test-narration"};
+  it("limits each segment, drops performance controls and blocks redirects", async () => {
+    const fetch = answering();
+    const voice = createSarvamVoice({...settings,fetch:fetch as typeof globalThis.fetch});
+    await collect(voice.speak("<happy>" + "हिन्दी शब्द ".repeat(100) + "[LAUGH]",signal));
+    expect(fetch.mock.calls.length).toBeGreaterThan(1);
+    for (const [,init] of fetch.mock.calls) {
+      const body = JSON.parse(String(init?.body));
+      expect(body.text.length).toBeLessThanOrEqual(500);
+      expect(body.text).not.toMatch(/happy|LAUGH/);
+      expect(body.language_code).toBe("hi-IN");
+      expect(body.model).toBe("test-narration");
+      expect(init?.redirect).toBe("error");
+    }
+  });
+
+  it("uses the standard audio response when streaming is not available", async () => {
+    const transport=vi.fn().mockResolvedValueOnce(new Response(null,{status:422}))
+      .mockImplementation(async()=>Response.json({audios:["AQIDBA=="]}));
+    const voice=createSarvamVoice({...settings,fetch:transport});
+    for(const words of ["Hello.","Next."]) expect(await collect(voice.speak(words,signal))).toEqual([1,2,3,4]);
+    expect(transport.mock.calls.map(c=>c[0].endsWith("/stream"))).toEqual([true,false,false]);
+  });
+
+  it("does not substitute a different voice during preview or after playback begins", async () => {
+    const denied=vi.fn().mockImplementation(async()=>new Response(null,{status:403}));
+    const preview=createSarvamVoice({...settings,sample:true,fetch:denied});
+    await expect(collect(preview.speak("Hello.",signal))).rejects.toMatchObject({problem:"bad_key"});
+    expect(denied).toHaveBeenCalledTimes(2);
+    const broken=vi.fn(async()=>new Response(new ReadableStream({
+      start(c){ c.enqueue(new Uint8Array([0,1])); },pull(c){ c.error(new Error("ended")); }
+    })));
+    await expect(collect(createSarvamVoice({...settings,fetch:broken}).speak("Hello.",signal))).rejects.toMatchObject({problem:"unavailable"});
+    expect(broken).toHaveBeenCalledTimes(1);
+  });
+
+  it("recovers to the standard voice for normal replies when access ends", async () => {
+    const transport=vi.fn().mockImplementationOnce(async()=>new Response(null,{status:422}))
+      .mockImplementationOnce(async()=>new Response(null,{status:422}))
+      .mockImplementation(async()=>new Response(new Uint8Array([0,1])));
+    const voice=createSarvamVoice({...settings,fetch:transport});
+    expect(await collect(voice.speak("Hello.",signal))).toEqual([0,1]);
+    expect(JSON.parse(transport.mock.calls[2]![1].body).speaker).toBe("ishita");
+  });
+});

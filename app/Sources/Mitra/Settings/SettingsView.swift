@@ -36,8 +36,7 @@ struct SettingsView: View {
         }
         .tag(pane)
       }
-      // Six rows never scroll, and the edge macOS draws for scrolling would be a pale band at the top.
-      .scrollDisabled(true)
+      .scrollBounceBehavior(.basedOnSize)
       .scrollEdgeEffectHidden(true, for: .top)
       .safeAreaInset(edge: .bottom, spacing: 0) {
         VStack(alignment: .leading, spacing: 10) {

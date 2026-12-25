@@ -6,23 +6,73 @@ import SwiftUI
 struct VoicePane: View {
   let model: SettingsModel
 
+  @State private var filter = ""
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  private let peach = Color(red: 1, green: 0.72, blue: 0.48)
+  private var voices: [VoiceChoice] {
+    let query = filter.trimmingCharacters(in: .whitespaces)
+    return VoiceChoice.all.filter {
+      query.isEmpty || ($0.fullName + " " + $0.group.rawValue).localizedCaseInsensitiveContains(query)
+    }
+  }
+
   var body: some View {
     Form {
       Section {
-        LabeledContent {
-          Text(model.voice.fullName)
-        } label: {
-          Text("Mitra's voice")
-        }
+        HStack(spacing: 14) {
+          ZStack {
+            Circle().fill(peach.opacity(0.14))
+            Image(systemName: "waveform").font(.system(size: 22, weight: .medium))
+              .foregroundStyle(peach)
+              .symbolEffect(.variableColor, isActive: !reduceMotion && model.preview.playing != nil)
+          }.frame(width: 48, height: 48).accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 4) {
+            Text("Selected voice").font(.callout).foregroundStyle(.secondary)
+            Text(model.voice.fullName).font(.system(size: 19, weight: .semibold)).lineLimit(2)
+          }
+          Spacer()
+          Button {
+            model.preview.toggle(model.voice.id)
+          } label: {
+            if model.preview.loading == model.voice.id {
+              Label("Cancel", systemImage: "xmark")
+            } else if model.preview.playing == model.voice.id {
+              Label("Stop", systemImage: "stop.fill")
+            } else {
+              Label("Listen", systemImage: "play.fill")
+            }
+          }.controlSize(.large)
+        }.padding(.vertical, 6)
         MissingKeyNotice(model: model, service: model.voice.service, who: model.voice.name)
+        HStack {
+          Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+          TextField("Find a voice or style", text: $filter).textFieldStyle(.plain)
+          if !filter.isEmpty {
+            Button { filter = "" } label: { Image(systemName: "xmark.circle.fill") }
+              .buttonStyle(.plain).accessibilityLabel("Clear search")
+          }
+        }.padding(.vertical, 3)
       } footer: {
-        Text("Press play to hear a voice, and click its name to choose it.")
+        Text("Play a sample to compare voices. Click a name to use it for direct replies.")
+      }
+      if voices.isEmpty {
+        ContentUnavailableView.search(text: filter)
       }
       ForEach(VoiceChoice.Group.allCases, id: \.self) { group in
-        Section(group.rawValue) {
-          ForEach(VoiceChoice.all.filter { $0.group == group }) { voice in
-            VoiceRow(voice: voice, isChosen: voice.id == model.voice.id, preview: model.preview) {
-              model.store.voiceId = voice.id
+        let choices = voices.filter { $0.group == group }
+        if !choices.isEmpty {
+          Section {
+            ForEach(choices) { voice in
+              VoiceRow(voice: voice, isChosen: voice.id == model.voice.id, preview: model.preview) {
+                model.preview.stop()
+                model.store.voiceId = voice.id
+              }
+            }
+          } header: {
+            Text(group.rawValue)
+          } footer: {
+            if group == .narration {
+              Text("Best for stories and explanations. May take longer to start. If access ends, replies use the standard voice.")
             }
           }
         }
@@ -37,6 +87,7 @@ private struct VoiceRow: View {
   let preview: VoicePreview
   let choose: () -> Void
 
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   private var isPlaying: Bool { preview.playing == voice.id }
   private var isLoading: Bool { preview.loading == voice.id }
 
@@ -46,7 +97,7 @@ private struct VoiceRow: View {
       Button(action: choose) {
         HStack {
           VStack(alignment: .leading, spacing: 2) {
-            Text(voice.style ?? voice.name)
+            Text(voice.style ?? voice.name).fontWeight(isChosen ? .semibold : .regular)
             if let problem = preview.problem, problem.voiceId == voice.id {
               Text(problem.message).font(.callout).foregroundStyle(.orange)
             } else if let note = voice.note {
@@ -71,16 +122,16 @@ private struct VoiceRow: View {
         Image(systemName: isPlaying ? "stop.circle.fill" : "play.circle.fill")
           .font(.system(size: 22))
           .symbolRenderingMode(.hierarchical)
-          .contentTransition(.symbolEffect(.replace))
+          .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
           .opacity(isLoading ? 0 : 1)
         if isLoading { ProgressView().controlSize(.small) }
       }
-      .frame(width: 24, height: 24)
+      .frame(width: 30, height: 30)
       .contentShape(Circle())
     }
     .buttonStyle(.plain)
     .foregroundStyle(isPlaying ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-    .help(isPlaying ? "Stop" : "Hear this voice")
+    .help(isPlaying || isLoading ? "Stop" : "Hear this voice")
     .accessibilityLabel(isPlaying || isLoading ? "Stop \(voice.fullName)" : "Hear \(voice.fullName)")
   }
 }

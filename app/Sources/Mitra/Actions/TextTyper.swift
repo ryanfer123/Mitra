@@ -96,7 +96,10 @@ final class TextTyper {
     // Clipboard managers skip items marked like this, so the text doesn't end up in their history.
     item.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
     item.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
-    board.writeObjects([item])
+    guard board.writeObjects([item]) else {
+      if !saved.isEmpty { board.writeObjects(saved) }
+      return false
+    }
     let ours = board.changeCount
 
     // If Control or Option were still down, the app would receive ⌃⌥⌘V. Wait for them, 2 seconds at most.
@@ -105,7 +108,9 @@ final class TextTyper {
       try? await Task.sleep(for: .milliseconds(50))
     }
     // Focus may have moved during that wait, even into a password field: then nothing is pasted.
-    guard isSameBoxActive, let now = element, !isPassword(now) else {
+    guard !Task.isCancelled, board.changeCount == ours,
+      NSEvent.modifierFlags.intersection([.control, .option, .shift, .command]).isEmpty,
+      isSameBoxActive, let now = element, isEditable(now), !isPassword(now) else {
       if board.changeCount == ours {
         board.clearContents()
         if !saved.isEmpty { board.writeObjects(saved) }

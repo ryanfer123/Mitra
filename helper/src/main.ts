@@ -326,7 +326,7 @@ async function tryVoice(id: string, voice: string) {
   sample?.abort();
   const mine = (sample = new AbortController());
   try {
-    for await (const pcm of createVoice(voice, keys).speak(sampleFor(voice), mine.signal)) {
+    for await (const pcm of createVoice(voice, keys, true).speak(sampleFor(voice), mine.signal)) {
       send({ type: "voice.sample", id, pcm: Buffer.from(pcm).toString("base64") });
     }
     if (!mine.signal.aborted) send({ type: "voice.sampleEnd", id });

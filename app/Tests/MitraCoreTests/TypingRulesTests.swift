@@ -23,8 +23,9 @@ private let ready = TextBox(state: .ready)
   #expect(typingPlan("hunter2", box: TextBox(state: .password), sameBox: false, isTerminal: false) == .refuse)
 }
 
-@Test func typesOnlyOneLineIntoATerminal() {
-  #expect(typingPlan("git status\n", box: ready, sameBox: true, isTerminal: true) == .paste("git status"))
+@Test func alwaysReviewsTerminalInput() {
+  #expect(typingPlan("git status\n", box: ready, sameBox: true, isTerminal: true) == .card("git status\n"))
+  #expect(typingPlan("a\u{1b}b", box: ready, sameBox: true, isTerminal: false) == .card("a\u{1b}b"))
   #expect(typingPlan("cd x\nrm -rf y", box: ready, sameBox: true, isTerminal: true) == .card("cd x\nrm -rf y"))
   #expect(isTerminal(bundleID: "com.apple.Terminal"))
   #expect(isTerminal(bundleID: "com.googlecode.iterm2"))

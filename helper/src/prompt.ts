@@ -56,18 +56,51 @@ const languages = new Map(Object.entries({
   odia: "Odia", punjabi: "Punjabi in Gurmukhi", hinglish: "Hinglish with Hindi in Devanagari",
 }));
 
+const localNames = [
+  ["हिंदी", "hindi"], ["हिन्दी", "hindi"], ["अंग्रेज़ी", "english"], ["अंग्रेजी", "english"],
+  ["मराठी", "marathi"], ["தமிழ்", "tamil"], ["తెలుగు", "telugu"], ["বাংলা", "bengali"],
+  ["ಕನ್ನಡ", "kannada"], ["മലയാളം", "malayalam"], ["ગુજરાતી", "gujarati"], ["ਪੰਜਾਬੀ", "punjabi"], ["ଓଡ଼ିଆ", "odia"],
+] as const;
+
 export function requestedLanguage(input: string): string | undefined {
-  const matches = input.toLowerCase().matchAll(/\b(?:in|into|using|speak|use|switch to)\s+([a-z]+)\b|\b([a-z]+)\s+(?:please|mein|me)\b/g);
+  const text = input.toLowerCase().trim();
+  let at = -1;
   let target: string | undefined;
-  for (const m of matches) target = languages.get(m[1] ?? m[2]!) ?? target;
+  const explicit = /\b(?:in|into|using|speak|use|switch to|reply in|answer in)\s+([a-z]+)\b|\b([a-z]+)\s+(?:please|mein|me|only)\b|^([a-z]+)[.!?]*$/g;
+  for (const match of text.matchAll(explicit)) {
+    const key = match[1] ?? match[2] ?? match[3]!;
+    if (!languages.has(key)) continue;
+    at = match.index;
+    target = languages.get(key);
+  }
+  for (const [name, key] of localNames) {
+    const index = text.lastIndexOf(name);
+    if (index <= at) continue;
+    const rest = text.slice(index + name.length);
+    if (/^(?:[.!?।]*$|\s*(?:में|मधे|मध्ये|त\b|లో|তে|માં|ਵਿੱਚ|ରେ|ದಲ್ಲಿ|யில்|ലിൽ))/.test(rest) ||
+        /\b(?:in|into|use)\s+$/.test(text.slice(0,index))) {
+      at = index;
+      target = languages.get(key);
+    }
+  }
   return target;
 }
 
-export function responseLanguage(input: string, previous?: string): string | undefined {
-  const explicit = requestedLanguage(input);
-  if (explicit) return explicit;
-  if (/^(?:and |why\b|how about |what about |tell me more\b|go on\b|continue\b|explain (?:that|this|it)\b|make (?:that|this|it)\b|show me more\b)/i.test(input.trim()) && previous)
-    return requestedLanguage(previous);
+const continuation = /^(?:and |why[?!.\s]*$|why (?:is that|does it|did it|would that)\b|how about |what about |tell me more\b|go on\b|continue\b|give (?:me )?(?:another |an )?example\b|explain (?:that|this|it)\b|make (?:that|this|it)\b|show me more\b|simplify (?:that|it)\b|say that again\b|और बताओ|इसे समझाओ|आणखी सांगा)/i;
+
+// Follow a continuous chain only. A new subject ends an earlier language preference.
+export function responseLanguage(input: string, history: readonly {question:string}[]): string | undefined {
+  let question = input;
+  for (let i = history.length - 1; ; i--) {
+    const explicit = requestedLanguage(question);
+    if (explicit || i < 0 || !continuation.test(question.trim())) return explicit;
+    question = history[i]!.question;
+  }
+}
+
+export function independentFact(input: string): boolean {
+  return /^(?:define |what is the (?:capital|chemical formula|square root|plural|meaning|opposite) of |who (?:wrote|invented|discovered) )/i.test(input.trim()) &&
+    !/\b(?:he|she|his|her|they|their|its|same|those|previous|last|other|again|earlier|first|second|former|latter|one|too|also|instead|there|above|below|more|next|that|it)\b/i.test(input);
 }
 
 export function directScene(input: string): boolean {
@@ -88,7 +121,7 @@ export function shortInstructions(input: string): string | undefined {
   if (/^(?:hi|hey|hello|good (?:morning|afternoon|evening)|namaste|नमस्ते|नमस्कार)$/iu.test(q))
     return "You are Mitra on Mac. Greet the user in their language in one short spoken sentence. Use native script. No markup.";
   const request = q.replace(/,\s+/g, " ");
-  if (q.length > 140 || /[\n:;.@/]|https?|\b(?:me|my|this|that|these|those|it|them|our|your|above|below|current|now|live|today|latest|price|prices|cost|rates?|stocks?|personal|market|availability|scores?|rankings?|sales|weather|news|search|look up|recent|files?|screen|clipboard|calendar|email|open|run|send|set|save|read|delete|create|remind|also|then|showcase|tomorrow|forecast|yesterday|week|month|year|temperature|trending|nearby|reviews?|recently|online|flight|hotels?)\b/i.test(q)) return;
+  if (q.length > 140 || /[\n:;.@/]|https?|\b(?:me|my|this|that|these|those|it|them|our|your|above|below|current|updated|newest|sources?|citations?|check|verify|look up|ceo|president|prime minister|governor|mayor|nowadays|leader|now|live|today|latest|price|prices|cost|rates?|stocks?|personal|market|availability|scores?|rankings?|sales|weather|news|search|look up|recent|files?|screen|clipboard|calendar|email|open|run|send|set|save|read|delete|create|remind|also|then|showcase|tomorrow|forecast|yesterday|week|month|year|temperature|trending|nearby|reviews?|recently|online|flight|hotels?)\b/i.test(q)) return;
   const voice = "You are Mitra on Mac. Use the requested language, otherwise use English for English questions. Write Hindi in Devanagari. Start with a specific answer in one short spoken sentence under 14 words. No markup, URLs or follow-up questions.";
   if (/^(?:compare [\p{L} -]+ (?:and|with|vs) [\p{L} -]+|what is the difference between [\p{L} -]+ and [\p{L} -]+)$/iu.test(request)
       && !/\b(?:draw|diagram|model|chart|explain|why|research|find|buy|recommend|local|latest|best|book|available|new|top|traffic|web|trains?|buses|restaurants?|sources?|plans?|maps?|translate|dates?|products?|versions?|specs|download|play|video|photos?|order|call|schedule|remember|forget|launch|move|close|switch|quit|windows?|messages?|github|gmail|notes?|contacts?|accounts?|settings|device|near|here|us|his|her|their)\b/i.test(request))
@@ -97,5 +130,5 @@ export function shortInstructions(input: string): string | undefined {
     return voice + '\nThen output exactly two OpenUI lines, each on its own line. Replace the example labels and values with the requested data. Use one column per attribute, equal row counts and short cell text.\nroot = Stack([comparison])\ncomparison = Table([Col("Item", ["A", "B"]), Col("Attribute", ["value A", "value B"])])';
   if (/^(?:define [\p{L} -]+|what (?:does [\p{L} -]+ mean|is (?:a|an) [\p{L} -]+|is the (?:capital|meaning|definition|formula|symbol|plural|opposite|square root|chemical formula) of [\p{L}\d -]+)|who (?:invented|discovered|wrote) [\p{L} -]+|what is the (?:highest|largest|tallest|deepest|longest|smallest) [\p{L} -]+ in the world)$/iu.test(q)
     && !/\b(?:and|or|draw|visual|diagram|table|picture|explain|3d|how|why|chart|model|compare)\b/i.test(q))
-    return voice + " Answer directly from stable general knowledge. If unsure, say so.";
+    return voice + " Answer from stable general knowledge. For definitions, follow the meaning with one concrete example. For a single fact, stop after the answer. If unsure, say so.";
 }

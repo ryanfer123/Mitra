@@ -7,7 +7,7 @@
 </p>
 <p align="center">
   <a href="https://github.com/ryanfer123/Mitra/releases/latest"><strong>Download for Apple silicon</strong></a> ·
-  <a href="docs/releases/0.3.0.md">Release notes</a> ·
+  <a href="docs/releases/0.4.0.md">Release notes</a> ·
   <a href="#mitra-cloud">Mitra Cloud</a> ·
   <a href="#development">Build from source</a>
 </p>
@@ -18,7 +18,7 @@
 
 ## Your first minute
 
-On **macOS 26 or later**, open the [private release](https://github.com/ryanfer123/Mitra/releases/latest), download the DMG and drag Mitra into Applications. Launch it from Applications. Mitra lives in the menu bar. The app includes Node and works without a development setup.
+On **macOS 26 or later**, open the [latest release](https://github.com/ryanfer123/Mitra/releases/latest), download the DMG and drag Mitra into Applications. Launch it from Applications. Mitra lives in the menu bar. The app includes Node and works without a development setup.
 
 This build is ad hoc signed and has no Apple notarization. macOS may block a downloaded copy. [Apple’s guidance on downloaded apps](https://support.apple.com/en-us/102445).
 
@@ -33,6 +33,12 @@ This build is ad hoc signed and has no Apple notarization. macOS may block a dow
 <p align="center">
   <img src="docs/images/mitra-dictation.png" width="680" alt="Listening indicator at the notch and a movable transcript reading Explain Saturn in Hindi">
 </p>
+
+## Choose a voice
+
+Open **Settings → Voice**. Search for a speaker or style. Click the play button to audition a sample, then select the name to use it. The hackathon demo uses Sarvam’s latest TTS model. The expressive option appears on separately enabled installations. The installer includes no provider credentials or private model configuration.
+
+<p align="center"><img src="docs/images/mitra-voice.png" width="465" alt="Voice settings with a selected speaker, preview controls and a searchable list of styles"></p>
 
 ## Explore in 3D
 
@@ -96,7 +102,7 @@ The development bundle uses your installed Node path and can reference an ignore
 Run `node script/live-timings.mjs` to inspect local startup and voice timings. The [benchmark guide](benchmarks/README.md) describes what each event measures.
 
 <details>
-<summary>Build and verify a private installer</summary>
+<summary>Build and verify the installer</summary>
 
 On Apple silicon with Python 3 installed, run the following from the repository root.
 

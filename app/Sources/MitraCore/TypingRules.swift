@@ -8,7 +8,7 @@
 //   the same text box, still active       paste (line breaks at the end removed)
 //   another app, another box, or no box    a card with Copy
 //   a password field                       refuse
-//   a terminal, and more than one line     a card: a second line could run as a command
+//   a terminal                            always a Copy card, so shell input is deliberate
 
 import Foundation
 
@@ -45,12 +45,14 @@ public func typingPlan(_ text: String, box: TextBox?, sameBox: Bool, isTerminal:
     var trimmed = text
     while let last = trimmed.last, last.isNewline { trimmed.removeLast() }
     if trimmed.isEmpty { return .card(text) }
-    if isTerminal, trimmed.contains(where: \.isNewline) { return .card(text) }
+    guard !isTerminal, !trimmed.unicodeScalars.contains(where: {
+      ($0.value < 32 && ![9, 10, 13].contains($0.value)) || $0.value == 127
+    }) else { return .card(text) }
     return .paste(trimmed)
   }
 }
 
-/// Apps where pressing Return runs a command. Only one line is ever typed there.
+/// Apps where pressing Return runs a command. Mitra only offers Copy there.
 public func isTerminal(bundleID: String?) -> Bool {
   let terminals: Set<String> = [
     "com.apple.terminal", "com.googlecode.iterm2", "dev.warp.warp-stable", "com.mitchellh.ghostty",
