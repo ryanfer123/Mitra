@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4d7df">
+<meta name="description" content="Meet Mitra, a voice assistant for macOS. Explore interactive 3D models, hear answers in your language and ask follow-up questions from any app.">
+<title>Mitra · Your Mac, out loud.</title>
+<meta property="og:title" content="Mitra · Your Mac, out loud.">
+<meta property="og:description" content="Plan a trip, change a 3D model and switch languages by voice on macOS.">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.png">
+<link rel="preload" as="image" href="landscape.jpg">
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" height="0" width="0" style="position:absolute">
+ <symbol id="mark" viewBox="0 0 48 42"><path fill="currentColor" d="M24 0C27 15 31 18 48 21C31 24 27 27 24 42C21 27 17 24 0 21C17 18 21 15 24 0"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3c0-1.2 1.2-2 2.5-1.2l14 8.8a1.7 1.7 0 0 1 0 2.8l-14 8.8C6.2 23 5 22.2 5 21z"/></symbol>
+</svg>
+<main>
+<section class="hero" id="overview" aria-labelledby="title">
+<header>
+<a class="brand" href="#overview"><svg aria-hidden="true"><use href="#mark"/></svg>Mitra</a>
+<nav aria-label="Main"><a href="#overview">Overview</a><a href="#demo">Demo</a><a href="#faq">FAQ</a></nav>
+<button class="pill beta" data-beta>Get Mitra <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+</header>
+<div class="pitch">
+<p class="mac"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.9.5c.1 1.5-.5 3-1.4 4.1-1 1.1-2.4 1.9-3.9 1.8-.2-1.4.5-3 1.4-4C14 1.3 15.5.6 16.9.5ZM21 8.2c-2 1.2-2.8 3-2.8 4.7 0 2.6 1.5 4.3 3.5 5.1-.4 1.3-1.2 2.7-2.1 3.9-1 1.3-2 2.3-3.6 2.1-1.3-.1-2.1-1-4.1-1-1.9 0-2.9 1-4.2 1-1.5 0-2.6-1.3-3.5-2.5C1.4 17.6.1 10.9 3.8 7.8c1-.9 2.4-1.4 3.9-1.4 1.6 0 3.1 1.1 4.2 1.1s3-1.4 5.1-1.2c1.5.1 3 .7 4 1.9Z"/></svg>Made for macOS</p>
+<h1 id="title">Your Mac, <span>out loud.</span></h1>
+<p class="lede">Ask Mitra a question. Hear the answer and explore<br class="wide"> live visuals without leaving your app.</p>
+<button class="pill watch" data-start="0"><svg aria-hidden="true"><use href="#play"/></svg>Watch demo <span class="duration">1:12</span></button>
+</div>
+<div class="sample">
+<img class="planet" alt="" src="saturn.png">
+<button id="listen" type="button" title="Play Mitra’s Saturn answer" aria-label="Play Mitra’s Saturn answer" aria-pressed="false">
+<span class="wave" aria-hidden="true"></span><span class="question" aria-live="polite">Show me Saturn in 3D</span>
+<span class="keys"><kbd>ctrl</kbd><kbd>option</kbd></span>
+</button>
+<audio id="voice" src="saturn.m4a" preload="none"></audio>
+</div>
+</section>
+<section class="tour body-width" id="demo" aria-labelledby="tour-title">
+<div class="intro"><h2 id="tour-title">See Mitra in action.</h2><p>Hold <kbd>⌃ Control</kbd> + <kbd>⌥ Option</kbd> to talk.<br>Release to hear the answer. Hold again to interrupt.</p></div>
+<div class="screen">
+<video playsinline controls preload="metadata" poster="poster.jpg" aria-label="Mitra desktop walkthrough"><source src="mitra.mp4" type="video/mp4"><track kind="captions" label="English & Hindi" srclang="en" src="captions.vtt"></video>
+<button class="bigplay" data-start="0" aria-label="Play the Mitra demo"><svg aria-hidden="true"><use href="#play"/></svg></button>
+</div>
+<div class="chapters" aria-label="Jump to a moment"></div>
+<p class="note" id="production">This edited demo uses Mitra’s 3D renderer, staged desktop scenes and voices generated with Sarvam’s latest TTS model.</p>
+</section>
+<section class="faq body-width" id="faq" aria-labelledby="faq-title">
+<h2 id="faq-title">Questions?</h2>
+<div>
+<details><summary>What can I ask Mitra?</summary><p>Try “Open Calculator,” “Explain rainbows in Tamil,” or “Chart sales, January 32, February 48, March 41.” Press ⌥ Space to type instead of speaking.</p></details>
+<details><summary>Can I use it offline?</summary><p>Yes. Explore six built-in 3D lessons, scan a folder, or read copied text aloud. With Apple Intelligence enabled, you can also ask questions on your Mac.</p></details>
+<details><summary>What does Sarvam power?</summary><p>Connect your own Sarvam account for live speech, multilingual answers and follow-up edits to visuals. Approved cloud accounts can ask text questions. The website plays recorded samples and never uses your microphone.</p></details>
+<details><summary>Can Mitra see my screen?</summary><p>You choose when to share a screen selection. Capture Text uses local text recognition on your Mac. Online questions and any context you choose to include go to the selected provider.</p></details>
+<details><summary>Which Macs are supported?</summary><p>Mitra runs on Apple silicon Macs with macOS 26 or later. <button class="inline" data-beta>Get Mitra for Mac</button></p></details>
+</div>
+</section>
+</main>
+<footer class="body-width"><a class="brand" href="#overview"><svg aria-hidden="true"><use href="#mark"/></svg>Mitra</a><a href="#overview">Back to top ↑</a></footer>
+<dialog id="access" aria-labelledby="beta-title">
+<form method="dialog"><button class="close" aria-label="Close">×</button></form>
+<img width="80" height="80" src="icon.png" alt=""><h2 id="beta-title">Mitra for Mac</h2>
+<p>Version 0.4.0 for Apple silicon Macs with macOS 26 or later.</p>
+<p>Open the disk image, drag Mitra into Applications, then launch it from there. Press ⌥ Space to get started.</p>
+<p class="note">This build is ad hoc signed. Apple hasn’t notarized it, so macOS may block it.</p>
+<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.4.0/Mitra-0.4.0-macOS-arm64.dmg">Download DMG · 42 MB ↓</a>
+<p class="note"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.4.0">Release notes and checksum</a> · <a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
+</dialog>
+</body>
+</html>
