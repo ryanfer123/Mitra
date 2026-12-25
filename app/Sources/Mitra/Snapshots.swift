@@ -16,14 +16,22 @@ enum Snapshots {
     layout.isShowing = true
     let notchSize = CGSize(width: layout.size.width + NotchPanel.sideRoom * 2, height: layout.size.height + NotchPanel.bottomRoom)
 
+    if ProcessInfo.processInfo.environment["MITRA_ACTION_MATRIX"] == "1" {
+      ActionCards.examples { view, name in
+        saveNative(Desktop { view }, name, in: folder)
+      }
+    }
     let local = LocalCommands()
     let home = DockModel()
     local.holdAvailable = true
     home.local = local
     home.stage = .home
     saveNative(Desktop {
-      StageView(model: home, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 620, height: 276)
+      StageView(model: home, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 640)
     }, "mitra-home", in: folder)
+    if ProcessInfo.processInfo.environment["MITRA_TOOL_MATRIX"] == "1" {
+      renderTools(to: folder)
+    }
     local.query = "Explain Saturn in Hindi"
     controller.showForSnapshot(state: .listening)
     saveNative(Desktop {
@@ -93,6 +101,42 @@ enum Snapshots {
     .background(Color(white: 0.06))
     save(sheet, "characters", in: folder)
 
+    if ProcessInfo.processInfo.environment["MITRA_ANSWER_MATRIX"] == "1" {
+      let samples = [
+        ("Motor", "Coils create a rotating magnetic field.", "The rotor follows the magnetic field."),
+        ("Water cycle", "Heat turns liquid water into vapour.", "Cooling forms droplets that fall as rain."),
+        ("ज्वार", "चाँद का गुरुत्वाकर्षण समुद्र को खींचता है।", "पृथ्वी के घूमने से ज्वार का समय बदलता है।"),
+        ("Seed", "Water softens the seed coat.", "A small root emerges first."),
+        ("Baking", "Mix the dry ingredients.", "Fold the wet ingredients into the flour."),
+        ("Telescope", "The lens collects light.", "An eyepiece magnifies the image."),
+        ("Sunlight", "A prism bends incoming light.", "Different colours emerge at different angles."),
+        ("Translation", "Read the sentence aloud.", "Hide the answer and try from memory."),
+        ("Sound", "A vibrating string moves the air.", "Changing air pressure reaches your ear."),
+        ("Weekend plans", "Start at the Gateway of India.", "Walk along Marine Drive at sunset.")
+      ]
+      for (i, sample) in samples.enumerated() {
+        for layout in ["sequence","notes","comparison","chart","hosted"] {
+          let session = AnswerSession()
+          var answer = Answer(question: "Explain " + sample.0, hosted: layout == "hosted",
+                              title: sample.0, summary: sample.1, layout: layout)
+          if layout == "chart" {
+            answer.question = "Chart change: Jan \(i-4), Feb \(i + 5), Mar \(i * 2), Apr 12"
+            answer.chart = ChartRequest(answer.question)
+            answer.title = "Monthly change"
+            answer.summary = "January to April"
+          } else if layout != "hosted" {
+            answer.summary = ""
+            answer.points = [(layout == "sequence" ? "Start" : "First", sample.1), ("Next",sample.2)]
+          }
+          session.card = answer
+          if i % 3 == 1 { session.spokenLine = layout == "hosted" ? 0 : 1 }
+          saveNative(Desktop {
+            AnswerView(model: session, limit: 510, resize: { _ in }).environment(\.isStill,true)
+              .frame(width: i % 2 == 0 ? 446 : 362)
+          }, "answer-\(layout)-\(i)", in: folder)
+        }
+      }
+    }
     let builds = LiveWidgetsModel()
     _ = builds.list.update(
       LiveWidget(
@@ -104,7 +148,71 @@ enum Snapshots {
         ],
         url: "https://github.com/ryanfer123/Mitra/actions", startedAt: minutesAgo(1.5), updatedAt: minutesAgo(0)))
     save(Desktop { LiveCards(model: builds, open: { _ in }, close: { _ in }) }, "build-card", in: folder)
+    if ProcessInfo.processInfo.environment["MITRA_SETTINGS_MATRIX"] == "1" {
+      let states: [LiveState] = [.waiting, .running, .passed, .failed, .stopped]
+      for i in 0..<10 {
+        let sample = LiveWidgetsModel()
+        let state = states[i % 5]
+        let rows = i < 5 ? [] : [
+          LiveRow(label: "Compile", state: .passed, detail: "23 s"),
+          LiveRow(label: "Run tests", state: state),
+          LiveRow(label: "Package", state: state == .passed ? .passed : .waiting),
+        ]
+        _ = sample.list.update(LiveWidget(
+          id: "test", title: i < 5 ? "Mitra" : "Mitra for macOS", subtitle: "Build checks", state: state,
+          rows: rows, startedAt: minutesAgo(2), updatedAt: minutesAgo(0)))
+        save(Desktop { LiveCards(model: sample, open: { _ in }, close: { _ in }) }, "task-\(i)", in: folder)
+      }
+    }
     SettingsSnapshots.render(to: folder)
+  }
+
+  /// No pasteboard, file system scan or screen access in preview mode.
+  private static func renderTools(to folder: URL) {
+    func sample(_ name: String, _ tool: MacTool, _ result: MacToolSession.Result, speaking: String? = nil) {
+      let dock = DockModel()
+      let local = LocalCommands()
+      dock.stage = .home
+      dock.local = local
+      local.tools.source = tool
+      local.tools.result = result
+      local.activeLine = speaking
+      saveNative(Desktop {
+        StageView(model: dock, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 640)
+      }, name, in: folder)
+    }
+
+    let texts = [
+      "Marine Drive to Colaba\nTake the southbound bus from Churchgate. Get off at Regal Cinema.\nWalk past the museum and turn left for the Gateway of India.",
+      "आज की योजना\nसुबह स्टेशन पर मिलते हैं। साथ में पानी और एक छाता ले आना।",
+      "No text found. This sentence is part of the original document.",
+      "Q1     32 units\nQ2     48 units\nQ3     41 units\nQ4     67 units",
+      "A", "Saturday · 08:30\nMeet outside the library.\n\nBring your notebook.",
+      "Water vapour cools and forms tiny droplets. These droplets gather in clouds. When they become heavy enough, they fall as rain.",
+      String(repeating: "The Moon takes about 27 days to orbit Earth. ", count: 100),
+    ]
+    for (label, source) in [("capture", MacTool.capture), ("clipboard", .clipboard), ("image", .clipboardImage)] {
+      for (i, content) in texts.enumerated() {
+        sample("tool-\(label)-\(i)", source, .text(content), speaking: i == 1 ? "text" : nil)
+      }
+      let local = LocalCommands()
+      if let notice = local.review(.empty, from: source) {
+        sample("tool-\(label)-empty", source, notice)
+      }
+      if let notice = local.review(label == "capture" ? .permissionRequired : .unavailable, from: source) {
+        sample("tool-\(label)-access", source, notice)
+      }
+    }
+    let types = ["Videos", "Images", "Audio", "PDFs", "Text", "Archives", "Other"]
+    for i in 0..<10 {
+      let url = URL(filePath: "/Example/" + (i == 5 ? String(repeating: "Presentation ", count: 7) : "Field trip"))
+      let groups = types.prefix(min(i, 7)).enumerated().map { index, type in
+        FileGroup(id: type, entries: (1...(index + 1)).map { n in
+          ScannedFile(url: url.appendingPathComponent("Sample \(n)"), bytes: i == 8 ? 0 : (98_000_000 >> index) / Int64(index + 1))
+        })
+      }
+      sample("tool-folder-\(i)", .folder(url), .report(url, groups), speaking: i == 9 ? "Images" : nil)
+    }
   }
 
   /// Every card that hangs from the notch, and the docking robot at four moments of its flight.
@@ -144,6 +252,29 @@ enum Snapshots {
       ConversationEntry(
         id: "\(i)", at: Date().addingTimeInterval(Double(i) * -5400).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)),
         question: words.0, reply: words.1)
+    }
+    for sample in ["ready", "history", "expanded", "question", "typed", "listening", "startup", "busy", "long", "hindi", "message", "task", "fallback"] {
+      card("dashboard-" + sample, .home) { dock in
+        let local = LocalCommands()
+        local.holdAvailable = true
+        dock.jobs = []
+        dock.local = local
+        switch sample {
+        case "history": dock.entries = entries
+        case "expanded": dock.entries = entries; dock.openEntry = entries[2].id
+        case "question": dock.question = question
+        case "typed": local.query = "Draw the Earth and Moon"
+        case "listening": local.listening = true; local.query = "Explain the water cycle"
+        case "startup": local.startingVoice = true
+        case "busy": local.busy = true
+        case "long": local.query = "Plan a weekend by the sea in Mumbai, show me the stops on a map, and suggest places to eat along the way."
+        case "hindi": local.query = "मुझे चाँद की कक्षा दिखाओ"
+        case "message": local.message = "Allow microphone access in System Settings."
+        case "task": dock.jobs = [mochi]; dock.entries = entries
+        case "fallback": local.holdAvailable = false
+        default: break
+        }
+      }
     }
     card("home", .home) {
       $0.jobs = [mochi, robots[2], robots[3]]
@@ -522,7 +653,7 @@ enum Snapshots {
       content
         .padding(.bottom, 24)
         .background(
-          LinearGradient(colors: [Color(red: 0.36, green: 0.42, blue: 0.62), Color(red: 0.72, green: 0.6, blue: 0.7)], startPoint: .top, endPoint: .bottom))
+          LinearGradient(colors: [Color(red: 0.34, green: 0.40, blue: 0.52), Color(red: 0.7, green: 0.78, blue: 0.84)], startPoint: .top, endPoint: .bottom))
     }
   }
 

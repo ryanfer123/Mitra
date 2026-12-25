@@ -82,6 +82,8 @@ let modelId: string = DEFAULT_MODEL;
 let fast = false;
 let voiceId = "";
 let region: string | undefined;
+const weatherService = () => createOpenMeteo({ region, timing: (event, ms) => log(event + " " + Math.round(ms) + " ms") });
+let forecasts = weatherService();
 let city: string | undefined;
 let learns = true;
 
@@ -148,7 +150,7 @@ const jobs = new JobManager({
       model: () => createModel(CHEAP_MODEL, keys),
       abilities: [
         searchAbility(() => createBrave({ key: keys.brave, region })),
-        weatherAbility({ weather: () => createOpenMeteo({ region }), city: () => city }),
+        weatherAbility({ weather: () => forecasts, city: () => city }),
       ],
     }),
     coding: codingRobot({
@@ -278,7 +280,7 @@ const runner = new TurnRunner({
     ...createAbilities({
       search: () => createBrave({ key: keys.brave, region }),
       photo,
-      weather: () => createOpenMeteo({ region }),
+      weather: () => forecasts,
       city: () => city,
       places,
       send,
@@ -344,8 +346,11 @@ function handle(message: AppMessage): void {
       modelId = message.model;
       fast = message.fast ?? false;
       voiceId = message.voiceId;
-      region = message.region;
-      city = message.city;
+      if (region !== message.region || city !== message.city) {
+        region = message.region;
+        city = message.city;
+        forecasts = weatherService();
+      }
       learns = message.learn ?? true;
       chat = undefined;
       speech = undefined;
@@ -368,11 +373,13 @@ function handle(message: AppMessage): void {
       void runner.cardDone(message.turnId);
       break;
     case "history.clear":
+      forecasts = weatherService();
       speech = undefined;
       conversations.clear();
       sendHistory();
       break;
     case "session.reset":
+      forecasts = weatherService();
       speech = undefined;
       runner.resetSession();
       break;

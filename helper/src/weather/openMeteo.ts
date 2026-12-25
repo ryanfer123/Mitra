@@ -20,9 +20,12 @@ export interface Weather {
   icon: WeatherIcon;
   high: number;
   low: number;
-  rain: number;
+  rain: number | null;
   unit: "C" | "F";
-  days: { day: string; icon: WeatherIcon; high: number; low: number; rain: number }[];
+  days: {
+    day: string; icon: WeatherIcon; high: number; low: number; rain: number | null;
+    hours?: { temp: HourlySeries; precip: HourlySeries; wind: HourlySeries; hour: number };
+  }[];
 }
 
 export interface OpenMeteo {
@@ -30,10 +33,27 @@ export interface OpenMeteo {
   forecast(place: string, signal: AbortSignal): Promise<Weather | undefined>;
 }
 
+// City centres from GeoNames via https://open-meteo.com/en/docs/geocoding-api
+// https://www.geonames.org/ (CC BY 4.0). Exact names only. Weather always comes from the forecast API.
+const cityCentres = new Map([
+  { name: "Ahmedabad", latitude: 23.02579, longitude: 72.58727 },
+  { name: "Bengaluru", latitude: 12.97194, longitude: 77.59369 },
+  { name: "Chennai", latitude: 13.08784, longitude: 80.27847 },
+  { name: "Delhi", latitude: 28.65195, longitude: 77.23149 },
+  { name: "Jaipur", latitude: 26.91962, longitude: 75.78781 },
+  { name: "Kolkata", latitude: 22.56263, longitude: 88.36304 },
+  { name: "Lucknow", latitude: 26.83928, longitude: 80.92313 },
+  { name: "Mumbai", latitude: 19.07283, longitude: 72.88261 },
+  { name: "New Delhi", latitude: 28.62137, longitude: 77.2148 },
+  { name: "Pune", latitude: 18.51957, longitude: 73.85535 },
+  { name: "Surat", latitude: 21.19594, longitude: 72.83023 },
+].map(city => [city.name.toLowerCase(), { ...city, country: "India" }]));
+
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 /** Each request may take at most this long. */
-const TIME_LIMIT_MS = 4000;
+// The outer ability still enforces its 12s budget across both requests.
+const TIME_LIMIT_MS = 10_000;
 /** How long to wait before the one second try after "too many requests". */
 const RETRY_MS = 700;
 
@@ -51,8 +71,41 @@ const GeocodingAnswer = z.object({
     .optional(), // missing when nothing matches
 });
 
+type HourlySeries = (number | null)[];
+const Series = z.array(z.number().nullable()).max(180).optional();
+const Hourly = z.object({
+  time: z.array(z.string()).max(180),
+  temperature_2m: Series,
+  precipitation_probability: Series,
+  wind_speed_10m: Series,
+});
+
+// Index by the destination's local clock, not by UTC or an assumed day length.
+// A missing sample stays a gap, even when an entire metric is unavailable.
+function hourlySeries(date: string, hourly: z.infer<typeof Hourly> | undefined, clock?: string) {
+  if (!hourly) return;
+  const blank = (): HourlySeries => Array(24).fill(null);
+  const temp = blank(), precip = blank(), wind = blank();
+  for (const [i, time] of hourly.time.entries()) {
+    if (!time.startsWith(date + "T")) continue;
+    const h = Number(time.slice(11, 13));
+    if (!Number.isInteger(h) || h < 0 || h > 23) continue;
+    const t = hourly.temperature_2m?.[i];
+    const p = hourly.precipitation_probability?.[i];
+    const w = hourly.wind_speed_10m?.[i];
+    if (t != null) temp[h] = Math.round(t);
+    if (p != null && p >= 0 && p <= 100) precip[h] = Math.round(p);
+    if (w != null && w >= 0) wind[h] = Math.round(w);
+  }
+  if (![temp, precip, wind].some(series => series.some(v => v !== null))) return;
+  const hour = clock?.startsWith(date + "T") ? Number(clock.slice(11, 13)) : 12;
+  return { temp, precip, wind, hour: Number.isInteger(hour) && hour >= 0 && hour < 24 ? hour : 12 };
+}
+
 const ForecastAnswer = z.object({
+  hourly: Hourly.optional().catch(undefined),
   current: z.object({
+    time: z.string().optional(),
     temperature_2m: z.number(),
     apparent_temperature: z.number(),
     weather_code: z.number(),
@@ -92,13 +145,18 @@ function weekday(date: string): string {
   return WEEKDAYS[new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay()]!;
 }
 
-export function createOpenMeteo(options: { region?: string; fetch?: typeof fetch }): OpenMeteo {
+export function createOpenMeteo(options: { region?: string; fetch?: typeof fetch; timing?: (event: string, ms: number) => void }): OpenMeteo {
   const doFetch = options.fetch ?? fetch;
+  // Small, process-local cache. Never retain a failed, cancelled or empty lookup.
+  const cache = new Map<string, { until: number; value: Weather }>();
+  type Location = NonNullable<z.infer<typeof GeocodingAnswer>["results"]>[number];
+  const locations = new Map<string, { until: number; value: Location }>();
   const fahrenheit = (options.region ?? "").trim().toUpperCase() === "US";
 
   /** One GET with a time limit (covering the body too), returning the checked answer. */
   async function get<T>(url: string, shape: z.ZodType<T>, signal: AbortSignal): Promise<T> {
     if (signal.aborted) throw signal.reason;
+    const started = performance.now();
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), TIME_LIMIT_MS);
     try {
@@ -127,6 +185,7 @@ export function createOpenMeteo(options: { region?: string; fetch?: typeof fetch
       return parsed.data;
     } finally {
       clearTimeout(timer);
+      options.timing?.(url.startsWith(GEOCODING_URL) ? "weather_geocoding" : "weather_data", performance.now() - started);
     }
   }
 
@@ -139,26 +198,42 @@ export function createOpenMeteo(options: { region?: string; fetch?: typeof fetch
   return {
     async forecast(place, signal) {
       const asked = place.trim();
+      signal.throwIfAborted();
       if (asked === "") return undefined;
+      const key = asked.toLowerCase().replace(/\s+/g, " ");
+      const timestamp = Date.now();
+      for (const [place, hit] of cache) if (hit.until <= timestamp) cache.delete(place);
+      const hit = cache.get(key);
+      if (hit) return structuredClone(hit.value);
 
       // "Kyoto, Japan" sometimes finds nothing, while "Kyoto" does: try the part before the comma.
-      let found = await geocode(asked, signal);
+      // A forecast refresh for the same place need not repeat the coordinate lookup.
+      for (const [place, item] of locations) if (item.until <= timestamp) locations.delete(place);
+      const centre = cityCentres.get(key.replace(/,\s*india$/, ""));
+      let found = centre ?? locations.get(key)?.value ?? await geocode(asked, signal);
       if (!found && asked.includes(",")) {
         const first = asked.split(",")[0]!.trim();
         if (first !== "") found = await geocode(first, signal);
       }
       if (!found) return undefined;
+      signal.throwIfAborted();
+      if (!centre && !locations.has(key)) {
+        locations.set(key, { until: Date.now() + 3_600_000, value: found });
+        if (locations.size > 12) locations.delete(locations.keys().next().value!);
+      }
 
       const query = new URLSearchParams({
         latitude: String(found.latitude),
         longitude: String(found.longitude),
         current: "temperature_2m,apparent_temperature,weather_code,is_day",
         daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+        hourly: "temperature_2m,precipitation_probability,wind_speed_10m",
+        wind_speed_unit: fahrenheit ? "mph" : "kmh",
         timezone: "auto",
         forecast_days: "7",
       });
       if (fahrenheit) query.set("temperature_unit", "fahrenheit");
-      const { current, daily } = await get(`${FORECAST_URL}?${query}`, ForecastAnswer, signal);
+      const { current, daily, hourly } = await get(`${FORECAST_URL}?${query}`, ForecastAnswer, signal);
 
       const count = Math.min(
         7,
@@ -168,17 +243,19 @@ export function createOpenMeteo(options: { region?: string; fetch?: typeof fetch
         daily.temperature_2m_min.length,
         daily.precipitation_probability_max.length,
       );
+      if (count === 0) throw new ServiceError("Open-Meteo", "unavailable");
       const days = Array.from({ length: count }, (_, i) => ({
         day: i === 0 ? "Today" : weekday(daily.time[i]!),
         icon: describe(daily.weather_code[i]!, true).icon, // a day's icon is always the daytime one
         high: Math.round(daily.temperature_2m_max[i]!),
         low: Math.round(daily.temperature_2m_min[i]!),
-        rain: Math.round(daily.precipitation_probability_max[i] ?? 0),
+        rain: daily.precipitation_probability_max[i] == null ? null : Math.round(daily.precipitation_probability_max[i]!),
+        hours: hourlySeries(daily.time[i]!, hourly, current.time),
       }));
       const today = days[0]!;
       const now = describe(current.weather_code, current.is_day === 1);
 
-      return {
+      const value: Weather = {
         place: found.country ? `${found.name}, ${found.country}` : found.name,
         now: Math.round(current.temperature_2m),
         feels: Math.round(current.apparent_temperature),
@@ -190,6 +267,10 @@ export function createOpenMeteo(options: { region?: string; fetch?: typeof fetch
         unit: fahrenheit ? "F" : "C",
         days,
       };
+      signal.throwIfAborted();
+      cache.set(key, { until: Date.now() + 120_000, value: structuredClone(value) });
+      if (cache.size > 12) cache.delete(cache.keys().next().value!);
+      return value;
     },
   };
 }

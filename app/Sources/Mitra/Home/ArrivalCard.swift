@@ -80,7 +80,7 @@ struct ArrivalCard: View {
   let actions: DockActions
 
   static let width: CGFloat = 440
-  static let robotSize: CGFloat = 66
+  nonisolated static let robotSize: CGFloat = 66
   /// The middle of the bay, from the card's left edge and from the bottom of the notch.
   static let bay = CGPoint(x: 66, y: 58)
 

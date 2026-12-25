@@ -5,7 +5,7 @@ struct CloudPane: View {
   @Bindable var cloud: MitraCloud
   @State private var email = ""
   @State private var password = ""
-  @State private var register = false
+  @State var register = false
 
   var body: some View {
     Form {
@@ -28,7 +28,7 @@ struct CloudPane: View {
         }
       } header: {
         HStack {
-          Label("Mitra Cloud", systemImage:"cloud")
+          Text(cloud.signedIn ? "Account" : (register ? "Create an account" : "Sign in"))
           Spacer()
           if cloud.busy { ProgressView().controlSize(.small).accessibilityLabel("Contacting Mitra Cloud") }
         }
@@ -36,7 +36,7 @@ struct CloudPane: View {
         if cloud.signedIn {
           Text("Your Supabase session lasts until you sign out or quit Mitra.")
         } else {
-          Text("Sign in with Supabase to save your model and voice settings. Anyone can browse examples.")
+          Text("Sign in with Supabase to save your model and voice. Examples work without an account.")
         }
       }
       if cloud.signedIn {
@@ -78,16 +78,16 @@ struct CloudPane: View {
   private func example(_ title: String, _ prompt: String, icon: String) -> some View {
     Button { cloud.compose(prompt) } label: {
       HStack(spacing: 12) {
-        Image(systemName: icon).font(.title3).foregroundStyle(.tint)
-          .frame(width: 34, height: 34)
-          .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        Image(systemName: icon).font(.system(size: 17, weight: .medium))
+          .foregroundStyle(Color.settingsAccent).frame(width: 23)
+          .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 3) {
           Text(verbatim: title).fontWeight(.medium)
-          Text(verbatim: prompt).foregroundStyle(.secondary)
+          Text(verbatim: prompt).font(.callout).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
         Spacer(minLength: 6)
-        Image(systemName: "arrow.up.left").foregroundStyle(.secondary)
+        Image(systemName: "arrow.up.right").foregroundStyle(.secondary)
       }
       .padding(.vertical, 3)
       .contentShape(Rectangle())

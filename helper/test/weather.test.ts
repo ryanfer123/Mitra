@@ -149,7 +149,7 @@ describe("createOpenMeteo", () => {
     await expect(p).rejects.toThrow("interrupted");
   });
 
-  it("gives up after 4 seconds", async () => {
+  it("gives up after 10 seconds", async () => {
     vi.useFakeTimers();
     try {
       const hang = vi.fn((_u: unknown, init?: RequestInit) => new Promise<Response>((_res, rej) => {
@@ -157,10 +157,108 @@ describe("createOpenMeteo", () => {
       })) as unknown as typeof fetch;
       const p = createOpenMeteo({ fetch: hang }).forecast("Kyoto", never());
       const check = expect(p).rejects.toMatchObject({ service: "Open-Meteo", problem: "unavailable" });
-      await vi.advanceTimersByTimeAsync(4100);
+      await vi.advanceTimersByTimeAsync(10100);
       await check;
     } finally {
       vi.useRealTimers();
+    }
+  });
+});
+
+describe("hourly weather card data", () => {
+  const sample = () => {
+    const body = forecastBody();
+    const today = body.daily.time[0];
+    return {
+      ...body,
+      current: { ...body.current, time: today + "T12:15" },
+      hourly: {
+        time: [today + "T00:00", today + "T12:00", body.daily.time[1] + "T01:00"],
+        temperature_2m: [-1.8, 7.2, 8.6],
+        precipitation_probability: [0, 15, null],
+        wind_speed_10m: [1, 10.5, 12],
+      },
+    };
+  };
+  it("groups by local date, keeps gaps and uses the location's clock", async () => {
+    const f=fakeFetch({forecast:sample()});
+    const w=await createOpenMeteo({fetch:f.fn}).forecast("Kyoto",never());
+    expect(new URL(f.urls[1]!).searchParams.get("hourly")).toBe("temperature_2m,precipitation_probability,wind_speed_10m");
+    const hours=w?.days[0]?.hours;
+    expect(hours?.hour).toBe(12);
+    expect(hours?.temp.slice(0,2)).toEqual([-2,null]);
+    expect(hours?.precip[0]).toBe(0);
+    expect(hours?.wind[12]).toBe(11);
+    expect(w?.days[1]?.hours?.temp[1]).toBe(9);
+    expect(w?.days[1]?.hours?.precip[1]).toBeNull();
+    expect(w?.days[2]?.hours).toBeUndefined();
+  });
+
+  it.each([["US","mph"],["IN","kmh"]])("uses the requested wind unit for %s",async(region,unit)=>{
+    const f=fakeFetch({forecast:sample()});
+    await createOpenMeteo({fetch:f.fn,region}).forecast("Kyoto",never());
+    expect(new URL(f.urls[1]!).searchParams.get("wind_speed_unit")).toBe(unit);
+  });
+
+  it("keeps daily data when hourly data are malformed without promising zero precipitation",async()=>{
+    const f=fakeFetch({forecast:{ ...forecastBody({daily:{precipitation_probability_max:[null]}}),hourly:{time:false} }});
+    const w=await createOpenMeteo({fetch:f.fn}).forecast("Kyoto",never());
+    expect(w?.now).toBe(7);
+    expect(w?.rain).toBeNull();
+    expect(w?.days[0]?.hours).toBeUndefined();
+  });
+});
+
+describe("forecast reuse", () => {
+  it("reuses a checked response for two minutes, with independent copies and cancellation", async () => {
+    const f = fakeFetch({geo:[kyoto,kyoto]});
+    const api = createOpenMeteo({fetch:f.fn});
+    vi.useFakeTimers();
+    try {
+      const first = await api.forecast("Kyoto",never());
+      first!.days.length = 0;
+      await vi.advanceTimersByTimeAsync(119999);
+      expect((await api.forecast(" kyoto ",never()))?.days).toHaveLength(7);
+      expect(f.urls).toHaveLength(2);
+      await expect(api.forecast("Kyoto",AbortSignal.abort(new Error("stop")))).rejects.toThrow("stop");
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await api.forecast("Kyoto",never())).toBeDefined();
+      expect(f.urls).toHaveLength(3);
+      expect(f.urls[2]).toContain("/forecast");
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      expect(await api.forecast("Kyoto",never())).toBeDefined();
+      expect(f.urls).toHaveLength(5);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("retries unresolved places and evicts the oldest city", async () => {
+    const f = fakeFetch({geo:[{}, ...Array(14).fill(kyoto)]});
+    const api = createOpenMeteo({fetch:f.fn});
+    expect(await api.forecast("city 0",never())).toBeUndefined();
+    for (let n = 0; n <= 12; n++) expect(await api.forecast("city " + n,never())).toBeDefined();
+    expect(await api.forecast("city 0",never())).toBeDefined();
+    expect(f.urls).toHaveLength(29);
+  });
+});
+
+describe("fast city forecasts", () => {
+  it.each(["Ahmedabad", "Bengaluru", "Chennai", "Delhi", "Jaipur", "Kolkata", "Lucknow", "Mumbai", "New Delhi", "Pune", "Surat"])("requests current data for %s without another place lookup", async name => {
+    const f = fakeFetch();
+    const api = createOpenMeteo({fetch: f.fn});
+    const w = await api.forecast(name.toUpperCase() + ", India", never());
+    expect(w?.place).toBe(name + ", India");
+    expect(f.urls).toHaveLength(1);
+    const url = new URL(f.urls[0]!);
+    expect(url.hostname).toBe("api.open-meteo.com");
+    expect(Number(url.searchParams.get("latitude"))).toBeGreaterThan(8);
+    expect(Number(url.searchParams.get("longitude"))).toBeGreaterThan(68);
+  });
+
+  it("does not override an explicitly different country or a longer name", async () => {
+    for (const name of ["Delhi, Canada", "Navi Mumbai", "Mumbai Central"]) {
+      const f = fakeFetch({geo: [{}]});
+      expect(await createOpenMeteo({fetch:f.fn}).forecast(name,never())).toBeUndefined();
+      expect(f.urls[0]).toContain("geocoding-api.");
     }
   });
 });

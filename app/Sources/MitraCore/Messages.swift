@@ -422,6 +422,7 @@ public enum HelperMessage: Equatable, Sendable {
   case voiceSampleEnd(id: String, message: String? = nil)
   case turnVoiceGuide(turnId: String)
   case turnLocalScreen(turnId: String, text: String)
+  case turnLocalTool(turnId: String, text: String)
   case turnCaption(turnId: String, text: String)
   case turnTranscribed(turnId: String)
   /// A piece of one spoken line at 24 kHz. A line usually arrives in many pieces.
@@ -483,6 +484,7 @@ extension HelperMessage: Codable {
     case voiceSampleEnd = "voice.sampleEnd"
     case turnVoiceGuide = "turn.voiceGuide"
     case turnLocalScreen = "turn.localScreen"
+    case turnLocalTool = "turn.localTool"
     case turnCaption = "turn.caption"
     case turnTranscribed = "turn.transcribed"
     case turnSpeech = "turn.speech"
@@ -589,6 +591,7 @@ extension HelperMessage: Codable {
         id: try box.decode(String.self, forKey: .id), turnId: turnId, action: try box.decode(AppAction.self, forKey: .action))
     case .turnVoiceGuide: self = .turnVoiceGuide(turnId: turnId)
     case .turnLocalScreen: self = .turnLocalScreen(turnId: turnId, text: try box.decode(String.self, forKey: .text))
+    case .turnLocalTool: self = .turnLocalTool(turnId: turnId, text: try box.decode(String.self, forKey: .text))
     case .turnCaption: self = .turnCaption(turnId: turnId, text: try box.decode(String.self, forKey: .text))
     case .turnTranscribed: self = .turnTranscribed(turnId: turnId)
     case .turnSpeech:
@@ -654,6 +657,9 @@ extension HelperMessage: Codable {
     case .turnVoiceGuide(let id): try start(.turnVoiceGuide, id)
     case .turnLocalScreen(let turnId, let text):
       try start(.turnLocalScreen, turnId)
+      try box.encode(text, forKey: .text)
+    case .turnLocalTool(let turnId, let text):
+      try start(.turnLocalTool, turnId)
       try box.encode(text, forKey: .text)
     case .turnCaption(let turnId, let text):
       try start(.turnCaption, turnId)

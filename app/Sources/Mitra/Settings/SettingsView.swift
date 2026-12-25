@@ -9,81 +9,52 @@ struct SettingsView: View {
   let setTitle: (String) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  static let size = CGSize(width: 770, height: 610)
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.colorSchemeContrast) private var contrast
+  static let size = CGSize(width: 832, height: 650)
+
+  private var sidebar: Color {
+    scheme == .dark ? Color(red: 0.092, green: 0.101, blue: 0.125) : Color(red: 0.941, green: 0.949, blue: 0.967)
+  }
+
+  private var page: Color {
+    scheme == .dark ? Color(red: 0.123, green: 0.132, blue: 0.156) : Color(red: 0.983, green: 0.985, blue: 0.993)
+  }
 
   var body: some View {
     HStack(spacing: 0) {
-      VStack(spacing: 0) {
-        ScrollView {
-          VStack(alignment: .leading, spacing: 4) {
-            ForEach(Array(SettingsPane.allCases.enumerated()), id: \.element) { index, item in
-              let selected = model.pane == item
-              Button {
-                selection.wrappedValue = item
-              } label: {
-                HStack(spacing: 10) {
-                  Image(systemName: item.symbol)
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 25, height: 25)
-                    .background(iconColor(item), in: RoundedRectangle(cornerRadius: 7))
-                  Text(item.title).font(.body.weight(selected ? .semibold : .regular))
-                  Spacer(minLength: 4)
-                  if item == .accounts && model.accountsNeedAttention {
-                    Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
-                      .accessibilityLabel("Needs attention")
-                  }
-                }
-                .padding(.horizontal, 9).frame(height: 40)
-                .background(.primary.opacity(selected ? 0.11 : 0), in: RoundedRectangle(cornerRadius: 11))
-                .contentShape(Rectangle())
-              }
-              .buttonStyle(.plain)
-              .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
-              .accessibilityAddTraits(selected ? .isSelected : [])
-              .help("Open " + item.title + "  ⌘" + String(index + 1))
-            }
-          }.padding(10)
-        }.scrollBounceBehavior(.basedOnSize)
-        VStack(alignment: .leading, spacing: 10) {
-          HStack(spacing: 7) {
-            MitraMark(size: 12)
-            Text("Mitra").font(.headline)
-            Spacer()
-            if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-              Text(version).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            }
-          }
-          Divider().overlay(.white.opacity(0.15))
-          shortcut("Ask", "⌥ Space", "Press Option and Space to type a question")
-          shortcut("Hold to talk", "⌃ ⌥", "Hold Control and Option to talk, then release")
-        }
-        .padding(12)
-        .foregroundStyle(.white)
-        .background(
-          LinearGradient(colors: [Color(white: 0.19), Color(white: 0.10)],
-                         startPoint: .topLeading, endPoint: .bottomTrailing),
-          in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .padding(10)
-      }
-      .frame(width: 184)
-      .background(Color(nsColor: .controlBackgroundColor))
+      navigation
       Divider()
       VStack(alignment: .leading, spacing: 0) {
-        Text(model.pane.title).font(.title2.weight(.semibold))
-          .padding(.horizontal, 20).padding(.top, 12).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 5) {
+          Text(model.pane.title)
+            .font(.system(size: 24, weight: .semibold))
+            .tracking(-0.5)
+            .accessibilityAddTraits(.isHeader)
+          Text(model.pane.summary)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 16)
+        .padding(.bottom, 3)
         pane
           .formStyle(.grouped)
+          .scrollContentBackground(.hidden)
           .scrollEdgeEffectHidden(true, for: .top)
           .clipped()
           .id(model.pane)
           .transition(.opacity)
-      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      }
+      .frame(maxWidth: 760, maxHeight: .infinity, alignment: .topLeading)
+      .frame(maxWidth: .infinity)
     }
-    .background(Color(nsColor: .windowBackgroundColor))
-    .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: model.pane)
-    .frame(minWidth: 700, maxWidth: .infinity, minHeight: 440, maxHeight: .infinity)
+    .tint(Color.settingsAccent)
+    .background(page)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: model.pane)
+    .frame(minWidth: 714, maxWidth: .infinity, minHeight: 462, maxHeight: .infinity)
     .onChange(of: model.pane, initial: true) { setTitle(model.pane.title) }
-    // Permissions are changed in System Settings and Gmail in the browser, so look again now and then.
+    // Permissions are changed in System Settings and Gmail in the browser.
     .task {
       while !Task.isCancelled {
         try? await Task.sleep(for: .seconds(1.5))
@@ -92,24 +63,68 @@ struct SettingsView: View {
     }
   }
 
-  private func iconColor(_ pane: SettingsPane) -> Color {
-    switch pane {
-    case .general: .gray
-    case .voice: .indigo
-    case .screen: .blue
-    case .memory: .teal
-    case .accounts: Color(red: 0.79, green: 0.39, blue: 0.12)
-    case .cloud: .cyan
+  private var navigation: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 9) {
+        MitraMark(size: 21)
+        Text("Mitra").font(.system(size: 17, weight: .semibold))
+        Spacer()
+        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+          Text(version).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+        }
+      }
+      .padding(.horizontal, 20).padding(.top, 19).padding(.bottom, 24)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 2) {
+          ForEach(Array(SettingsPane.allCases.enumerated()), id: \.element) { index, item in
+            if item == .general || item == .accounts {
+              Text(item == .general ? "Preferences" : "Connections")
+                .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                .padding(.horizontal, 10).padding(.bottom, 5).padding(.top, index == 0 ? 0 : 18)
+                .accessibilityAddTraits(.isHeader)
+            }
+            Button { selection.wrappedValue = item } label: {
+              HStack(spacing: 10) {
+                Image(systemName: item.symbol)
+                  .font(.system(size: 15, weight: .medium)).symbolRenderingMode(.monochrome)
+                  .frame(width: 19)
+                Text(item.title).font(.system(size: 14, weight: model.pane == item ? .semibold : .regular))
+                Spacer(minLength: 3)
+                if item == .accounts && model.accountsNeedAttention {
+                  Image(systemName: "exclamationmark.circle").accessibilityLabel("Needs attention")
+                }
+              }
+              .frame(height: 36).padding(.horizontal, 10).contentShape(Rectangle())
+            }
+            .buttonStyle(SettingsSidebarStyle(selected: model.pane == item, highContrast: contrast == .increased))
+            .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+            .accessibilityAddTraits(model.pane == item ? .isSelected : [])
+            .help("Open " + item.title + "  ⌘" + String(index + 1))
+          }
+        }.padding(.horizontal, 11)
+      }.scrollBounceBehavior(.basedOnSize)
+      VStack(spacing: 10) {
+        Divider().padding(.bottom, 4)
+        shortcut("Type a question", ["⌥", "Space"], "Press Option and Space to type a question")
+        shortcut("Hold to talk", ["⌃", "⌥"], "Hold Control and Option to talk, then release")
+      }
+      .padding(.horizontal, 18).padding(.bottom, 20).padding(.top, 8)
     }
+    .frame(width: 204)
+    .background(sidebar.ignoresSafeArea())
   }
 
-  private func shortcut(_ title: String, _ keys: String, _ description: String) -> some View {
-    HStack {
-      Text(title).foregroundStyle(.white.opacity(0.88))
-      Spacer(minLength: 4)
-      Text(keys).fontWeight(.semibold).foregroundStyle(Color(red: 1, green: 0.76, blue: 0.57))
+  private func shortcut(_ title: String, _ keys: [String], _ description: String) -> some View {
+    HStack(spacing: 4) {
+      Text(title).font(.callout).foregroundStyle(.secondary)
+      Spacer(minLength: 0)
+      ForEach(keys, id: \.self) { key in
+        Text(key).font(.system(size: 11, weight: .medium))
+          .padding(.horizontal, 5).frame(minWidth: 22, minHeight: 21)
+          .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 5))
+          .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.11)) }
+      }
     }
-    .font(.callout)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(description)
     .help(description)
@@ -133,7 +148,7 @@ struct SettingsView: View {
     case .screen: ScreenPane(model: model)
     case .memory: MemoryPane(model: model)
     case .accounts: AccountsPane(model: model)
-    case .cloud: CloudPane(model: model, cloud: model.cloud)
+    case .cloud: CloudPane(model: model, cloud: model.cloud, register: model.snapshotRegistration)
     }
   }
 }
@@ -178,5 +193,36 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     window.setContentSize(SettingsView.size)
     window.center()
     return window
+  }
+}
+
+private struct SettingsSidebarStyle: ButtonStyle {
+  let selected: Bool
+  let highContrast: Bool
+  @State private var hover = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  func makeBody(configuration: Configuration) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+    configuration.label
+      .foregroundStyle(selected && !highContrast ? Color.settingsAccent : Color.primary)
+      .background(selected ? Color.settingsAccent.opacity(0.13) :
+        Color.primary.opacity(configuration.isPressed ? 0.11 : (hover ? 0.06 : 0)), in: shape)
+      .overlay { if selected && highContrast { shape.strokeBorder(Color.primary, lineWidth: 1.5) } }
+      .onHover { hover = $0 }
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: hover)
+  }
+}
+
+private extension SettingsPane {
+  var summary: String {
+    switch self {
+    case .general: "Choose how Mitra answers and where to check the weather."
+    case .voice: "Play a sample, then select a voice for spoken replies."
+    case .screen: "Choose which windows Mitra can read when you ask for help."
+    case .memory: "Review the details Mitra remembers on this Mac."
+    case .accounts: "Connect the services you want to use with Mitra."
+    case .cloud: "Sync your preferences and explore shared prompts."
+    }
   }
 }

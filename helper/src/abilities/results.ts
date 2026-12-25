@@ -202,7 +202,7 @@ function describe(item: Item): string {
         `Weather in ${item.place}`,
         `Now ${item.now}${u}, feels like ${item.feels}${u}, ${item.words.toLowerCase()}.`,
         ...item.days.map(
-          (d) => `${d.day}: ${ICON_WORDS[d.icon] ?? "cloudy"}, high ${d.high}${u}, low ${d.low}${u}, ${d.rain}% chance of rain`,
+          (d) => `${d.day}: ${ICON_WORDS[d.icon] ?? "cloudy"}, high ${d.high}${u}, low ${d.low}${u}${d.rain === null ? "" : `, ${d.rain}% chance of rain`}`,
         ),
       ];
       return lines.join("\n");
@@ -225,11 +225,11 @@ function cardCall(n: number, item: Item): string {
     case "weather": {
       // Days are objects with bare keys, the way the drawing language writes objects.
       const days = item.days
-        .map((d) => `{day: ${str(d.day)}, icon: ${str(d.icon)}, high: ${num(d.high)}, low: ${num(d.low)}, rain: ${num(d.rain)}}`)
+        .map((d) => `{day: ${str(d.day)}, icon: ${str(d.icon)}, high: ${num(d.high)}, low: ${num(d.low)}, rain: ${num(d.rain ?? undefined)}${d.hours ? ", hours:" + JSON.stringify(d.hours) : ""}}`)
         .join(", ");
       return (
         `Weather(${n}, ${str(item.place)}, ${num(item.now)}, ${num(item.feels)}, ${str(item.words)}, ${str(item.icon)}, ` +
-        `${num(item.high)}, ${num(item.low)}, ${num(item.rain)}, ${str(item.unit)}, [${days}])`
+        `${num(item.high)}, ${num(item.low)}, ${num(item.rain ?? undefined)}, ${str(item.unit)}, [${days}])`
       );
     }
   }

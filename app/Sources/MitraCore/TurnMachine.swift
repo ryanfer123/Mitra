@@ -429,7 +429,7 @@ public struct TurnMachine: Sendable {
     switch message {
     case .ready:
       return []
-    case .turnLocalScreen, .turnVoiceGuide: return []  // Handled locally by the controller.
+    case .turnLocalScreen, .turnLocalTool, .turnVoiceGuide: return []  // Handled locally by the controller.
     case .turnCaption: return []  // Display only. Never starts an answer.
     case .turnTranscribed(let id):
       // The notch is already in "thinking". The words were heard, so an open question has its reply.

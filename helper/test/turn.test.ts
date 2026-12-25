@@ -7,6 +7,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { weatherAbility } from "../src/abilities/weather.ts";
+import type { Weather } from "../src/weather/openMeteo.ts";
 import type { Ability } from "../src/abilities/types.ts";
 import { messageFor, ServiceError } from "../src/errors.ts";
 import type { Problem, Service } from "../src/errors.ts";
@@ -2142,4 +2144,130 @@ it("still shows a process card when the model sends just prose",async()=>{
   const t=setup({modelService:()=>"Sarvam"});
   await t.converse("plain","Explain visually how a rainbow forms","Sunlight enters a raindrop.");
   expect(t.sent.some(v=>v.type==="turn.drawing" && v.code.includes("Pathway(") && v.code.includes("Sunlight"))).toBe(true);
+});
+
+describe("direct Sarvam weather", () => {
+  const sample: Weather = {
+    place: "Mumbai, India", now: 26, feels: 28, words: "Partly cloudy", icon: "partly",
+    high: 31, low: 20, rain: null, unit: "C",
+    days: [31, 30, 32, 29, 28, 31, 30].map((high, i) => ({
+      day: ["Today", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"][i]!,
+      icon: "partly", high, low: 20 + i, rain: i === 1 ? 35 : null,
+    })),
+  };
+  function station(city?: string) {
+    const forecast = vi.fn(async (place: string, _signal: AbortSignal): Promise<Weather | undefined> => ({...sample, place}));
+    const t = setup({modelService: () => "Sarvam"});
+    t.abilities.push(weatherAbility({weather: () => ({forecast}), city: () => city}));
+    return {...t, forecast};
+  }
+
+  it.each([
+    ["Show me the weather in Mumbai this week.", "Mumbai", "28 to 32 degrees Celsius"],
+    ["Weather in New York City.", "New York City", "Partly cloudy"],
+    ["Mitra, show the 7-day forecast for Tokyo.", "Tokyo", "over the next 7 days"],
+    ["Can you show me the weather in New Delhi today?", "New Delhi", "26 degrees Celsius"],
+    ["What's the weather like in London right now?", "London", "right now"],
+    ["Please check the weekly forecast for San José.", "San José", "28 to 32"],
+    ["How’s the weather in Pune tomorrow?", "Pune", "35 percent chance"],
+    ["Weather tomorrow in Reykjavík", "Reykjavík", "low of 21"],
+    ["The weather for the next seven days in Bengaluru.", "Bengaluru", "28 to 32"],
+    ["Weather forecast for Ahmedabad, please!", "Ahmedabad", "high of 31"],
+    ["What is the forecast this week?", "Saved City", "28 to 32"],
+  ])("draws before speech without a model call or screen wait for %s", async (question, place, words) => {
+    const t = station("Saved City");
+    t.script.transcript = async () => question;
+    t.runner.start("w");
+    await t.runner.end("w");
+    expect(t.logs).not.toContain("screen");
+    expect(t.modelCalls).toHaveLength(0);
+    expect(t.forecast).toHaveBeenCalledExactlyOnceWith(place, expect.any(AbortSignal));
+    expect(t.order()).toEqual(["transcribed", "source", "drawing 0", "drawing 0", "speech 0", "speechEnd 0", "done"]);
+    expect(t.sent[1]).toMatchObject({url: "https://open-meteo.com/", number: 1});
+    expect(t.sent[2]).toMatchObject({code:"root = Stack([forecast])"});
+    expect(t.sent[3]).toMatchObject({code: expect.stringContaining('Weather(1, "' + place + '"')});
+    expect(t.voiceCalls[0]!.text).toContain(words);
+  });
+
+  it.each([
+    "Weather in Mumbai in Hindi", "Show the weather in Hindi", "Weather in Mumbai and Pune",
+    "Forecast for sales", "What about the weather there?", "Weather in London next month",
+    "मुम्बई में मौसम कैसा है?", "Should I take an umbrella to Pune?", "Weather in Delhi for my trip",
+    "Weather in Bengaluru in Fahrenheit", "Show the weather on my screen",
+  ])("leaves contextual and language-specific questions to the normal path for %s", async question => {
+    const t = station();
+    await t.converse("w", question, "Okay.");
+    expect(t.forecast).not.toHaveBeenCalled();
+    expect(t.modelCalls).toHaveLength(1);
+  });
+
+  it("asks for a missing city without making one up", async () => {
+    const t = station();
+    await t.runner.reply("a", "What's the weather?");
+    expect(t.forecast).not.toHaveBeenCalled();
+    expect(t.sent).toContainEqual(expect.objectContaining({type:"turn.question", text:"Which city should I check?"}));
+  });
+
+  it("never reuses a previous card on a failed lookup and never speaks tool instructions", async () => {
+    const t = station();
+    await t.runner.reply("a", "Weather in Mumbai");
+    t.forecast.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ServiceError("Open-Meteo","unavailable"));
+    await t.runner.reply("b", "Weather in Atlantis");
+    await t.runner.reply("c", "Weather in London");
+    expect(t.sent.filter(m => m.type === "turn.drawing")).toHaveLength(2);
+    expect(t.voiceCalls[1]!.text).toContain("Which city");
+    expect(t.voiceCalls[2]!.text).toContain("couldn't reach the weather service");
+    expect(t.modelCalls).toHaveLength(0);
+  });
+
+  it("speaks Fahrenheit, remembers the compact Show reference and keeps follow-ups contextual", async () => {
+    const t = station();
+    t.forecast.mockResolvedValueOnce({...sample, unit:"F", now:72, high:80, low:64});
+    await t.runner.reply("a", "Weather in Mumbai");
+    expect(t.voiceCalls[0]!.text).toContain("72 degrees Fahrenheit");
+    await t.converse("b", "Would I need an umbrella?", "No.");
+    const messages = t.modelCalls[0]!.messages;
+    expect(messages.at(-1)).toMatchObject({role:"user", content:expect.stringContaining("forecast = Show(1)")});
+  });
+
+  it("cancels an in-flight lookup without waiting for the provider or sending stale messages", async () => {
+    const t = station();
+    const pending = Promise.withResolvers<Weather>();
+    t.forecast.mockReturnValueOnce(pending.promise);
+    const done = t.runner.reply("a", "Weather in Mumbai");
+    await settle();
+    const signal = t.forecast.mock.calls[0]![1];
+    t.runner.cancel("a", 0);
+    await done;
+    expect(signal.aborted).toBe(true);
+    pending.resolve(sample);
+    await settle();
+    expect(t.order()).toEqual(["transcribed"]);
+    expect(t.voiceCalls).toHaveLength(0);
+  });
+});
+
+it.each([
+  "Scan folder", "Scan my Downloads folder.", "Choose a folder", "Capture text!", "Read my screen",
+  "Read my clipboard aloud", "Read clipboard", "Please read text from my copied image.",
+  "Extract text from screen", "Read copied screenshot", "Clipboard padho", "Downloads dikhao",
+])("sends direct local request %s to the Mac without chat, speech or history", async text => {
+  const said = vi.fn();
+  const t = setup({said});
+  t.script.transcript = async () => text;
+  t.runner.start("a");
+  await t.runner.end("a");
+  expect(t.sent).toContainEqual({type:"turn.localTool",turnId:"a",text});
+  expect(t.modelCalls).toHaveLength(0);
+  expect(t.voiceCalls).toHaveLength(0);
+  expect(said).not.toHaveBeenCalled();
+  expect(t.order().at(-1)).toBe("done");
+});
+
+it.each(["How do I read my clipboard?", "Tell me what Capture Text does", "Do not scan Downloads",
+         "Read my clipboard and send it", "Explain what a folder scan is"])("doesn't execute mentions of tools in %s", async text => {
+  const t = setup({});
+  await t.converse("a", text, "Read my clipboard.");
+  expect(t.sent.some(message => message.type === "turn.localTool")).toBe(false);
+  expect(t.modelCalls).toHaveLength(1);
 });

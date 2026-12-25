@@ -4,6 +4,14 @@ import AppKit
 import MitraCore
 import SwiftUI
 
+extension Color {
+  static let settingsAccent = Color(nsColor: NSColor(name: nil) { appearance in
+    appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+      ? NSColor(srgbRed: 0.66, green: 0.74, blue: 1, alpha: 1)
+      : NSColor(srgbRed: 0.19, green: 0.26, blue: 0.68, alpha: 1)
+  })
+}
+
 /// The top of the window: whether Mitra is ready, or else the one thing to do next.
 struct StatusCard: View {
   let model: SettingsModel
@@ -12,24 +20,14 @@ struct StatusCard: View {
   var body: some View {
     let step = model.nextStep
     HStack(spacing: 14) {
-      MitraMark(size: 28)
-        .frame(width: 50, height: 50)
-        .background(Color(white: 0.115), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      Image(systemName: symbol(step))
+        .font(.system(size: 21, weight: .medium))
+        .foregroundStyle(Color.settingsAccent)
+        .frame(width: 28)
+        .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 4) {
         Text(title(step)).font(.title3.weight(.semibold))
-        if step == .ready {
-          HStack(spacing: 5) {
-            Text("Hold")
-            SettingsKeyCap("⌃", "Control")
-            SettingsKeyCap("⌥", "Option")
-            Text("and talk.")
-          }
-          .foregroundStyle(.secondary)
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel("Hold Control and Option, and talk.")
-        } else {
-          Text(detail(step)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
+        Text(detail(step)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       .id(step)
       .transition(.opacity)
@@ -40,13 +38,23 @@ struct StatusCard: View {
     .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: step)
   }
 
+  private func symbol(_ step: SetupStep) -> String {
+    switch step {
+    case .addKey: "key"
+    case .fixKey: "exclamationmark.triangle"
+    case .allowMicrophone: "mic"
+    case .allowAccessibility: "accessibility"
+    case .ready: "checkmark.circle"
+    }
+  }
+
   private func title(_ step: SetupStep) -> String {
     switch step {
     case .addKey(let service): "Add your \(service.name) key"
     case .fixKey(let service): "\(service.name) didn't accept your key"
     case .allowMicrophone: "Allow the microphone"
-    case .allowAccessibility: "Allow Accessibility"
-    case .ready: "Mitra is ready"
+    case .allowAccessibility: "Optional Accessibility access"
+    case .ready: "Ready for voice questions"
     }
   }
 
@@ -54,10 +62,10 @@ struct StatusCard: View {
     switch step {
     case .addKey(.sarvam): "Sarvam recognizes your speech, translates text and helps Mitra plan visual answers."
     case .addKey(let service): "\(model.chosenModel.label) answers through your own \(service.name) account."
-    case .fixKey: "It may have been switched off, or a part of it is missing."
-    case .allowMicrophone: "Mitra listens only while you hold Control and Option."
-    case .allowAccessibility: "So holding Control and Option works in every app."
-    case .ready: ""
+    case .fixKey: "Check the key or replace it with a new one."
+    case .allowMicrophone: "Use your microphone for dictation and hold to talk."
+    case .allowAccessibility: "Hold to talk already works. Allow Mac actions and cancel with Esc or another shortcut in any app."
+    case .ready: "Hold Control and Option while you speak. Release to send."
     }
   }
 
@@ -70,29 +78,6 @@ struct StatusCard: View {
     case .allowAccessibility: Button("Open System Settings") { model.permissions.openAccessibility() }
     case .ready: EmptyView()
     }
-  }
-}
-
-/// A key of the keyboard, drawn small, for light and dark windows.
-struct SettingsKeyCap: View {
-  let symbol: String
-  let name: String
-
-  init(_ symbol: String, _ name: String) {
-    self.symbol = symbol
-    self.name = name
-  }
-
-  var body: some View {
-    HStack(spacing: 3) {
-      Text(symbol)
-      Text(name)
-    }
-    .font(.callout.weight(.medium))
-    .foregroundStyle(.primary)
-    .padding(.horizontal, 6)
-    .padding(.vertical, 1.5)
-    .background(.quaternary, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
   }
 }
 

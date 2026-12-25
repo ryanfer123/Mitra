@@ -119,7 +119,7 @@ private struct ProgressRing: View {
     ZStack {
       Circle().stroke(.white.opacity(0.18), lineWidth: width)
       Circle().trim(from: 0, to: max(0.03, progress))
-        .stroke(MitraMark.orange, style: StrokeStyle(lineWidth: width, lineCap: .round))
+        .stroke(MitraMark.accent, style: StrokeStyle(lineWidth: width, lineCap: .round))
         .rotationEffect(.degrees(-90))
         .animation(.linear(duration: 0.25), value: progress)
     }

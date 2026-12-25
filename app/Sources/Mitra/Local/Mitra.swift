@@ -36,12 +36,26 @@ final class LocalCommands: NSObject, ObservableObject {
     var onVoiceGuide: () -> Void = {}
     var onWindowRead: () -> Void = {}
     var onLocalScreen: (LocalScreen) -> Void = { _ in }
-    @Published private(set) var hasCapture = false
+    let tools = MacToolSession()
+    var screenExclusions: () -> Set<String> = { [] }
+    private var selectingAreaOrFolder = false
+    func hideForSelection() {
+        selectingAreaOrFolder = true
+        dock?.closeHome()
+        selectingAreaOrFolder = false
+    }
+    func homeClosed() {
+        // Hovering over the notch later must never redisplay a private result.
+        if !selectingAreaOrFolder, tools.source != nil { dismissTool() }
+    }
     weak var cloud: MitraCloud?
     var useCloud: () -> Bool = { false }
-    @Published var query = ""
+    @Published var query = "" {
+        didSet {
+            if draftNeedsHelper && oldValue != query { draftNeedsHelper = false }
+        }
+    }
     @Published var message = ""
-    @Published var groups: [FileGroup] = []
     @Published var listening = false
     @Published var inputLevel: Float = 0
     @Published var prompt = "Starting microphone…"
@@ -54,11 +68,29 @@ final class LocalCommands: NSObject, ObservableObject {
     @Published var activeLine: String?
     @Published var busy = false
     @Published var focus = UUID()
-    @Published var startingVoice = false
+    // The helper can restart before its first ready event. Keep the original
+    // deadline across retries so the status doesn't flicker back to "starting".
+    @Published private(set) var startupDelayed = false
+    @Published private(set) var draftNeedsHelper = false
+    private var launchDelay: Task<Void, Never>?
+    @Published var startingVoice = false {
+        didSet {
+            guard oldValue != startingVoice else { return }
+            launchDelay?.cancel()
+            launchDelay = nil
+            if startingVoice {
+                launchDelay = Task { [weak self] in
+                    do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                    self?.startupDelayed = true
+                }
+            } else {
+                startupDelayed = false
+            }
+        }
+    }
     var canListenDuringStartup: Bool { startingVoice && Voice.canDictate }
     @Published var holdAvailable = false
     @Published var hint = "⌥ Space"
-    private var capturing = false
 
     func start(in dock: DockPanel) {
         self.dock = dock
@@ -123,7 +155,7 @@ final class LocalCommands: NSObject, ObservableObject {
     }
 
     func toggle() {
-        guard !capturing, let dock else { return }
+        guard !busy, let dock else { return }
         if dock.homeIsOpen { dock.closeHome() } else { show() }
     }
 
@@ -142,7 +174,7 @@ final class LocalCommands: NSObject, ObservableObject {
     func playLesson(hindi: Bool) {
         stop()
         self.hindi = hindi
-        groups = []
+        tools.clear()
         busy = false
         let content = hindi ? offlineLesson?.hi : offlineLesson?.en
         message = hindi ? (offlineLesson?.hindiTitle ?? "शनि ग्रह") : (offlineLesson?.title ?? "Saturn")
@@ -162,14 +194,18 @@ final class LocalCommands: NSObject, ObservableObject {
     func narrate() {
         if !lesson.isEmpty { playLesson(hindi: hindi); return }
         stop()
-        dock?.closeHome()
-        if groups.isEmpty {
-            voice.speak([("text", message)])
-        } else {
+        switch tools.result {
+        case .report(_, let groups):
             voice.speak(groups.map { group in
                 let size = ByteCountFormatter.string(fromByteCount: group.bytes, countStyle: .file)
-                return (group.id, "\(group.id). \(group.files.count) files, using \(size).")
+                let count = group.entries.count
+                return (group.id, "\(group.id). \(count) \(count == 1 ? "file" : "files"), using \(size).")
             })
+        case .text(let text):
+            voice.speak([("text", text)])
+        default:
+            dock?.closeHome()
+            voice.speak([("text", message)])
         }
     }
 
@@ -294,16 +330,13 @@ final class LocalCommands: NSObject, ObservableObject {
         }
     }
 
-    func finish(_ text: String, files: [FileGroup] = []) {
+    func finish(_ text: String) {
         if !lesson.isEmpty { scene.closeAll() }
         lesson = []
         offlineLesson = nil
-        hasCapture = false
-        groups = files
+        tools.clear()
         message = text
         busy = false
-        if capturing || !files.isEmpty { show() }
-        capturing = false
         focus = UUID()
     }
 
@@ -316,13 +349,13 @@ final class LocalCommands: NSObject, ObservableObject {
         onWindowRead()
     }
 
-    func explainLocally(_ text: String) {
+    func explainLocally(_ text: String, source: String = "screen") {
         stop()
         answers.close()
         let screen = dock?.screen
         finish("")
         dock?.closeHome()
-        answers.ask("Explain this screen", read: true, screen: screen, screenText: String(text.prefix(3600)))
+        answers.ask("Explain this \(source)", read: true, screen: screen, screenText: String(text.prefix(3600)))
     }
 
     func run(_ input: String, spoken: Bool = false) {
@@ -344,26 +377,40 @@ final class LocalCommands: NSObject, ObservableObject {
             onLocalScreen(intent)
             return
         }
-        if case .unknown = Command(input) {
+        let command = Command(input)
+        if case .unknown = command {
             query = ""
             finish("")
             let hosted = cloud?.useHosted == true ? cloud : nil
-            if (hosted != nil || !useCloud()), let (lesson, hindi) = OfflineLesson.match(input) {
+            if (startingVoice || hosted != nil || !useCloud()), let (lesson, hindi) = OfflineLesson.match(input) {
                 answers.close()
                 offlineLesson = lesson
                 playLesson(hindi: hindi)
                 return
             }
             let screen = dock?.screen
-            dock?.closeHome()
             let localQuestion = startingVoice && answers.canAnswerDuringStartup(input)
             if hosted == nil && !answers.screenSession && !localQuestion && useCloud() && ChartRequest(input) == nil {
                 answers.close()
+                // Don't put a turn into a stalled process's pipe. Preserve the
+                // draft, including dictated text. Only a fresh Return sends it.
+                if startingVoice {
+                    query = input
+                    draftNeedsHelper = true
+                    show()
+                    return
+                }
                 dock?.actions.reply(input)
             } else {
+                dock?.closeHome()
                 indicate(.thinking)
                 answers.ask(input, read: spoken, screen: screen, hosted: hosted)
             }
+            return
+        }
+        if let tool = MacTool(command: command) {
+            query = ""
+            startTool(tool)
             return
         }
         answers.close()
@@ -371,7 +418,7 @@ final class LocalCommands: NSObject, ObservableObject {
         query = ""
         Task {
             do {
-                switch Command(input) {
+                switch command {
                 case .saturn(let hindi):
                     offlineLesson = nil
                     playLesson(hindi: hindi)
@@ -384,35 +431,7 @@ final class LocalCommands: NSObject, ObservableObject {
                     dock?.closeHome()
                     finish("")
                     app.activate()
-                case .folder, .downloads:
-                    var url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
-                    if case .folder = Command(input) {
-                        let picker = NSOpenPanel()
-                        picker.canChooseDirectories = true
-                        picker.canChooseFiles = false
-                        picker.prompt = "Scan folder"
-                        guard picker.runModal() == .OK, let selection = picker.url else { finish(""); return }
-                        url = selection
-                    }
-                    let files = try await Desktop.scan(url)
-                    let count = files.reduce(0) { $0 + $1.files.count }
-                    finish("\(url.lastPathComponent) · \(count) files at top level", files: files)
-                case .capture:
-                    capturing = true
-                    dock?.closeHome()
-                    try await Task.sleep(for: .milliseconds(480))
-                    let text = try await Desktop.capture()
-                    finish(text)
-                    hasCapture = !text.hasPrefix("Capture cancelled") && !text.hasPrefix("No text found.")
-
-                case .read:
-                    guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else {
-                        finish("Copy some text first.")
-                        return
-                    }
-                    finish(text)
-                    narrate()
-                case .unknown:
+                case .unknown, .folder, .downloads, .capture, .read, .readImage:
                     finish("")
                 }
             } catch { finish(error.localizedDescription); show() }

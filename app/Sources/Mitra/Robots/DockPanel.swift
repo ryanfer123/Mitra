@@ -247,6 +247,7 @@ final class DockPanel: NSPanel {
     pinned = false
     guard homeIsOpen else { return }
     homeIsOpen = false
+    model.local?.homeClosed()
     model.selected = nil
     model.openEntry = nil
     model.allClosed = false

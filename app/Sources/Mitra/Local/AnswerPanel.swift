@@ -33,7 +33,9 @@ struct AnswerView: View {
     @State private var measured: CGFloat = 70
     @State private var copied = false
     @Environment(\.accessibilityReduceMotion) private var reduce
-    private let accent = Color(red: 1, green: 0.72, blue: 0.46)
+    private let accent = MitraMark.accent
+    @State private var ranked = false
+    @Environment(\.isStill) private var still
     private var card: Answer { model.card }
 
     var body: some View {
@@ -67,14 +69,16 @@ struct AnswerView: View {
                         Button(card.hosted ? "Open Cloud settings" : "Open Accounts", action: card.hosted ? model.onCloud : model.onSettings).foregroundStyle(accent)
                     } else {
                         if !card.title.isEmpty {
-                            Text(card.title).font(.system(size: 23, weight: .semibold, design: .rounded))
+                            Text(card.title).font(.system(size: 22, weight: .semibold)).tracking(-0.45)
                         }
                         if !card.summary.isEmpty {
                             Text(card.summary).font(.system(size: 16)).lineSpacing(4)
                                 .foregroundStyle(model.spokenLine == 0 ? accent : .white).id(0)
                         }
                         if let chart = card.chart { bars(chart) }
-                        if card.layout == "sequence" && !card.points.isEmpty { flow }
+                        if !card.points.isEmpty {
+                            Divider().overlay(.white.opacity(0.08))
+                        }
                         ForEach(card.points.indices, id: \.self) { index in
                             point(index).id(index + 1).transition(reduce ? .identity : .opacity.combined(with: .move(edge: .bottom)))
                         }
@@ -86,7 +90,7 @@ struct AnswerView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured = $0 }
             }
-            .frame(height: min(limit, max(44, measured + 2)))
+            .frame(height: still ? nil : min(limit, max(44, measured + 2)))
             .scrollBounceBehavior(.basedOnSize)
             .id(card.question)
             .onChange(of: model.spokenLine) { _, line in
@@ -123,101 +127,110 @@ struct AnswerView: View {
         .padding(.horizontal, 19).padding(.vertical, 14)
         .font(.system(size: 13)).foregroundStyle(.white)
         .buttonStyle(.plain).colorScheme(.dark)
-        .background(LinearGradient(colors: [Color(white: 0.145), Color(white: 0.066)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 23))
-        .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(.white.opacity(0.16)))
+        .background(MitraMark.surface,
+                    in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.16)))
         .padding(7)
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize($0) }
-        .onChange(of: card.question) { copied = false }
+        .onChange(of: card.question) { copied = false; ranked = false }
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(1.6))
-            if !Task.isCancelled { copied = false }
+            if !Task.isCancelled { copied = false; ranked = false }
         }
         .animation(reduce ? nil : .easeOut(duration: 0.18), value: card.points.count)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    private var tones: [Color] {
-        card.layout == "comparison" ? [accent, .mint, .cyan, Color(red: 0.83, green: 0.72, blue: 1)] : [accent]
-    }
-    private var flow: some View {
-        HStack(spacing: 8) {
-            ForEach(card.points.indices, id: \.self) { i in
-                let lit = model.spokenLine == i + 1
-                if i > 0 {
-                    Image(systemName: "arrow.right").foregroundStyle(.white.opacity(0.55))
-                }
-                let tone = tones[i % tones.count]
-                Button { model.listen(from: i + 1) } label: {
-                    VStack(spacing: 5) {
-                        if lit {
-                            Image(systemName: "waveform").frame(height: 14)
-                        } else {
-                            Text("0" + String(i + 1)).monospacedDigit().frame(height: 14)
-                        }
-                        Text(card.points[i].label).multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .font(.system(size: 12, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .padding(.vertical, 6)
-                    .foregroundStyle(tone)
-                    .background(tone.opacity(lit ? 0.24 : 0.10), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(lit ? tone : .clear))
-                    .contentShape(Rectangle())
-                }
-                .disabled(model.generating)
-                .help("Listen from this step")
-                .accessibilityLabel("Listen from step " + String(i + 1) + ", " + card.points[i].label)
-            }
-        }
-    }
-
     private func point(_ i: Int) -> some View {
         let item = card.points[i]
-        let color = tones[i % tones.count]
+        let speaking = model.spokenLine == i + 1
+        let sequence = card.layout == "sequence"
+        let comparison = card.layout == "comparison"
         return HStack(alignment: .top, spacing: 12) {
-            if model.spokenLine == i + 1 {
-                Image(systemName: "waveform").foregroundStyle(color).frame(width: 25, height: 25)
-                    .accessibilityLabel("Speaking")
-            } else if card.layout == "sequence" {
-                Text(String(i + 1)).font(.system(size: 13, weight: .bold, design: .rounded))
-                    .frame(width: 25, height: 25).background(color.opacity(0.16), in: Circle()).foregroundStyle(color)
-            } else {
-                Capsule().fill(color).frame(width: 3, height: 20).frame(width: 25).accessibilityHidden(true)
+            if sequence {
+                VStack(spacing: 4) {
+                    Text(String(i + 1)).font(.system(size: 12, weight: .semibold).monospacedDigit())
+                        .frame(width: 23, height: 23)
+                        .foregroundStyle(speaking ? MitraMark.surface : accent)
+                        .background(accent.opacity(speaking ? 1 : 0.14), in: Circle())
+                    if i < card.points.count - 1 {
+                        Rectangle().fill(accent.opacity(0.32)).frame(width: 1)
+                    }
+                }
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.label).font(.system(size: 15, weight: .semibold)).foregroundStyle(color)
-                Text(item.detail).font(.system(size: 14)).lineSpacing(3).foregroundStyle(.white.opacity(0.88))
+                Text(item.label).font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(speaking || comparison ? accent : .white)
+                Text(item.detail).font(.system(size: 14)).lineSpacing(3).foregroundStyle(.white.opacity(0.82))
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: 0)
+            listenButton(i, label: item.label)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(card.layout == "comparison" ? 12 : 0)
-        .background(.white.opacity(card.layout == "comparison" ? 0.055 : 0), in: RoundedRectangle(cornerRadius: 13))
+        .padding(comparison ? 12 : 0)
+        .background(.white.opacity(comparison ? 0.055 : 0), in: RoundedRectangle(cornerRadius: 11))
+    }
+
+    private func listenButton(_ i: Int, label: String) -> some View {
+        let active = model.spokenLine == i + 1
+        return Button {
+            if active { model.listen() } else { model.listen(from: i + 1) }
+        } label: {
+            Image(systemName: active ? "stop.fill" : "speaker.wave.2")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(active ? accent : .white.opacity(0.72))
+                .frame(width: 24, height: 24).contentShape(Rectangle())
+        }
+        .disabled(model.generating)
+        .help(active ? "Stop speech" : "Listen from " + label)
+        .accessibilityLabel(active ? "Stop speech" : "Listen from " + label)
     }
 
     private func bars(_ chart: ChartRequest) -> some View {
         let low = min(0, chart.bars.map(\.value).min() ?? 0)
         let high = max(0, chart.bars.map(\.value).max() ?? 0)
         let span = high == low ? 1 : high - low
-        return ForEach(chart.bars.indices, id: \.self) { i in
-            let bar = chart.bars[i]
-            VStack(spacing: 6) {
-                HStack { Text(bar.label); Spacer(); Text(bar.value.formatted()).monospacedDigit() }
-                GeometryReader { geo in
-                    let unit = geo.size.width / span
-                    Capsule().fill(.white.opacity(0.09))
-                    Capsule().fill(bar.value < 0 ? accent : Color.mint)
-                        .frame(width: abs(bar.value) * unit)
-                        .offset(x: (min(bar.value, 0) - low) * unit)
-                    Rectangle().fill(.white.opacity(0.75)).frame(width: 1).offset(x: -low * unit)
-                }.frame(height: 9)
+        let indices = Array(chart.bars.indices)
+        let order = ranked ? indices.sorted { chart.bars[$0].value > chart.bars[$1].value } : indices
+        return VStack(spacing: 8) {
+            HStack {
+                Text("\(indices.count) values").foregroundStyle(.secondary)
+                Spacer()
+                Button(ranked ? "Original order" : "Highest first",
+                       systemImage: ranked ? "arrow.uturn.backward" : "arrow.down.to.line") {
+                    withAnimation(reduce ? nil : .snappy(duration: 0.23)) { ranked.toggle() }
+                }.foregroundStyle(accent)
             }
-            .padding(6)
-            .background(.white.opacity(model.spokenLine == i + 1 ? 0.11 : 0), in: RoundedRectangle(cornerRadius: 9))
-            .accessibilityElement(children: .combine).id(i + 1)
+            .font(.system(size: 12, weight: .medium))
+            ForEach(order, id: \.self) { i in
+                let bar = chart.bars[i]
+                HStack(spacing: 10) {
+                    VStack(spacing: 6) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(bar.label)
+                            Spacer()
+                            Text(bar.value.formatted()).fontWeight(.semibold).monospacedDigit()
+                        }
+                        GeometryReader { geo in
+                            let width = geo.size.width
+                            Capsule().fill(.white.opacity(0.075))
+                            Capsule().fill(bar.value < 0 ? Color(red: 1, green: 0.62, blue: 0.57) : MitraMark.teal)
+                                .frame(width: width * (abs(bar.value) / span))
+                                .offset(x: width * ((min(bar.value, 0) - low) / span))
+                            if low < 0 && high > 0 {
+                                Rectangle().fill(.white.opacity(0.75)).frame(width: 1).offset(x: width * (-low / span))
+                            }
+                        }.frame(height: 7)
+                    }
+                    .accessibilityElement(children: .combine)
+                    listenButton(i, label: bar.label)
+                }
+                .padding(.vertical, 5).padding(.horizontal, 7)
+                .background(.white.opacity(model.spokenLine == i + 1 ? 0.095 : 0), in: RoundedRectangle(cornerRadius: 8))
+                .id(i + 1)
+            }
         }
     }
 }

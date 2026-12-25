@@ -25,7 +25,7 @@ struct QuestionCard: View {
           Text(robot.name).font(.system(size: 12)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
         } else {
           MitraMark()
-          Text("Mitra asks").font(.system(size: 13, weight: .semibold)).foregroundStyle(MitraMark.orange)
+          Text("Mitra asks").font(.system(size: 13, weight: .semibold)).foregroundStyle(MitraMark.accent)
         }
         Spacer()
         CornerButton(symbol: "xmark", label: "Close the question", action: actions.closeQuestion)

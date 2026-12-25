@@ -1,0 +1,137 @@
+/* Search, media and travel cards share the panel surface and action colour. */
+body :is(.fv-card.fv-news,.fv-card.fv-video,.fv-card.fv-place,.fv-card.fv-map,.fv-tile.fv-trip-day) {
+  --d-tint: #e9eeff;
+  color: var(--fv-ink);
+}
+@media (prefers-color-scheme:dark) {
+  body :is(.fv-card.fv-news,.fv-card.fv-video,.fv-card.fv-place,.fv-card.fv-map,.fv-tile.fv-trip-day) {
+    --d-tint: #2b364e;
+  }
+}
+body .fv-card:is(.fv-news,.fv-video,.fv-place) .fv-title:not([hidden]) {
+  display:block; line-height:1.28; text-wrap:pretty;
+}
+body .fv-card:is(.fv-news,.fv-video,.fv-place) .fv-body {gap:6px}
+body .fv-card:is(.fv-news,.fv-video) .fv-meta {overflow-wrap:anywhere}
+body :is(.fv-route-open,.fv-place .fv-open,.fv-news .fv-meta):after {
+  content:""; display:inline-block; width:1em; height:1em; flex:none; vertical-align:-.15em;
+  margin-inline-start:.25em; background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 12L12 4M4 4H12V12' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+body .fv-card.fv-news .fv-meta:not([hidden]) {font-size:12px; font-weight:600; line-height:1.55}
+body .fv-card.fv-news .fv-meta:not([data-initial=""]):before {
+  content:attr(data-initial); display:inline-grid; place-items:center; margin-inline-end:7px;
+  width:22px; height:22px; font:700 15px/1 Georgia,serif; border-radius:50%;
+  background:var(--d-tint); color:var(--fv-accent);
+}
+body .fv-card.fv-news .fv-text {line-height:1.5}
+body .fv-card:is(.fv-news,.fv-video):first-child .fv-title {font-size:clamp(19px,4.5vw,22px);letter-spacing:-.023em}
+body .fv-card.fv-news.has-photo:first-child {flex-direction:column-reverse; align-items:stretch}
+body .fv-card.fv-news.has-photo:first-child .fv-photo {width:100%; height:auto; aspect-ratio:1.85; max-height:252px; border-radius:11px}
+body .fv-card.fv-video.has-photo:first-child {flex-direction:column; align-items:stretch}
+body .fv-card.fv-video.has-photo .fv-thumb {height:auto; width:clamp(102px,31vw,163px); aspect-ratio:16/9; border-radius:10px}
+body .fv-card.fv-video.has-photo:first-child .fv-thumb {width:100%; max-height:280px}
+body .fv-card.fv-video.has-photo:first-child .fv-play {width:48px;height:48px;margin:-24px;background:#121a2edb}
+body .fv-card.fv-video.has-photo:first-child .fv-play svg {height:19px;width:19px}
+body .fv-card.fv-video.has-photo:first-child .fv-length {font-size:12px;bottom:9px;right:9px;padding:3px 7px}
+body .fv-card.fv-video:not(.has-photo) .fv-thumb {background:var(--d-tint); width:74px}
+body .fv-card.fv-video:not(.has-photo) .fv-play {background:var(--fv-accent)}
+body .fv-card.fv-video:not(.has-photo) .fv-play svg {fill:var(--fv-surface);stroke:var(--fv-surface)}
+body .fv-card.fv-video:not(.has-photo) .fv-thumb:has(.fv-length[hidden]) .fv-play {top:50%}
+body .fv-card.fv-video:not(.has-photo) .fv-length:not([hidden]) {bottom:4px;line-height:15px}
+
+/* A numbered pin corresponds to the native MapKit snapshot. */
+body .fv-card.fv-place {align-items:center;flex-direction:row-reverse}
+body .fv-card.fv-place .fv-photo {width:clamp(76px,26vw,143px);aspect-ratio:1;height:auto;border-radius:12px}
+body :is(.fv-card.fv-place,.fv-tile.fv-trip-day) .fv-pin {
+  min-width:22px; height:22px; border:none; background:#c52e3f; color:#fff;
+  line-height:22px; border-radius:50%; font-size:12px; font-weight:650;
+}
+body .fv-card.fv-place .fv-place-head {align-items:flex-start}
+body .fv-card.fv-place .fv-trips {font-size:13px;gap:4px 12px; margin-top:1px}
+body .fv-card.fv-place .fv-trip {color:inherit}
+body .fv-card.fv-place .fv-trip svg {width:17px; height:17px;color:var(--fv-muted)}
+body .fv-card.fv-place .fv-open {margin-top:1px}
+body .fv-card.fv-place .fv-open svg {display:none}
+
+body .fv-card.fv-map {
+  background:var(--fv-surface); aspect-ratio:auto; align-items:stretch; gap:0; cursor:default;
+}
+body .fv-map .fv-route {cursor:pointer; position:relative}
+body .fv-map .fv-route-view {overflow:hidden; position:relative; display:grid;place-items:center}
+body .fv-map.has-photo .fv-route-view {aspect-ratio:696/300;width:100%}
+body .fv-card.fv-map:not(.has-photo) .fv-route {display:flex;align-items:center;padding-left:16px}
+body .fv-card.fv-map:not(.has-photo) .fv-map-pin {color:var(--fv-accent);padding:0;background:none}
+body .fv-card.fv-map .fv-route-caption {
+  flex:1;display:flex;align-items:center;justify-content:space-between;gap:5px 14px;flex-wrap:wrap;
+  padding:12px 16px; min-width:0;
+}
+body .fv-card.fv-map .fv-map-title:not([hidden]) {
+  display:block;max-width:100%;text-align:start;overflow-wrap:anywhere;
+}
+body .fv-route-open {font-size:12px;font-weight:600;color:var(--fv-accent)}
+body .fv-route-zoom, body .fv-toggle-tips {
+  border:0; font:600 12px/1.3 system-ui,sans-serif; cursor:pointer; pointer-events:auto;
+  background:var(--d-tint);color:var(--fv-accent);border-radius:8px;
+}
+body .fv-route-zoom {
+  position:absolute;right:10px;top:10px;width:33px;height:33px;display:none;
+  padding:0; background:var(--fv-surface);box-shadow:0 1px 5px #18233735;
+  font-size:23px;line-height:1; font-weight:450;
+}
+body .fv-map.has-photo .fv-route-zoom {display:block}
+body .fv-map.has-photo.is-zoomed .fv-photo {transform:scale(2)}
+body .fv-toggle-tips:not([hidden]) {display:block; flex:none; padding:7px 9px}
+body :is(.fv-route-zoom,.fv-toggle-tips):hover {background:var(--fv-accent);color:var(--fv-surface)}
+body .fv-route:focus-visible {outline:2px solid var(--fv-accent);outline-offset:-3px;border-radius:15px}
+body :is(.fv-route-zoom,.fv-toggle-tips):focus-visible {outline:2px solid var(--fv-accent);outline-offset:2px}
+body .fv-tile.fv-trip-day .fv-day-words {flex:1; min-width:0; border:none;padding:0}
+body .fv-tile.fv-trip-day .fv-day-badge {
+  background:var(--d-tint); color:var(--fv-accent);padding:8px 5px;border-radius:10px;font-size:23px
+}
+body .fv-tile.fv-trip-day.is-compact .fv-stop-tip {display:none}
+body .fv-tile.fv-trip-day.is-compact .fv-stop-preview {width:58px;aspect-ratio:1.4}
+body .fv-tile.fv-trip-day .fv-stop-when {margin-bottom:2px;font-weight:600}
+body .fv-tile.fv-trip-day .fv-stop-name {font-size:17px}
+body .fv-tile.fv-trip-day .fv-stop-preview {width:clamp(78px,26vw,140px);aspect-ratio:1.42}
+body .fv-tile.fv-trip-day .fv-stop-rail:after {top:28px;border-inline-start:2px dotted var(--fv-line)}
+body .fv-tile.fv-trip-day .fv-stop[role=link]:focus-visible {outline-color:var(--fv-accent)}
+/* Let the route estimates use the full row when the photograph would split them. */
+@media(max-width:379px) {
+  body .fv-card.fv-place.has-photo {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px;
+  }
+  body .fv-card.fv-place.has-photo .fv-body {display:contents}
+  body .fv-card.fv-place.has-photo .fv-photo {grid-area:1/2/3/3}
+  body .fv-card.fv-place.has-photo .fv-place-head {align-self:end}
+  body .fv-card.fv-place.has-photo .fv-address {align-self:start}
+  body .fv-card.fv-place.has-photo :is(.fv-trips,.fv-open) {grid-column:1/-1}
+}
+@media(max-width:370px) {
+  body .fv-tile.fv-trip-day .fv-day-head {gap:10px}
+  body .fv-tile.fv-trip-day .fv-day-title {font-size:17px}
+  body .fv-tile.fv-trip-day .fv-day-badge {min-width:30px;font-size:20px}
+  body .fv-tile.fv-trip-day .fv-stop-name {font-size:15px}
+  body .fv-card.fv-video.has-photo:not(:first-child) .fv-play {width:24px;height:24px;left:6px;top:6px;margin:0}
+  body .fv-card.fv-video.has-photo:not(:first-child) .fv-play svg {width:10px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  body .fv-map .fv-photo {transition:transform .24s ease-out}
+  body .fv-route-open:after, body .fv-open:after, body .fv-news .fv-meta:after,
+  body .fv-video .fv-play, body .fv-toggle-tips, body .fv-route-zoom {transition:transform .2s ease-out,background-color .16s ease}
+  body :is(.fv-route,.fv-news,.fv-place):is(:hover,:focus-visible) :is(.fv-route-open,.fv-open,.fv-meta):after {
+    transform:translate(2px,-2px)
+  }
+  body .fv-video:is(:hover,:focus-visible) .fv-play {transform:scale(1.1)}
+  body .fv-trip-day:not(.is-compact) .fv-stop-tip {animation:fv-arrive .2s ease-out}
+}
+
+/* A route heading already identifies Google Maps for its list of linked stops. */
+body .fv-card.fv-map:has(+ .fv-place) {
+  border-color:transparent; border-bottom-left-radius:0; border-bottom-right-radius:0; box-shadow:none;
+}
+body .fv-map ~ .fv-card.fv-place:not(.has-photo) {padding-inline-end:42px}
+body .fv-map ~ .fv-card.fv-place:not(.has-photo) .fv-open {
+  position:absolute; right:15px; top:50%; margin:0; font-size:0; transform:translateY(-50%);
+}
+body .fv-map ~ .fv-card.fv-place:not(.has-photo) .fv-open:after {font-size:18px}

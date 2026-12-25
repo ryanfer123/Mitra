@@ -1,40 +1,7 @@
 import AppKit
-import Vision
-import UniformTypeIdentifiers
-
-struct FileGroup: Identifiable {
-    let id: String
-    let files: [URL]
-    let bytes: Int64
-}
+import MitraCore
 
 enum Desktop {
-    static func category(_ type: UTType?) -> String {
-        if type?.conforms(to: .image) == true { return "Images" }
-        if type?.conforms(to: .movie) == true { return "Videos" }
-        if type?.conforms(to: .audio) == true { return "Audio" }
-        if type?.conforms(to: .archive) == true { return "Archives" }
-        if type?.conforms(to: .pdf) == true { return "PDFs" }
-        if type?.conforms(to: .text) == true { return "Text" }
-        return "Other"
-    }
-
-    static func scan(_ folder: URL) async throws -> [FileGroup] {
-        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentTypeKey]
-        let urls = try FileManager.default.contentsOfDirectory(at: folder,
-            includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles])
-        var groups: [String: [(URL, Int64)]] = [:]
-        for url in urls {
-            let info = try url.resourceValues(forKeys: keys)
-            guard info.isRegularFile == true, info.isSymbolicLink != true else { continue }
-            groups[category(info.contentType), default: []].append((url, Int64(info.fileSize ?? 0)))
-        }
-        return groups.map { name, entries in
-            FileGroup(id: name, files: entries.sorted { $0.1 > $1.1 }.map(\.0),
-                      bytes: entries.reduce(0) { $0 + $1.1 })
-        }.sorted { $0.bytes > $1.bytes }
-    }
-
     static func app(named name: String) -> URL? {
         let folders = ["/Applications", "/System/Applications", "/System/Applications/Utilities",
                        NSHomeDirectory() + "/Applications"]
@@ -49,41 +16,157 @@ enum Desktop {
         return nil
     }
 
-    static func capture() async throws -> String {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
-        defer { try? FileManager.default.removeItem(at: file) }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = ["-ix", file.path]
-        try process.run()
-        process.waitUntilExit()
-        guard FileManager.default.fileExists(atPath: file.path) else {
-            return "Capture cancelled or unavailable. Check Screen Recording access in System Settings."
+    /// Request only the selected area, in memory. No screenshot files, helper calls or pasteboard writes.
+    @concurrent
+    static func capture(excluding hidden: Set<String> = []) async throws -> CaptureOutcome {
+        try Task.checkCancellation()
+        if !ScreenCapturer.isAllowed {
+            ScreenCapturer.askOnce()
+            guard ScreenCapturer.isAllowed else { return .permissionRequired }
         }
-        let request = VNRecognizeTextRequest()
-        request.automaticallyDetectsLanguage = true
-        try VNImageRequestHandler(url: file).perform([request])
-        let lines = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
-        return lines.isEmpty ? "No text found. Try a larger selection." : lines.joined(separator: "\n")
+        guard let selection = await RegionPicker.choose() else { return .cancelled }
+        try Task.checkCancellation()
+        do {
+            let image = try await ScreenCapturer().capture(display: selection.display, hiding: hidden,
+                                                           showing: [], sourceRect: selection.rect)
+            return try LocalOCR.recognize(image)
+        } catch ScreenCapturer.Failure.notAllowed {
+            return .permissionRequired
+        } catch is CancellationError {
+            return .cancelled
+        } catch {
+            return .unavailable
+        }
     }
 }
 
-enum Command {
-    case saturn(Bool), open(String), folder, downloads, capture, read, unknown
+private struct SelectedRegion: Sendable {
+    let display: CGDirectDisplayID
+    let rect: CGRect
+}
 
-    init(_ input: String) {
-        let text = input.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-        switch text {
-        case "saturn", "show saturn", "explain saturn": self = .saturn(false)
-        case "शनि", "शनि दिखाओ", "saturn in hindi", "explain saturn in hindi", "show saturn in hindi", "saturn dikhao": self = .saturn(true)
-        case "scan folder", "choose folder", "analyze folder": self = .folder
-        case "scan downloads", "show downloads", "analyze downloads", "downloads dikhao": self = .downloads
-        case "capture text", "read screen", "screen text": self = .capture
-        case "read clipboard", "clipboard padho": self = .read
-        default:
-            if text.hasPrefix("open ") { self = .open(String(text.dropFirst(5))) }
-            else if text.hasSuffix(" kholo") { self = .open(String(text.dropLast(6))) }
-            else { self = .unknown }
+/// A short-lived overlay per display. Closing every panel before capture restores normal input,
+/// even if the user presses Escape, changes displays or cancels the calling task.
+@MainActor
+private final class RegionPicker {
+    private var result: CheckedContinuation<SelectedRegion?, Never>?
+
+    static func choose() async -> SelectedRegion? {
+        let picker = RegionPicker()
+        let screens = NSScreen.screens
+        let panels = screens.compactMap { screen -> RegionPanel? in
+            guard let display = screen.displayID else { return nil }
+            return RegionPanel(frame: screen.frame) { [weak picker] rect in
+                picker?.finish(rect.map { SelectedRegion(display: display, rect: $0) })
+            }
+        }
+        guard !panels.isEmpty, !Task.isCancelled else { return nil }
+        let timeout = Task {
+            do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            picker.finish(nil)
+        }
+        let center = NotificationCenter.default
+        let observers = [NSApplication.didChangeScreenParametersNotification, NSApplication.didResignActiveNotification].map {
+            center.addObserver(forName: $0, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { picker.finish(nil) }
+            }
+        }
+        defer {
+            timeout.cancel()
+            for observer in observers { center.removeObserver(observer) }
+            for panel in panels { panel.orderOut(nil); panel.close() }
+        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                picker.result = continuation
+                NSApp.activate()
+                panels.forEach { $0.orderFrontRegardless() }
+                let target = panels.first { $0.frame.contains(NSEvent.mouseLocation) } ?? panels[0]
+                target.makeKeyAndOrderFront(nil)
+            }
+        } onCancel: {
+            Task { @MainActor in picker.finish(nil) }
+        }
+    }
+
+    private func finish(_ selection: SelectedRegion?) {
+        let pending = result
+        result = nil
+        pending?.resume(returning: selection)
+    }
+}
+
+private final class RegionPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+    init(frame: CGRect, finish: @escaping (CGRect?) -> Void) {
+        super.init(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        level = .screenSaver
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        isOpaque = false
+        hasShadow = false
+        animationBehavior = .none
+        backgroundColor = .clear
+        ignoresMouseEvents = false
+        let canvas = SelectionCanvas(frame: CGRect(origin: .zero, size: frame.size))
+        canvas.finish = finish
+        canvas.setAccessibilityElement(true)
+        canvas.setAccessibilityLabel(SelectionCanvas.instruction)
+        contentView = canvas
+        makeFirstResponder(canvas)
+    }
+}
+
+private final class SelectionCanvas: NSView {
+    static let instruction = "Drag over text to capture it   ·   Esc to cancel"
+    var finish: (CGRect?) -> Void = { _ in }
+    private var start: CGPoint?
+    private var rect: CGRect?
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
+    override func cancelOperation(_ sender: Any?) { finish(nil) }
+    override func rightMouseDown(with event: NSEvent) { finish(nil) }
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { finish(nil) } else { super.keyDown(with: event) }
+    }
+    override func mouseDown(with event: NSEvent) {
+        start = convert(event.locationInWindow, from: nil)
+        needsDisplay = true
+    }
+    override func mouseDragged(with event: NSEvent) {
+        guard let start else { return }
+        rect = CaptureSelection.rect(from: start, to: convert(event.locationInWindow, from: nil), bounds: bounds)
+        needsDisplay = true
+    }
+    override func mouseUp(with event: NSEvent) {
+        mouseDragged(with: event)
+        finish(rect)
+    }
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.black.withAlphaComponent(0.22).setFill()
+        bounds.fill(using: .copy)
+        if let rect {
+            NSColor.clear.setFill()
+            rect.fill(using: .copy)
+            let edge = NSBezierPath(rect: rect.insetBy(dx: -1, dy: -1))
+            NSColor.black.withAlphaComponent(0.6).setStroke()
+            edge.lineWidth = 4
+            edge.stroke()
+            NSColor(calibratedRed: 0.65, green: 0.74, blue: 1, alpha: 1).setStroke()
+            edge.lineWidth = 2
+            edge.stroke()
+        } else if start == nil {
+            let hint = NSAttributedString(string: Self.instruction, attributes: [
+                .foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 14, weight: .medium)
+            ])
+            let label = CGRect(origin: CGPoint(x: bounds.midX - hint.size().width / 2, y: 64), size: hint.size())
+            NSColor(calibratedRed: 0.083, green: 0.094, blue: 0.124, alpha: 0.97).setFill()
+            NSBezierPath(roundedRect: label.insetBy(dx: -16, dy: -10), xRadius: 11, yRadius: 11).fill()
+            hint.draw(in: label)
         }
     }
 }

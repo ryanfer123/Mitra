@@ -14,9 +14,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     switch self {
     case .general: "gearshape"
     case .voice: "waveform"
-    case .screen: "macbook"
-    case .memory: "book.closed"
-    case .accounts: "key"
+    case .screen: "display"
+    case .memory: "book"
+    case .accounts: "person.crop.circle"
     case .cloud: "cloud"
     }
   }
@@ -123,6 +123,7 @@ final class SettingsModel {
   // ---- only for the snapshot pictures ----
 
   @ObservationIgnored private var isSample = false
+  @ObservationIgnored var snapshotRegistration = false
 
   func showForSnapshot(
     pane: SettingsPane, factCount: Int = 14, gmail: Bool = true, settingUp: Bool = false, editing: KeyService? = nil

@@ -94,6 +94,39 @@ function select(button) {
     other.setAttribute('aria-pressed', other === button);
   }
 }
+const examples = {
+  cycle: 'Pick a stage, then test yourself in English or Hindi.',
+  rainbow: 'Follow a light ray and expand each step to read more.',
+  translate: 'Read both phrases together while Mitra speaks the translation.',
+  motor: 'Rotate the model to see the shaft, rotor and stator.',
+  trip: 'Open a stop for directions or follow the numbered route on the map.',
+};
+const chooser = $('#choose-example');
+chooser.addEventListener('change', () => {
+  const match = Array.from(all('[data-example]')).find(button => button.dataset.example === chooser.value);
+  match?.click();
+});
+for (const button of all('[data-example]')) {
+  chooser.add(new Option(button.textContent, button.dataset.example));
+  button.addEventListener('click', () => {
+    const id = button.dataset.example;
+    if (button.getAttribute('aria-pressed') === 'true') return;
+    select(button);
+    chooser.value = id;
+    for (const img of all('[data-shot]')) img.hidden = img.dataset.shot !== id;
+    $('#answer figcaption').textContent = examples[id];
+  });
+}
+
+for (const button of all('[data-tool]')) {
+  button.addEventListener('click', () => {
+    select(button);
+    for (const preview of all('[data-tool-shot]')) {
+      preview.hidden = preview.dataset.toolShot !== button.dataset.tool;
+    }
+  });
+}
+
 for (const button of all('[data-color]')) {
   const color = button.dataset.color;
   button.style.setProperty('--swatch', color);

@@ -128,6 +128,7 @@ final class AppController {
       self.micLevel = value
     }
     commands.onVoiceGuide = { [weak self] in self?.showVoiceGuide() }
+    commands.screenExclusions = { [weak self] in self?.settings.blockedIDs ?? [] }
     commands.onLocalScreen = { [weak self] request in
       self?.handle(.escape)
       self?.readLocally(request)
@@ -275,7 +276,9 @@ final class AppController {
       self.refreshStage()
       if self.dock.homeIsOpen { self.clips.homeOpened() } else { self.clips.homeClosed() }
     }
-    dock.ignoresHover = { [weak self] in self?.machine.state == .listening || self?.localActivity == .listening }
+    dock.ignoresHover = { [weak self] in
+      self?.machine.state == .listening || self?.localActivity == .listening || self?.dock.model.local?.busy == true
+    }
     actions.changeWidgets = { [weak self] change in
       guard let self else { return ActionResult(.failed) }
       return self.desk.change(change, display: self.screen.lastCapturedScreen)
@@ -302,6 +305,7 @@ final class AppController {
     }
     helper.onMessage = { [weak self] in self?.received($0) }
     helper.onStopped = { [weak self] givingUp in
+      if let self { self.dock.model.local?.startingVoice = !self.settings.needsSetup }
       self?.actions.reset()
       self?.handle(.helperStopped)
       if givingUp { self?.show("Mitra's helper keeps stopping. It will try again in a moment, or when you press the keys.") }
@@ -435,6 +439,13 @@ final class AppController {
       if machine.liveTurnId == id && state == .thinking { showVoiceGuide() }
       return
     }
+    if case .turnLocalTool(let id, let text) = message {
+      // Accept only a direct local utility for this turn, never an arbitrary app command.
+      if machine.liveTurnId == id, state == .thinking, let tool = MacTool(command: Command(text)) {
+        dock.model.local?.startTool(tool)
+      }
+      return
+    }
     if case .turnLocalScreen(let id, let command) = message {
       if machine.liveTurnId == id, state == .thinking, let request = LocalScreen(command) { readLocally(request) }
       return
@@ -519,6 +530,14 @@ final class AppController {
         (settingsModel.cloud.useHosted || dock.model.local?.answers.screenSession == true ||
          dock.model.local?.canListenDuringStartup == true ||
          settingsModel.neededKeys.contains(where: settingsModel.isMissing))
+      // With neither local dictation nor a responsive helper, offer typing
+      // instead of silently buffering microphone audio for a stalled process.
+      if !localHold, state == .idle, dock.answering == nil,
+         let local = dock.model.local, local.startupDelayed {
+        helper.wakeIfStopped()
+        local.show()
+        return
+      }
     }
     if localHold, let local = dock.model.local {
       if action != .start { localHold = false }

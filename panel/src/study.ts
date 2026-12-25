@@ -9,18 +9,40 @@ function create(): StudyView {
   return {root:el("section","fv-tile study"), signature:""};
 }
 const shared = {create, dispose() {}, node:(view:StudyView)=>view.root};
+function control(parent:HTMLElement,label:string,action:()=>void) {
+  const button=el("button","study-action",parent,label);
+  button.type="button";
+  button.onclick=action;
+  return button;
+}
 const Phrase = defineComponent<StudyView>({
   name:"Phrase", description:"A source phrase and its spoken translation",
   props:z.object({source:z.string(),translation:z.string(),language:z.string(),locale:z.string()}),
-  component:{...shared,kind:"html",update({root},p){
+  component:{...shared,kind:"html",update(view,p){
+    const {root}=view;
+    const signature=JSON.stringify(p);
+    if (view.signature===signature) return;
+    view.signature=signature;
     root.replaceChildren();
     el("div","study-kicker",root,"Original");
     el("div","study-source",root,text(p.source)).dir="auto";
     const region=el("div","study-translation",root);
     el("div","study-kicker",region,text(p.language)).prepend(studyIcon("translation",17));
-    const answer=el("div","study-title",region,text(p.translation));
+    const slot=el("div","study-slot",region);
+    const answer=el("div","study-title",slot,text(p.translation));
     answer.dir="auto";
-    if (/^[a-z]{2}-IN$/.test(text(p.locale))) answer.lang=text(p.locale);
+    if (/^[a-z]{2,3}(-[a-z]{2,4})?(-IN)?$/i.test(text(p.locale))) answer.lang=text(p.locale);
+    answer.id="phrase-"+(++instance);
+    const hint=el("div","study-hint",slot,"Try saying it from memory");
+    hint.hidden=true;
+    const practice=control(region,"Hide translation",()=>{
+      hint.hidden=!hint.hidden;
+      answer.style.visibility=hint.hidden?"visible":"hidden";
+      practice.textContent=hint.hidden?"Hide translation":"Reveal translation";
+      practice.setAttribute("aria-expanded",String(hint.hidden));
+    });
+    practice.setAttribute("aria-controls",answer.id);
+    practice.setAttribute("aria-expanded","true");
   }},
 });
 
@@ -44,6 +66,11 @@ const Pathway=defineComponent<StudyView>({
       el("div","study-rays",root).append(rainbowArt());
     }
     const list=el("ol","study-path",root);
+    const steps: HTMLButtonElement[]=[];
+    function expand(button:HTMLButtonElement, open:boolean) {
+      (button.nextElementSibling as HTMLElement).hidden=!open;
+      button.setAttribute("aria-expanded",String(open));
+    }
     for (const [i,stage] of stages.entries()) {
       const item=el("li","",list);
       const button=el("button","study-step",item);
@@ -51,7 +78,7 @@ const Pathway=defineComponent<StudyView>({
       const thumb=el("span","study-symbol",button);
       thumb.append(stageArt(text(stage.name),text(stage.icon)) ?? String(i+1));
       el("strong","",button,text(stage.name) || text(stage.detail));
-      if (!stage.name) {
+      if (!stage.name || !stage.detail) {
         button.replaceWith(...button.childNodes);
         item.classList.add("study-sentence");
         continue;
@@ -62,11 +89,35 @@ const Pathway=defineComponent<StudyView>({
       detail.id="stage-detail-"+(++instance);
       button.setAttribute("aria-controls",detail.id);
       button.setAttribute("aria-expanded","true");
+      steps.push(button);
       button.onclick=()=>{
-        detail.hidden=!detail.hidden;
-        button.setAttribute("aria-expanded",String(!detail.hidden));
+        if (current<0) expand(button,!!detail.hidden);
+        else focusStep(steps.indexOf(button));
       };
     }
+    let current=-1;
+    if(steps.length<2) return;
+    const hindi=/[ऀ-ॿ]/.test(text(p.title));
+    const footer=el("div","study-footer",root);
+    const toggle=control(footer,"",()=>focusStep(current<0?0:-1));
+    const status=el("span","study-count",footer);
+    status.setAttribute("aria-live","polite");
+    const next=control(footer,"Next",()=>{
+      focusStep(current+1===steps.length?-1:current+1);
+      if(current<0) toggle.focus();
+    });
+    function focusStep(index:number) {
+      current=index;
+      steps.forEach((button,i)=>expand(button,index<0 || i===index));
+      toggle.textContent=index<0?(hindi?"एक-एक चरण":"Step through"):(hindi?"सभी दिखाएँ":"Show all");
+      status.textContent=index<0?"":(index+1)+" / "+steps.length;
+      next.hidden=index<0;
+      if(index>=0) {
+        next.textContent=index===steps.length-1?(hindi?"समाप्त":"Finish"):(hindi?"आगे":"Next");
+        next.append(studyIcon("arrow",14));
+      }
+    }
+    focusStep(-1);
   }},
 });
 
@@ -115,13 +166,16 @@ const RainCycle=defineComponent<StudyView>({
   props:z.object({locale:z.string()}),
   component:{...shared,kind:"html",update(view,p){
     const {root}=view;
-    const lang=p.locale==="hi"?"hi":"en";
+    const lang=/^hi(?:-IN)?$/i.test(text(p.locale))?"hi":"en";
     if(view.signature===lang) return;
     view.signature=lang;
     root.replaceChildren();
     root.lang=lang;
     const copy=lang==="hi"?hi:en;
     el("div","study-title",root,copy.title);
+    const status=el("div","study-kicker",root);
+    const question=el("div","study-question",root);
+    question.setAttribute("aria-live","polite");
     const image=el("div","study-terrain",root);
     const art=new DOMParser().parseFromString(terrain,"image/svg+xml").documentElement;
     // Multiple panels can coexist in one page. Paint servers belong to this one.
@@ -141,19 +195,42 @@ const RainCycle=defineComponent<StudyView>({
     const choices=el("div","study-choices",root);
     const note=el("div","study-detail study-note",root);
     note.setAttribute("aria-live","polite");
-    const quiz=el("button","study-quiz",root);
+    const footer=el("div","study-footer",root);
+    const quiz=el("button","study-quiz",footer);
     quiz.type="button";
-    let testing=false;
+    const questions=lang==="hi"?[
+      copy.question,"पानी किस चरण में भाप बनता है?","पानी किस चरण में झीलों और समुद्रों में जमा होता है?","बारिश या बर्फ किस चरण में गिरती है?",
+    ]:[copy.question,"When does water become vapour?","When does water gather in lakes and oceans?","When does rain or snow fall?"];
+    const answers=[1,0,3,2];
+    let testing=false, lesson=0, round=0, solved=false;
+    const advance=control(footer,"",()=>{
+      if (!testing) select((lesson+1)%4);
+      else if (++round===questions.length) {testing=false;mode();}
+      else {select(-1);buttons[0]!.focus();}
+    });
     function select(index:number){
+      if(testing && solved && index>=0) return;
+      if(!testing) lesson=index;
+      solved=testing && index===answers[round];
+      status.hidden=question.hidden=!testing;
+      status.textContent=testing?(lang==="hi"?"सवाल ":"Question ")+(round+1)+" / "+questions.length:"";
+      question.textContent=testing?questions[round]!:"";
+      advance.hidden=testing && !solved;
+      advance.textContent=testing?(round===questions.length-1?(lang==="hi"?"समाप्त":"Finish"):(lang==="hi"?"अगला सवाल":"Next question")):
+        (lesson===3?(lang==="hi"?"फिर से":"Start over"):(lang==="hi"?"अगला चरण":"Next stage"));
+      advance.append(studyIcon("arrow",14));
       buttons.forEach((button,i)=>{
         button.setAttribute("aria-pressed",String(i===index));
         markers[i]!.classList.toggle("current",i===index);
         markers[i]!.setAttribute("aria-pressed",String(i===index));
       });
-      note.textContent= testing ? copy.question+" "+(index<0?"":index===1?copy.yes:copy.no) : copy.notes[index]!;
-      const correct=testing && index===1;
-      note.classList.toggle("correct",correct);
-      if(correct) note.prepend(studyIcon("check"));
+      for (const button of [...buttons,...markers]) button.setAttribute("aria-disabled",String(solved));
+      if(!testing) note.textContent=copy.notes[index]!;
+      else if(index<0) note.textContent=lang==="hi"?"चित्र में अंक या नीचे चरण चुनें।":"Choose a number on the diagram or a stage below.";
+      else if(solved) note.textContent=round===0?copy.yes:(lang==="hi"?"सही जवाब। ":"Correct. ")+copy.notes[index]!;
+      else note.textContent=round===0?copy.no:(lang==="hi"?"फिर कोशिश करें। ":"Try again. ")+copy.notes[index]!;
+      note.classList.toggle("correct",solved);
+      if(solved) note.prepend(studyIcon("check"));
     }
     const buttons=copy.stages.map((stage,i)=>{
       const button=el("button","",choices,(i+1)+" · "+stage);
@@ -165,9 +242,14 @@ const RainCycle=defineComponent<StudyView>({
       quiz.textContent=testing?(lang==="hi"?"पाठ पर लौटें":"Back to lesson"):(lang==="hi"?"खुद को परखें":"Test yourself");
       quiz.classList.toggle("return",testing);
       quiz.prepend(studyIcon(testing?"arrow":"quiz"));
-      select(testing?-1:0);
+      round=0;
+      select(testing?-1:lesson);
     }
-    quiz.onclick=()=>{testing=!testing;mode();};
+    quiz.onclick=()=>{
+      testing=!testing;
+      mode();
+      if(testing) buttons[0]!.focus();
+    };
     mode();
   }},
 });

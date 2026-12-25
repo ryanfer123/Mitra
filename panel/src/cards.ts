@@ -13,6 +13,7 @@
 // Also in this file: the photo store (a photo may arrive before or after its card) and
 // watchNewestCard(), which scrolls the newest card into view.
 
+import { forecastHours, hourChart } from "./weatherChart.ts";
 import { forecastArt } from "./landscape.ts";
 import { z } from "zod/v4";
 import { defineComponent, type Component } from "../vendor/threejs-lang.mjs";
@@ -250,6 +251,8 @@ export const News = card<NewsParts>({
     setLine(inst.text, text(p.text));
     setLine(inst.meta, meta(p.source, p.age));
     inst.title.title = text(p.title);
+    inst.meta.dataset.initial = Array.from(text(p.source).trim())[0]?.toUpperCase() ?? "";
+    inst.slot.root.title = "Read article · " + text(p.title);
   },
 });
 
@@ -287,6 +290,7 @@ export const Video = card<VideoParts>({
     setLine(inst.title, text(p.title));
     setLine(inst.meta, text(p.source));
     setLine(inst.length, text(p.length));
+    inst.slot.root.title = "Watch · " + text(p.title);
   },
 });
 
@@ -300,9 +304,11 @@ interface PlaceParts extends Instance {
 }
 
 /** One "icon + words" bit of the trips line, such as the walking person and "5 min". */
-function trip(parent: HTMLElement, icon: SVGSVGElement | null, words: string): void {
+function trip(parent: HTMLElement, icon: SVGSVGElement | null, words: string, mode: string): void {
   if (!words) return;
   const t = el("span", "fv-trip", parent);
+  t.title = mode + " · " + words;
+  t.setAttribute("aria-label", t.title);
   if (icon) t.append(icon);
   t.append(document.createTextNode(words));
 }
@@ -341,9 +347,9 @@ export const Place = card<PlaceParts>({
     setLine(inst.pin, pin === null ? "" : String(pin));
     setLine(inst.address, text(p.address));
     inst.trips.replaceChildren(); // small: rebuilt on every change
-    trip(inst.trips, null, text(p.distance));
-    trip(inst.trips, walkIcon(), minutes(p.walkMinutes));
-    trip(inst.trips, carIcon(), minutes(p.carMinutes));
+    trip(inst.trips, null, text(p.distance), "Distance");
+    trip(inst.trips, walkIcon(), minutes(p.walkMinutes), "Walking");
+    trip(inst.trips, carIcon(), minutes(p.carMinutes), "Driving");
     inst.trips.hidden = inst.trips.childElementCount === 0;
   },
 });
@@ -351,6 +357,8 @@ export const Place = card<PlaceParts>({
 // ---------- Map ----------
 
 interface MapParts extends Instance {
+  routeNumber: number | null;
+  reset: () => void;
   title: HTMLElement;
 }
 
@@ -364,15 +372,54 @@ export const MapCard = card<MapParts>({
     "Room for a wide map picture, grey until the app fills it in with the numbered places. " +
     "Put it before the Place cards it shows. `number` is the map's own number; clicking it opens Google Maps.",
   build(slot) {
-    const root = frame("map", slot);
-    root.setAttribute("aria-label", "Map");
-    root.title = "Open route in Google Maps";
-    el("span", "fv-map-pin", root).append(pinIcon(26), "Open route in Google Maps ↗");
+    const root = slot.root = el("article", "fv-card fv-map");
+    const route = el("div", "fv-route", root);
+    makeClickable(route, slot);
+    route.title = "Open route in Google Maps";
+    const surface = el("div", "fv-route-view", route);
+    el("span", "fv-map-pin", surface).append(pinIcon(26));
     slot.img.className = "fv-photo";
-    root.append(slot.img);
-    return { root, title: el("span", "fv-map-title", root) };
+    surface.append(slot.img);
+    const caption = el("div", "fv-route-caption", route);
+    const title = el("span", "fv-map-title", caption);
+    el("span", "fv-route-open", caption, "Open in Google Maps");
+    const zoom = el("button", "fv-route-zoom", root);
+    zoom.type = "button";
+    let x = 50, y = 50;
+    const pan = (left: number, top: number) => {
+      x = Math.max(0, Math.min(100, left));
+      y = Math.max(0, Math.min(100, top));
+      slot.img.style.transformOrigin = x + "% " + y + "%";
+    };
+    const reset = () => {
+      pan(50, 50);
+      root.classList.remove("is-zoomed");
+      zoom.setAttribute("aria-label", zoom.title = "Zoom in");
+      zoom.textContent = "+";
+    };
+    reset();
+    zoom.onclick = () => {
+      if (root.classList.contains("is-zoomed")) return reset();
+      root.classList.add("is-zoomed");
+      zoom.setAttribute("aria-label", zoom.title = "Zoom out · Arrow keys to pan");
+      zoom.textContent = "−";
+    };
+    surface.onpointermove = event => {
+      if (!root.classList.contains("is-zoomed")) return;
+      const rect = surface.getBoundingClientRect();
+      pan((event.clientX - rect.left) * 100 / rect.width, (event.clientY - rect.top) * 100 / rect.height);
+    };
+    root.onkeydown = event => {
+      if (!root.classList.contains("is-zoomed") || !/^Arrow(Left|Right|Up|Down)$/.test(event.key)) return;
+      event.preventDefault();
+      pan(x + (event.key === "ArrowLeft" ? -20 : event.key === "ArrowRight" ? 20 : 0),
+          y + (event.key === "ArrowUp" ? -20 : event.key === "ArrowDown" ? 20 : 0));
+    };
+    return { root, title, routeNumber: null, reset };
   },
   fill(inst, p) {
+    if (inst.routeNumber !== inst.slot.number) inst.reset();
+    inst.routeNumber = inst.slot.number;
     setLine(inst.title, text(p.title));
     inst.slot.root.setAttribute("aria-label", p.title ? "Map of " + text(p.title) : "Map");
   },
@@ -381,6 +428,7 @@ export const MapCard = card<MapParts>({
 // ---------- Weather ----------
 
 interface WeatherParts extends Instance {
+  showHours: ReturnType<typeof hourChart>;
   place: HTMLElement;
   iconHost: HTMLElement;
   art: HTMLElement;
@@ -412,6 +460,7 @@ export const Weather = card<WeatherParts>({
       .array(
         z.object({
           day: z.string().nullish(),
+          hours: forecastHours.nullish(),
           icon: z.string().nullish(),
           high: z.number().nullish(),
           low: z.number().nullish(),
@@ -445,9 +494,10 @@ export const Weather = card<WeatherParts>({
     const feels = el("div", "fv-w-feels", right);
     const range = el("div", "fv-w-range", right);
     const rain = el("div", "fv-w-rain", right);
+    const showHours = hourChart(el("div", "wx-chart", root));
     const days = el("div", "fv-days", root);
     el("div", "fv-credit", root, "Weather data by Open-Meteo.com");
-    return { root, place, art, iconHost, signature:"", now, words, feels, range, rain, days };
+    return { root, showHours, place, art, iconHost, signature:"", now, words, feels, range, rain, days };
   },
   fill(inst, p) {
     // Streaming changes to other cards must preserve the chosen day and keyboard focus.
@@ -478,12 +528,14 @@ export const Weather = card<WeatherParts>({
       setLine(inst.feels, forecast || num(p.feels) === null ? "" : "Feels like "+degrees(p.feels));
       const temperatures = [!forecast && high!==null && "High "+degrees(high), num(data.low)!==null && "Low "+degrees(data.low)];
       setLine(inst.range, temperatures.filter(Boolean).join(" · "));
+      const source = forecast ? data : days[0];
+      inst.showHours(source?.hours,unit,text(source?.day));
       const rain = num(data.rain);
-      setLine(inst.rain, rain!==null && (forecast || rain>=10) ? "Rain "+Math.round(rain)+"%" : "");
+      setLine(inst.rain, rain!==null ? "Precip. "+Math.round(rain)+"%" : "");
     }
-    display(p,null);
     inst.days.replaceChildren();
     const days = Array.isArray(p.days) ? p.days.slice(0, MAX_DAYS) : [];
+    display(p,null);
     const range = days.flatMap(d => [num(d?.low),num(d?.high)]).filter((t): t is number => t !== null);
     const min = Math.min(...range), max = Math.max(...range);
     for (const d of days) {
@@ -514,7 +566,7 @@ export const Weather = card<WeatherParts>({
       col.setAttribute("aria-label",[
         text(day.day), Object.hasOwn(conditions,text(day.icon)) && conditions[text(day.icon)],
         low !== null && "Low "+degrees(low)+unit, high !== null && "High "+degrees(high)+unit,
-        chance !== null && "Rain "+Math.round(chance)+"%",
+        chance !== null && "Precipitation "+Math.round(chance)+"%",
       ].filter(Boolean).join(", "));
     }
     inst.days.hidden = inst.days.childElementCount === 0;

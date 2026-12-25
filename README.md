@@ -3,52 +3,57 @@
 </p>
 <h1 align="center">Mitra</h1>
 <p align="center">
-  Ask a question from any Mac app. Hear the answer, follow live captions, or turn a 3D model to see how it works.
+  A voice assistant for Mac. Ask in English, hear the answer in Hindi, and explore a diagram or 3D model alongside your work.
 </p>
 <p align="center">
   <a href="https://mitra-mac.vercel.app/#demo"><strong>Watch the demo</strong></a> ·
-  <a href="https://github.com/ryanfer123/Mitra/releases/latest"><strong>Download for Apple silicon</strong></a> ·
+  <a href="https://github.com/ryanfer123/Mitra/releases/tag/v0.4.0"><strong>Download 0.4.0 for Apple silicon</strong></a> ·
   <a href="docs/releases/0.4.0.md">Release notes</a> ·
   <a href="#mitra-cloud">Mitra Cloud</a> ·
   <a href="#development">Build from source</a>
 </p>
 
 <p align="center">
-  <img src="docs/images/mitra-home.png" width="760" alt="Mitra launcher with a question field, microphone, folder scan, text capture, clipboard and Visuals menu">
+  <img src="docs/images/mitra-home.png" width="760" alt="Mitra launcher with a question field, microphone, folder scan, text capture, clipboard and More menu">
 </p>
 
-[![Watch the Mitra demo showing a Mumbai itinerary with a map and two day cards](site/poster.jpg)](https://mitra-mac.vercel.app/#demo)
+## Try Mitra
 
-[Watch the 72-second walkthrough](https://mitra-mac.vercel.app/#demo) · [Open the MP4](https://mitra-mac.vercel.app/mitra.mp4)
+**Apple silicon · macOS 26 or later** · Mitra runs in the menu bar.
 
-The walkthrough combines staged desktop scenes, native sample screens and Mitra’s 3D renderer. It shows a Mumbai itinerary, an edit to a water molecule, two background jobs, voice selection and an explanation in Hindi. Timing is edited.
+| Choose a version | First thing to try |
+| --- | --- |
+| [**Download the 0.4.0 DMG**](https://github.com/ryanfer123/Mitra/releases/tag/v0.4.0) | Drag Mitra to Applications and launch it. Press **⌥ Space → Visuals** and choose a 3D lesson. Node is bundled. |
+| [**Build from source**](#development) | Press **⌥ Space → Water cycle** to try the interactive quiz. Open **More** for additional lessons, examples and Mac tools. |
+
+The app screenshots show the **source build**. The 0.4.0 installer and video predate the new dashboard, quiz, interactive cards and redesigned Mac tools. The installer is ad hoc signed and lacks Apple notarization. If macOS blocks it, see [Apple’s guidance on downloaded apps](https://support.apple.com/en-us/102445).
+
+| To do this | Use |
+| --- | --- |
+| Ask from another app | Press **⌥ Space**, type a question and press **Return**. |
+| Ask by voice | Hold **⌃ Control + ⌥ Option**, speak and release. Hold again to interrupt. |
+| Edit a transcript before sending | Click the microphone in the launcher, dictate, then review the text before pressing **Return**. |
+| Move or copy a caption | Drag the text or click **Copy** during playback. |
+| Stop a response and dismiss widgets | Press **Esc** or use the stop control. |
+
+<p align="center">
+  <img src="docs/images/mitra-dictation.png" width="680" alt="Listening indicator at the notch and a movable transcript reading Explain Saturn in Hindi">
+</p>
 
 ## A two-minute learning break
 
-**Goal for the new year** — learn one idea a day, in the language you understand best. Keep your reading open. Explore the answer and check what stuck.
+For a New Year’s goal of learning one idea a day, start with a question you can check for yourself. **Which stage of the water cycle forms clouds?** The first three steps work in the source build without an account.
 
-The following lesson and translation features are in the new source build. The linked 0.4.0 DMG and edited video predate this update. [Build the current version](#development) to follow along.
-
-1. Press **⌥ Space** and choose **Water cycle quiz**. Select a stage or click its number on the diagram. This lesson is built in and works without an account.
-2. Click **Test yourself**. Try **Evaporation**, then **Condensation**. The first answer gives a hint and the second explains why clouds form.
-3. Open **Visuals → जल चक्र · हिन्दी** to hear and read the same lesson in Hindi. Offline speech uses a voice installed on your Mac.
-4. With direct Sarvam enabled, ask **“Translate Water vapour cools into Hindi”** for a bilingual phrase card. Try **“Explain visually how a rainbow forms”** for a new explanation.
+1. Press **⌥ Space** and choose **Water cycle**. Select a stage or click its number on the diagram.
+2. Click **Test yourself**. Try **Evaporation**, then **Condensation**. The first answer gives a hint and the second explains why clouds form. Choose **Next question** to continue the four-question quiz.
+3. Open **More → जल चक्र · हिन्दी** to hear and read the same lesson in Hindi. Offline speech uses a voice installed on your Mac.
+4. With [direct Sarvam](#direct-sarvam-and-privacy) enabled, ask **“Translate Water vapour cools into Hindi.”** Choose **Hide translation**, say the phrase, then reveal it to check your recall.
 
 | Explore a stage | Check your understanding in Hindi |
 | :---: | :---: |
-| ![Water cycle with four stages and a self-test](docs/images/water-cycle.png) | ![Hindi recall question with correct answer and explanation](docs/images/water-cycle-hi.png) |
+| ![Water cycle with four stages and a self-test](docs/images/water-cycle.png) | ![Hindi recall question and four interactive answers](docs/images/water-cycle-hi.png) |
 
-### Interactive cards in the source build
-
-- Ask for a seven-day forecast. Select a day to preview its weather and temperature range. Select it again to return to current conditions. Open the illustrated header to visit the source.
-- Ask for two days in Mumbai. Match each stop to its map number. A time-of-day illustration holds the photo’s place while it loads. Select a linked stop to open directions.
-- Ask for a visual explanation. On a step-by-step card, select a heading to fold or reveal its explanation. Tab and Space work on the controls too.
-
-| Forecast preview | How a rainbow forms |
-| :---: | :---: |
-| ![Illustrated forecast with daily temperature ranges, using sample weather data](docs/images/forecast.png) | ![Example step-by-step card showing a light ray entering a raindrop](docs/images/rainbow.png) |
-
-### What Sarvam does
+## What Sarvam does
 
 | When you… | What runs in a direct Sarvam session |
 | --- | --- |
@@ -60,23 +65,29 @@ The following lesson and translation features are in the new source build. The l
 
 Built-in diagrams and 3D lessons use authored scenes so they open without waiting for a chat completion. Sightseeing photos come from external sources. Mitra does not synthesize photorealistic images.
 
-## Your first minute
+## Interactive cards in the source build
 
-On **macOS 26 or later**, open the [latest release](https://github.com/ryanfer123/Mitra/releases/latest), download the DMG and drag Mitra into Applications. Launch it from Applications. Mitra lives in the menu bar. The app includes Node and works without a development setup.
+These screenshots use example content. Try the three prompts below in a direct Sarvam session. The forecast needs a network connection, and place photos depend on availability.
 
-This build is ad hoc signed and has no Apple notarization. macOS may block a downloaded copy. [Apple’s guidance on downloaded apps](https://support.apple.com/en-us/102445).
+- **“Show me the weather in Mumbai this week.”** Select a day and switch between hourly temperature, precipitation and wind when available. Select it again to return to current conditions. Open the illustrated header to visit the source.
+- **“Plan two days in Mumbai. Show me the stops on a map.”** Match each stop to its map number. A time-of-day illustration holds the photo’s place while it loads. Zoom the map, drag to explore and use **Hide tips** for a compact itinerary. Select a linked stop to open directions.
+- **“Explain visually how a rainbow forms.”** On a step-by-step card, select a heading to fold or reveal its explanation. Tab and Space work on the controls too.
 
-| To do this | Use |
-| --- | --- |
-| Ask from another app | Press **⌥ Space**, type a question and press **Return**. |
-| Ask by voice | Hold **⌃ Control + ⌥ Option**, speak and release. Hold again to interrupt. |
-| Edit a transcript before sending | Click the waveform in the launcher. |
-| Move or copy a caption | Drag the text or click **Copy** during playback. |
-| Stop a response and dismiss widgets | Press **Esc** or use the stop control. |
+| Forecast preview | How a rainbow forms |
+| :---: | :---: |
+| ![Illustrated forecast with daily temperature ranges, using sample weather data](docs/images/forecast.png) | ![Example step-by-step card showing a light ray entering a raindrop](docs/images/rainbow.png) |
 
-<p align="center">
-  <img src="docs/images/mitra-dictation.png" width="680" alt="Listening indicator at the notch and a movable transcript reading Explain Saturn in Hindi">
-</p>
+- Type `Chart sales: Jan 32, Feb 48, Mar 41, Apr 67` and choose **Highest first**. The speaker beside a row starts reading from that month.
+- When facts share a unit, select a nonzero value to compare the others against it. In a table, use the small bar icon in a numeric header to switch the highlighted column.
+- **Hide translation** lets you practice recalling a phrase before revealing it. In a diagram, the arrows move through the labels. On a 3D model, select a label to highlight it and use the arrow keys to move between parts.
+
+| Sort monthly changes | Explore a route |
+| :---: | :---: |
+| ![Monthly chart with positive and negative values, sorting and speech](docs/images/chart.png) | ![Mumbai itinerary with photos and collapsible tips](docs/images/trip.png) |
+
+| Compare quantities | Practice a translation |
+| :---: | :---: |
+| ![Choose a baseline to compare pages read](docs/images/comparison.png) | ![Translation from English to Hindi with a recall control](docs/images/translation.png) |
 
 ## Choose a voice
 
@@ -86,7 +97,7 @@ Open **Settings → Voice**. Search for a speaker or style. Click the play butto
 
 ## Explore in 3D
 
-Choose **Visuals → Earth and Moon**. Drag to rotate, scroll to zoom and choose **हिन्दी** to switch the explanation. The six built-in lessons cover Saturn, Earth and Moon, an electric motor, water, methane and carbon dioxide. They work offline with the voices installed on your Mac.
+Choose **More → Earth and Moon**. Drag to rotate, scroll to zoom and choose **हिन्दी** to switch the explanation. The six built-in 3D lessons cover Saturn, Earth and Moon, an electric motor, water, methane and carbon dioxide. They work offline with the voices installed on your Mac.
 
 | Electric motor | Water in Hindi | Earth and Moon |
 | :---: | :---: | :---: |
@@ -106,7 +117,25 @@ In the source build, double-click a handle to arrange related visuals, or use th
 | “Draw a 3D water molecule” then “Make the oxygen blue” | Updates the selected atom during the conversation. | Personal Sarvam key for edits |
 | “Plan four days in Tokyo with a map and photos” | Builds day cards, pins matched stops and adds available photos. | Direct online tools |
 
-**Scan folder** shows file sizes. **Capture text** runs local OCR on a selection. **Read clipboard** reads copied text aloud. With Apple Intelligence available, general questions can use Apple’s on-device model. **Follow up** uses excerpts from up to two previous local exchanges. **New chat** clears that context.
+## Work with files and text on your Mac
+
+Press **⌥ Space** to open the launcher. These tools run locally in the source build without a Sarvam account.
+
+<p>
+  <img src="docs/images/folder-scan.png" width="49%" alt="Folder report with a proportional storage bar, file counts and sizes by category">
+  <img src="docs/images/capture-text.png" width="49%" alt="Text captured from a selection, with Find, Read aloud, Copy all and Explain on Mac">
+</p>
+
+| Choose in the launcher | What to try |
+| --- | --- |
+| **Scan folder** or **More → Scan Downloads** | See how much space each file type uses. Pick a type, sort by name or size, then click a file to reveal it in Finder. ⌘R rescans. Only visible top-level files count. Mitra skips hidden files, subfolders, aliases and symbolic links. |
+| **Capture text** | Drag over text or press **Esc** to cancel. Search with ⌘F, select a passage, copy everything or listen. The image is processed in memory on your Mac. Screen exclusions apply. |
+| **Read clipboard** | Hear copied text aloud and choose Stop to end playback. Refresh after copying something else. Mitra skips clipboard content marked as concealed. |
+| **More → Read text in copied image** | Copy a screenshot, then extract and search the words in it without sharing your display. |
+
+Choose **Done** or close the launcher to clear the result. Reopening the launcher starts with a fresh view. The tools keep file lists, images and recognized text out of chat. A spoken request can use your configured transcription provider. **Explain on Mac** uses Apple Intelligence for the first 3,600 characters of a selection or clipboard result.
+
+With Apple Intelligence available, general questions can use Apple’s on-device model. **Follow up** uses excerpts from up to two previous local exchanges. **New chat** clears that context.
 
 ## Mitra Cloud
 
@@ -117,31 +146,48 @@ In the source build, double-click a handle to arrange related visuals, or use th
 
 Open **Settings → Cloud**. Each feature is optional.
 
-- **Shared library.** Select **Load examples** to fetch published prompts through Render. Select one to edit it in the launcher. Only **Return** submits it. The examples also appear under **Visuals** for the rest of the session.
+- **Shared library.** Select **Load shared examples** to fetch published prompts through Render. Select one to edit it in the launcher. Press **Return** or click the send arrow when ready. The examples also appear under **More** for the rest of the session.
 - **Private settings.** Create an account, confirm your email and sign in. **Save to cloud** stores your model and voice choices in Supabase. **Restore on this Mac** applies those choices on another Mac. Sign-in lasts for the current app session.
 - **Hosted Sarvam.** Approved accounts can enable **Use hosted Sarvam for questions** without supplying a personal provider key. The gateway sends only the current text question to Sarvam 105B Conversations. Each question stands alone. The default allowance is 10 requests per UTC day. Approval is manual.
 
 The gateway runs on Render’s free tier and may take time to wake up. Supabase stores published examples, account information, the two preferences and a daily usage counter for approved accounts. The gateway does not save question text or answers. [Cloud setup and access controls](docs/cloud.md).
 
-### Direct Sarvam and privacy
+## Direct Sarvam and privacy
 
-For live Sarvam transcription, Bulbul speech, conversational visual edits and desktop tools, add your own key under **Settings → Accounts**. Direct voice sessions can send audio, questions, relevant tool results and reply text to Sarvam. Usage may incur charges. The installer contains no Sarvam key.
+For live Sarvam transcription, speech and conversational visual edits, select Sarvam under **Settings → General → Model** and add your own key under **Settings → Accounts**. Direct voice sessions can send audio, questions, relevant tool results and reply text to Sarvam. Usage may incur charges. The installer contains no Sarvam key.
 
-For local dictation, grant Microphone and Speech Recognition. Accessibility enables broader keyboard handling. Without it, global Escape may be unavailable. Right-click the waveform for a microphone test. For screen tools, allow Screen Recording or use **Visuals → Explain a window…** when macOS offers a picker. Screen summaries stay on the Mac. A spoken command can still go through the configured transcription provider.
+For local dictation, grant Microphone and Speech Recognition. Accessibility enables broader keyboard handling. Without it, global Escape may be unavailable. Right-click the launcher microphone for a spoken test. For **Capture text** and full-display reading, allow Screen Recording. For a single window, choose **More → Explain a window…** when macOS offers a picker. Review excluded apps in **Settings → Screen**. Mitra keeps screen summaries on the Mac. A spoken command can still go through the configured transcription provider.
+
+## Demo video
+
+[![Watch the Mitra demo showing a Mumbai itinerary with a map and two day cards](site/poster.jpg)](https://mitra-mac.vercel.app/#demo)
+
+[Watch the 72-second walkthrough](https://mitra-mac.vercel.app/#demo) · [Open the MP4](https://mitra-mac.vercel.app/mitra.mp4)
+
+The walkthrough combines staged desktop scenes, native sample screens and Mitra’s 3D renderer. It shows a Mumbai itinerary, an edit to a water molecule, two background jobs, voice selection and an explanation in Hindi. Timing is edited.
 
 ## Development
 
 Use Xcode with Swift 6.2 or later, Node 24 and npm on macOS 26 or later. The active Swift target is in [app](app/), the assistant runs in [helper](helper/), and [panel](panel/) renders the visuals.
 
+From the repository root, build and launch the development app. Quit any installed copy first so only one app handles the keyboard shortcuts.
+
 ```sh
 ./script/build_and_run.sh --verify
+```
+
+The script creates `build/Mitra.app`, launches it and checks that the helper starts. Open **⌥ Space** and try **Water cycle** without setting up a provider.
+
+### Run the tests
+
+```sh
 swift test --package-path app
 (cd helper && npm ci && npm run typecheck && npm test)
 (cd panel && npm ci && npm run typecheck && npm test)
 node --test cloud/server.test.mjs
 ```
 
-The development bundle uses your installed Node path and can reference an ignored local `.env` containing `SARVAM_API_KEY`. Rebuild after moving the checkout or Node. The release script excludes that development configuration. Provider tests use simulated responses and local loopback servers.
+The development bundle uses your installed Node path and can reference an ignored local `.env` containing `SARVAM_API_KEY`. Rebuild after moving the checkout or Node. The release script excludes that development configuration. Provider tests use simulated responses and local loopback servers. The native OCR tests use Apple Vision on generated images. These checks do not exercise a physical microphone or a live provider account.
 
 Run `node script/live-timings.mjs` to inspect local startup and voice timings. The [benchmark guide](benchmarks/README.md) describes what each event measures.
 

@@ -117,7 +117,7 @@ struct CaptionStrip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copied = false
     @Environment(\.colorSchemeContrast) private var contrast
-    private let peach = Color(red: 1, green: 0.74, blue: 0.54)
+    private let accent = MitraMark.accent
 
     var body: some View {
         HStack(spacing: 10) {
@@ -125,7 +125,7 @@ struct CaptionStrip: View {
                 if listening {
                     HStack(spacing: 2) {
                         ForEach(0..<5, id: \.self) { i in
-                            Capsule().fill(peach).frame(width: 2.5,
+                            Capsule().fill(accent).frame(width: 2.5,
                                 height: 4 + CGFloat(3 - abs(2-i)) * min(1, CGFloat(level) * 2) * 5)
                         }
                     }.animation(reduceMotion ? nil : .linear(duration: 0.08), value: level)
@@ -150,12 +150,12 @@ struct CaptionStrip: View {
                     copied = true
                 } label: {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .foregroundStyle(copied ? peach : .white.opacity(0.76)).frame(width: 32, height: 32).contentShape(Rectangle())
+                        .foregroundStyle(copied ? accent : .white.opacity(0.76)).frame(width: 32, height: 32).contentShape(Rectangle())
                 }.buttonStyle(.plain).help("Copy this sentence").accessibilityLabel(copied ? "Copied" : "Copy this sentence")
             }
             Button(action: stop) {
                 Image(systemName: "stop.fill").font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(peach).frame(width: 34, height: 34).background(peach.opacity(0.15), in: Circle())
+                    .foregroundStyle(accent).frame(width: 34, height: 34).background(accent.opacity(0.15), in: Circle())
             }.buttonStyle(.plain).accessibilityLabel(stopLabel).help(stopLabel)
         }
         .onChange(of: words) { copied = false }
@@ -163,10 +163,7 @@ struct CaptionStrip: View {
         .padding(.leading, 11).padding(.trailing, 9).padding(.vertical, 8)
         .background {
             let shape = RoundedRectangle(cornerRadius: 25, style: .continuous)
-            shape.fill(LinearGradient(colors: [Color(white: 0.13), Color(white: 0.045)],
-                                      startPoint: .topLeading, endPoint: .bottomTrailing))
-            shape.fill(RadialGradient(colors: [peach.opacity(listening ? 0.2 : 0.09), .clear],
-                                      center: .leading, startRadius: 0, endRadius: 88))
+            shape.fill(MitraMark.surface)
             shape.strokeBorder(.white.opacity(contrast == .increased ? 0.58 : 0.2))
         }
         .colorScheme(.dark)

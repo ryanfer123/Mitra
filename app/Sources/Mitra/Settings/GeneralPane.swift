@@ -16,7 +16,7 @@ struct GeneralPane: View {
     let choice = model.chosenModel
     Form {
       Section { StatusCard(model: model) }
-      Section("Answers") {
+      Section("Responses") {
         Picker(selection: Bindable(model.store).model) {
           ForEach([KeyService.sarvam, .openai, .anthropic], id: \.self) { service in
             Section(service.name) {
@@ -33,7 +33,7 @@ struct GeneralPane: View {
         }
         speedPicker(choice)
         LabeledContent {
-          Button("Change Voice…") {
+          Button("Choose Voice…") {
             model.left(.general)
             model.pane = .voice
           }
@@ -58,7 +58,7 @@ struct GeneralPane: View {
       } header: {
         Text("Weather")
       } footer: {
-        Text("Weather requests share your city with the selected model and Open-Meteo.")
+        Text("For forecasts, Mitra shares this city with your selected model and Open-Meteo.")
       }
     }
   }

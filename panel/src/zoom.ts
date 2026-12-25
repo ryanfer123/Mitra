@@ -108,6 +108,38 @@ function addButtons(viewport: Element): void {
 /** A per-figure toggle, offered only when the scene includes callouts. Keeping
  * labels mounted avoids losing their 3D anchor during a rotation or a voice edit. */
 function syncLabels(figure: Element): void {
+  // Spotlight one part without changing the model's rotation or the pen anchors.
+  const tags = () => [...figure.querySelectorAll<HTMLElement>(".oui3-label-tag")];
+  for (const tag of tags()) {
+    const label = tag.textContent?.trim() ?? "";
+    if (tag.title !== label) tag.title = label;
+    if (tag.hasAttribute("aria-pressed")) continue;
+    tag.tabIndex = 0;
+    tag.setAttribute("role","button");
+    tag.setAttribute("aria-pressed","false");
+    tag.addEventListener("pointerdown", event => event.stopPropagation());
+    tag.onclick = event => {
+      event.stopPropagation();
+      const select = tag.getAttribute("aria-pressed") !== "true";
+      for (const item of tags()) item.setAttribute("aria-pressed",String(select && item === tag));
+    };
+    tag.onkeydown = event => {
+      if (event.key === " " || event.key === "Enter") {
+        event.preventDefault();
+        if (!event.repeat) tag.click();
+      } else if (event.key === "Escape" && tag.getAttribute("aria-pressed") === "true") {
+        event.preventDefault();
+        event.stopPropagation();
+        tag.click();
+      } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        const order = tags();
+        const next = order[(order.indexOf(tag) + (event.key === "ArrowRight" ? 1 : -1) + order.length) % order.length];
+        event.preventDefault();
+        next?.focus();
+        if (next !== tag && next?.getAttribute("aria-pressed") !== "true") next?.click();
+      }
+    };
+  }
   const controls = figure.querySelector(".fv-zoom");
   if (!controls) return;
   const existing = controls.querySelector(".fv-labels");

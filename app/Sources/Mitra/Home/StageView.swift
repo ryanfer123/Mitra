@@ -21,20 +21,19 @@ struct StageView: View {
 
   private var isOpen: Bool { model.stage != .hidden }
   private var shape: UnevenRoundedRectangle {
-    UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous)
+    UnevenRoundedRectangle(bottomLeadingRadius: 22, bottomTrailingRadius: 22, style: .continuous)
   }
 
   var body: some View {
     ZStack(alignment: .top) {
       if still {
-        card.background(.black, in: shape).clipShape(shape).background(glow)
+        card.background(MitraMark.surface, in: shape).clipShape(shape)
       } else {
         // What is drawn: the measured card while open, the notch while closed.
         let shown = isOpen && size.height > 0 ? size : model.notch
-        glow.frame(width: shown.width, height: shown.height).opacity(isOpen ? 1 : 0)
-        shape.fill(.black)
+        shape.fill(MitraMark.surface)
           .frame(width: shown.width, height: shown.height)
-          .shadow(color: .black.opacity(isOpen ? 0.45 : 0), radius: 18, y: 8)
+          .shadow(color: .black.opacity(isOpen ? 0.21 : 0), radius: 9, y: 5)
           .opacity(isOpen ? 1 : 0)
         card
           .onGeometryChange(for: CGSize.self) { $0.size } action: { new in
@@ -64,41 +63,24 @@ struct StageView: View {
     }
   }
 
-  /// Warm, low light under the launcher. Alerts use their own stronger glow.
-  @ViewBuilder private var glow: some View {
-    if let color = glowColor {
-      Ellipse().fill(color.opacity(0.75)).padding(.horizontal, -22).padding(.vertical, -10).blur(radius: 26)
-    }
-  }
-
-  private var glowColor: Color? {
-    switch model.stage {
-    case .hidden: nil
-    case .home: model.local == nil ? nil : MitraMark.orange.opacity(0.32)
-    case .question(let question): question.robot == nil ? MitraMark.orange : RobotPalette.lilac
-    case .arrival(let job), .news(let job): RobotPalette.of(job.color).deep
-    }
-  }
 }
 
-/// Mitra's own sign: the glossy ball it also shows in the island while it speaks.
+/// A short waveform, also used by the app icon. No spill outside its bounds.
 struct MitraMark: View {
-  static let orange = Color(red: 1, green: 0.54, blue: 0.24)
+  nonisolated static let accent = Color(red: 0.65, green: 0.74, blue: 1)
+  nonisolated static let surface = Color(red: 0.083, green: 0.094, blue: 0.124)
+  nonisolated static let teal = Color(red: 0.38, green: 0.83, blue: 0.85)
   var size: CGFloat = 16
 
   var body: some View {
-    ZStack {
-      Circle().fill(
-        AngularGradient(
-          colors: [Self.orange, Color(red: 1, green: 0.78, blue: 0.59), Color(red: 1, green: 0.64, blue: 0.36), Self.orange],
-          center: .center))
-      Circle().fill(
-        RadialGradient(
-          colors: [.white.opacity(0.85), .white.opacity(0)], center: UnitPoint(x: 0.32, y: 0.28), startRadius: 0,
-          endRadius: size * 0.56))
+    HStack(spacing: size * 0.065) {
+      ForEach(0..<5, id: \.self) { i in
+        Capsule()
+          .fill(i < 2 ? Color(red: 0.51, green: 0.59, blue: 1) : i == 2 ? Self.accent : Self.teal)
+          .frame(width: size * 0.135, height: size * [0.34, 0.74, 0.44, 0.74, 0.34][i])
+      }
     }
     .frame(width: size, height: size)
-    .shadow(color: Self.orange.opacity(0.6), radius: size * 0.3)
     .accessibilityHidden(true)
   }
 }

@@ -14,6 +14,7 @@ import { library } from "./library.ts";
 import { Pacer } from "./pacer.ts";
 import { cleanStatement, attachLabels } from "./sanitize.ts";
 import { makeSelection } from "./selection.ts";
+import { enhanceAnswers } from "./comparisons.ts";
 import { watchZoom } from "./zoom.ts";
 
 /** The functions the app calls (see Tasks 3 and 5 of the plans). */
@@ -55,6 +56,12 @@ declare global {
 const stage = document.getElementById("stage")!; // the renderer draws in here
 const guide = createGuide(stage, document.getElementById("guide")!);
 keepLabelsInside(stage); // no label is ever cut off by the panel's edge
+// Tabs can mount an entirely new panel without a new model response.
+stage.addEventListener("click", event => {
+  if (event.target instanceof Element && event.target.closest(".oui3-tab")) {
+    requestAnimationFrame(() => enhanceAnswers(stage));
+  }
+});
 watchZoom(stage); // scroll or pinch over a 3D figure zooms it, by a sensible amount
 watchNewestCard(stage); // on pages without a 3D figure, the newest card scrolls into view
 tagAnchors(library); // every HTML part carries the name of its statement, for the pen
@@ -151,6 +158,7 @@ function show(program: string, isStreaming: boolean): void {
       },
     });
     renderer.update(attachLabels(program), isStreaming);
+    if (!isStreaming) enhanceAnswers(stage);
     // Two animation frames give WebKit a paint opportunity after the first content.
     if (pendingFrame && stage.querySelector(".oui3-figure, .fv-card, .fv-tile, table, canvas, .oui3-table, .oui3-card")) {
       const frame = pendingFrame;

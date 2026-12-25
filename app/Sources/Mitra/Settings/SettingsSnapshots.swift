@@ -42,7 +42,7 @@ enum SettingsSnapshots {
     var refused = fine
     refused[.openai] = .refused
     refused[.brave] = .unsure
-    return [
+    let basic = [
       ("general", model(keys, fine) { $0.showForSnapshot(pane: .general) }),
       ("voice", model(keys, fine) {
         $0.showForSnapshot(pane: .voice)
@@ -73,11 +73,89 @@ enum SettingsSnapshots {
         $0.permissions.showForSnapshot(screenRecording: false)
       }),
     ]
+    guard ProcessInfo.processInfo.environment["MITRA_SETTINGS_MATRIX"] == "1" else { return basic }
+
+    // Ten fixtures per pane in each appearance. No real preferences or requests.
+    var suite = basic
+    func add(_ pane: SettingsPane, _ suffix: String, configure: (SettingsModel) -> Void = { _ in }) {
+      suite.append((pane.rawValue + "-" + suffix, model(keys, fine) {
+        $0.showForSnapshot(pane: pane)
+        configure($0)
+      }))
+    }
+    add(.general, "mic") { $0.permissions.showForSnapshot(microphone: false) }
+    add(.general, "fast") { $0.store.model = "gpt-6-luna"; $0.store.fast = true }
+    add(.general, "standard") { $0.store.model = "gpt-6-luna" }
+    add(.general, "city") { $0.store.city = "मुंबई" }
+    add(.general, "compact") { $0.store.city = "Thiruvananthapuram" }
+    add(.general, "voice") { $0.store.voiceId = "ishita_enhi_customer_expressive" }
+    add(.general, "missing") { $0.keys.showForSnapshot(nothing) }
+
+    add(.voice, "playing") { $0.preview.showForSnapshot(playing: $0.voice.id) }
+    add(.voice, "filtered") { $0.voiceSearch = "sOcial" }
+    add(.voice, "no-results") { $0.voiceSearch = "qzx" }
+    add(.voice, "style") { $0.voiceSearch = "customer" }
+    add(.voice, "compact") { $0.store.voiceId = "ishita_enhi_customer_expressive" }
+    add(.voice, "provider") { $0.store.voiceId = VoiceChoice.all.first { $0.service == .fish }!.id }
+    add(.voice, "missing") { $0.keys.showForSnapshot(nothing) }
+    add(.voice, "hindi") { $0.voiceSearch = "Hindi" }
+
+    add(.screen, "empty") { $0.store.blockedApps = [] }
+    add(.screen, "single") { $0.store.blockedApps = Array(BlockedApp.defaults.prefix(1)) }
+    add(.screen, "scrolled") {
+      $0.store.blockedApps += (1...7).map { BlockedApp(id: "example.app.\($0)", name: "Sample app \($0)") }
+    }
+    add(.screen, "compact") { $0.store.blockedApps = [BlockedApp(id: "example.design", name: "Design documents and long shared notes")] }
+    add(.screen, "sharing") { $0.store.model = "gpt-6-luna" }
+    add(.screen, "private") { $0.store.model = "gpt-6-luna"; $0.store.sharesScreen = false }
+    add(.screen, "permission") { $0.store.model = "gpt-6-luna"; $0.permissions.showForSnapshot(screenRecording: false) }
+    add(.screen, "private-blocked") {
+      $0.store.model = "gpt-6-luna"; $0.store.sharesScreen = false
+      $0.permissions.showForSnapshot(screenRecording: false)
+    }
+
+    for count in [0, 1, 1000] {
+      for learns in [true, false] {
+        add(.memory, "\(count)-\(learns ? "on" : "off")") {
+          $0.showForSnapshot(pane: .memory, factCount: count)
+          $0.store.learnsAboutMe = learns
+        }
+      }
+    }
+    add(.memory, "missing") { $0.keys.showForSnapshot(nothing) }
+    add(.memory, "compact") { $0.store.learnsAboutMe = false }
+    add(.memory, "alternate") {
+      $0.showForSnapshot(pane: .memory, factCount: 0)
+      $0.store.model = "gpt-6-luna"
+      $0.keys.showForSnapshot(nothing)
+    }
+
+    add(.accounts, "provider") { $0.store.model = "gpt-6-luna" }
+    add(.accounts, "missing") { $0.store.model = "claude-sonnet-5-5" }
+    add(.accounts, "disconnected-scrolled") { $0.showForSnapshot(pane: .accounts, gmail: false) }
+    add(.accounts, "compact") { $0.editing = .sarvam }
+    add(.accounts, "scrolled") { $0.editing = .fish }
+    add(.accounts, "mic") { $0.permissions.showForSnapshot(microphone: false) }
+    add(.accounts, "empty") { $0.keys.showForSnapshot(nothing) }
+    add(.accounts, "attention") { $0.keys.showForSnapshot(fine.merging([.sarvam: .refused]) { _, new in new }) }
+
+    // Exercise signed-out Cloud with narrow and wide windows, registration,
+    // high contrast and scrolling. No authentication or network calls.
+    for layout in ["compact", "wide", "tall", "short", "compact-scrolled", "short-scrolled",
+                   "register", "register-wide-contrast", "register-compact-contrast"] {
+      add(.cloud, layout) { $0.snapshotRegistration = layout.contains("register") }
+    }
+    return suite
   }
 
   private static func photograph(_ model: SettingsModel, _ name: String, appearance: NSAppearance.Name, in folder: URL) {
     let window = SettingsWindow.make(model)
-    window.appearance = NSAppearance(named: appearance)
+    let increased: NSAppearance.Name = appearance == .darkAqua ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua
+    window.appearance = NSAppearance(named: name.contains("contrast") ? increased : appearance)
+    if name.contains("compact") { window.setContentSize(.init(width: 714, height: 470)) }
+    if name.contains("wide") { window.setContentSize(.init(width: 1110, height: 635)) }
+    if name.contains("tall") { window.setContentSize(.init(width: 780, height: 760)) }
+    if name.contains("short") { window.setContentSize(.init(width: 864, height: 480)) }
     if let sharpest = NSScreen.screens.max(by: { $0.backingScaleFactor < $1.backingScaleFactor }) {
       window.setFrameOrigin(NSPoint(x: sharpest.frame.midX - window.frame.width / 2, y: sharpest.frame.midY - window.frame.height / 2))
     }
@@ -85,7 +163,9 @@ enum SettingsSnapshots {
     SettingsWindow.bringUp(window, model)
     settle(0.34)
     if name.contains("scrolled"), let pane = window.contentView.flatMap(longestPane) {
-      pane.contentView.scroll(to: NSPoint(x: 0, y: pane.contentView.bounds.minY + 90))
+      let clip = pane.contentView
+      let desired = clip.bounds.offsetBy(dx: 0, dy: name.contains("voice") ? 90 : 400)
+      clip.scroll(to: clip.constrainBoundsRect(desired).origin)
       pane.reflectScrolledClipView(pane.contentView)
       settle(0.5)
     }

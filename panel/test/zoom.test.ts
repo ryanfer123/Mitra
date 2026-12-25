@@ -220,3 +220,21 @@ it("reserves astronomical backgrounds for space lessons", async () => {
   await Promise.resolve();
   expect(figure.classList.contains("space-scene")).toBe(false);
 });
+
+it("keeps the target pin selected on arrow navigation and clears it on Escape",async()=>{
+  const {viewport}=addFigure();
+  const pins=["केंद्र","परमाणु"].map(label=>{
+    const pin=document.createElement("span");
+    pin.className="oui3-label-tag";
+    pin.textContent=label;
+    viewport.append(pin);
+    return pin;
+  });
+  await Promise.resolve();
+  pins[1]!.click();
+  pins[0]!.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight"}));
+  expect(pins[1]!.getAttribute("aria-pressed")).toBe("true");
+  pins[1]!.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
+  expect(pins[1]!.getAttribute("aria-pressed")).toBe("false");
+  expect(pins[1]!.title).toBe("परमाणु");
+});

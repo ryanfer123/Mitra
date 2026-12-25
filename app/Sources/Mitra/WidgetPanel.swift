@@ -256,7 +256,22 @@ private struct LiveCard: View {
               }
             }
           }
-          .padding(.top, 6)
+          .padding(.top, 8)
+          .overlay(alignment: .top) {
+            GeometryReader { proxy in
+              let total = CGFloat(widget.rows.count)
+              let passed = CGFloat(widget.rows.filter { $0.state == .passed }.count)
+              Capsule().fill(.secondary.opacity(0.16))
+                .overlay(alignment: .leading) {
+                  Capsule().fill(widget.state.tint)
+                    .frame(width: proxy.size.width * passed / max(total, 1))
+                }
+            }
+            .frame(height: 3)
+            .accessibilityLabel("Steps passed")
+            .accessibilityValue("\(widget.rows.filter { $0.state == .passed }.count) of \(widget.rows.count)")
+          }
+          .padding(.top, 8)
         }
       }
     }
@@ -266,7 +281,7 @@ private struct LiveCard: View {
       RoundedRectangle(cornerRadius: 18, style: .continuous)
         .strokeBorder(widget.state.isFinished ? widget.state.tint.opacity(glowing ? 0.9 : 0.35) : .white.opacity(0.12), lineWidth: 1)
     }
-    .shadow(color: glowing ? widget.state.tint.opacity(0.55) : .black.opacity(0.18), radius: glowing ? 18 : 10, y: 4)
+    .shadow(color: .black.opacity(0.16), radius: 7, y: 3)
     .overlay(alignment: .topLeading) {
       if hovering {
         Button(action: close) {

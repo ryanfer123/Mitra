@@ -60,7 +60,7 @@ export function waterModel(canvas, reduced) {
     const isOxygen = id === 'O';
     const tint = isOxygen ? oxygen : '#d4ddff';
     const active = cue === id || cue === 'both';
-    glow(x,y,r*1.94,r*1.94,tint + (active ? 'de' : '50'));
+
     ctx.save();
     ctx.translate(x,y);
     ctx.scale(r,r);
@@ -97,7 +97,7 @@ export function waterModel(canvas, reduced) {
     if (active) {
       ctx.beginPath();
       ctx.arc(x,y,r+7,0,Math.PI*2);
-      ctx.strokeStyle='#ffeabf';
+      ctx.strokeStyle='#93e8ff';
       ctx.lineWidth=2;
       ctx.stroke();
     }
@@ -107,7 +107,7 @@ export function waterModel(canvas, reduced) {
     const originY = top ? 69 : 389;
     const text = lang === 'hi' ? (top ? 'ऑक्सीजन' : 'हाइड्रोजन') : (top ? 'Oxygen' : 'Hydrogen');
     const highlight = cue === atom.id || cue === 'both';
-    ctx.fillStyle = highlight ? '#ffd68e' : '#ffffff';
+    ctx.fillStyle = highlight ? '#93e8ff' : '#ffffff';
     ctx.font = '550 24px -apple-system, sans-serif';
     ctx.fillText(text + ' (' + atom.id + ')', 12,originY);
     const base = 16 + ctx.measureText(text + ' (' + atom.id + ')').width;
@@ -118,7 +118,7 @@ export function waterModel(canvas, reduced) {
     ctx.moveTo(base+4, originY-7);
     ctx.lineTo(Math.max(base+8,(base+endX)/2),originY-7);
     ctx.lineTo(endX,endY);
-    ctx.strokeStyle = highlight ? '#ffd68e' : '#ffffffab';
+    ctx.strokeStyle = highlight ? '#93e8ff' : '#ffffffab';
     ctx.lineWidth = 1.6;
     ctx.stroke();
     ctx.beginPath();
@@ -130,12 +130,6 @@ export function waterModel(canvas, reduced) {
     ctx.setTransform(canvas.width/680,0,0,canvas.height/510,0,0);
     ctx.clearRect(0,0,680,510);
     const [o,h1,h2] = atoms.map(project);
-    glow(380,425,310,47,'#8d80d666');
-    glow(380,425,300,4,'#f5b8df55');
-    for (const a of [o,h1,h2]) {
-      glow(a.x,425,a.radius*1.3,24,(a.id === 'O' ? oxygen : '#ccccff') + 'b8');
-      glow(a.x,425,a.radius*.8,6,'#ffffff7d');
-    }
     // Paint a bond just before its nearer atom, so end-on views occlude it.
     for (const atom of [o,h1,h2].sort((a,b) => a.z-b.z)) {
       if (atom === o) {
@@ -149,7 +143,7 @@ export function waterModel(canvas, reduced) {
     if (cue === 'angle') {
       ctx.textAlign = 'center';
       ctx.font = '600 28px -apple-system, sans-serif';
-      ctx.fillStyle = '#ffe3c7';
+      ctx.fillStyle = '#93e8ff';
       ctx.fillText('∠ H–O–H   104.5°',380,475);
       ctx.textAlign = 'left';
     }

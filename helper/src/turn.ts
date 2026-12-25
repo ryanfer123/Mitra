@@ -39,6 +39,7 @@
  */
 import { runAbility, toTool } from "./abilities/index.ts";
 import { ResultMemory } from "./abilities/results.ts";
+import { forecastRequest, forecastSpeech } from "./abilities/weather.ts";
 import { fillInCards } from "./abilities/show.ts";
 import type { Ability } from "./abilities/types.ts";
 import { messageFor, ServiceError } from "./errors.ts";
@@ -529,6 +530,12 @@ export class TurnRunner {
     // "The words were heard" closes an open question in the notch. After a card nobody said anything.
     if (!turn.card) this.send(turn, { type: "turn.transcribed", turnId: turn.id });
 
+    // The native app rechecks this request. No folder names, pixels or clipboard content come back.
+    if (!turn.card && !turn.walk && question.length <= 120 && isMacUtility(question)) {
+      turn.question = "";
+      this.send(turn, { type: "turn.localTool", turnId: turn.id, text: question });
+      return { type: "turn.done", turnId: turn.id };
+    }
     // Only the direct transcript may request local OCR. No model output or tool can trigger it.
     if (!turn.card && question.length <= 120 && /^(?:(?:point to|circle the words|find on screen) .{1,80}|(?:explain (?:my|this)|summari[sz]e my) screen)[.!?]*$/iu.test(question)) {
       turn.question = ""; // Do not save a local screen query in conversation history.
@@ -544,6 +551,15 @@ export class TurnRunner {
       };
       await this.speakLines(turn, this.deps.tts(), guide());
       return { type: "turn.done", turnId: turn.id };
+    }
+    // A direct forecast needs neither a screenshot nor two chat completions to call
+    // the tool and rediscover its card. Only use words from the current transcript.
+    const forecast = forecastRequest(question);
+    if (forecast && (forecast.place || !this.history.length) && !turn.card && !turn.walk && !turn.focus &&
+        !turn.screen?.textBox?.selected && !turn.screen?.images.some(image => image.markedAt !== undefined) &&
+        this.deps.modelService() === "Sarvam" && this.deps.abilities.some(a => a.name === "get_weather") &&
+        !responseLanguage(question, this.history)) {
+      return this.answerForecast(turn, forecast);
     }
     // Short self-contained render requests already lead with a fact. Don't race it
     // against a second model call and an extra sentence of introductory speech.
@@ -630,6 +646,43 @@ export class TurnRunner {
     if (turn.lines.length === (turn.opening?.text ? 1 : 0)) throw new Error("the model wrote nothing");
     const asks = closingQuestion(turn.lines);
     if (asks) this.send(turn, { type: "turn.question", turnId: turn.id, text: asks, options: turn.choices });
+    return { type: "turn.done", turnId: turn.id };
+  }
+
+  private async answerForecast(turn: Turn, forecast: NonNullable<ReturnType<typeof forecastRequest>>): Promise<HelperMessage> {
+    const { signal } = turn.stop;
+    const voice = this.deps.tts();
+    // Isolate the lookup so cancellation, timeout or a miss cannot reuse a previous city's data.
+    const results = new ResultMemory();
+    const started = performance.now();
+    const result = await runAbility(
+      this.deps.abilities,
+      { name: "get_weather", input: { place: forecast.place } },
+      { signal, turnId: turn.id, question: turn.question, results },
+    );
+    signal.throwIfAborted();
+    this.deps.log("ability get_weather took", performance.now() - started);
+    const found = results.entries()[0]?.[1];
+    const weather = found?.kind === "weather" ? found : undefined;
+    if (weather) {
+      const number = this.results.add([weather])[0]!;
+      const show = `forecast = Show(${number})`;
+      const card = this.results.card(show);
+      if (card) {
+        turn.instantDrawing = true;
+        this.sendCardExtras(turn, number);
+        const root = "root = Stack([forecast])";
+        this.send(turn, { type: "turn.drawing", turnId: turn.id, line: 0, code: root });
+        this.drawing.add(turn.id, 0, root);
+        this.send(turn, { type: "turn.drawing", turnId: turn.id, line: 0, code: card.code });
+        this.drawing.add(turn.id, 0, show);
+      }
+    }
+    this.logTime(turn, "first_text");
+    const speech = forecastSpeech(weather, forecast.period, result);
+    await this.speakLines(turn, voice, linesOf([speech]));
+    const asks = closingQuestion(turn.lines);
+    if (asks) this.send(turn, { type: "turn.question", turnId: turn.id, text: asks, options: [] });
     return { type: "turn.done", turnId: turn.id };
   }
 
@@ -1116,4 +1169,16 @@ export function mergeKeys(
     anthropic: pick(fromApp.anthropic, fromEnvFile.ANTHROPIC_API_KEY),
     brave: pick(fromApp.brave, fromEnvFile.BRAVE_API_KEY),
   };
+}
+
+function isMacUtility(transcript: string): boolean {
+  const words = transcript.toLowerCase().replace(/[.!?]+$/u, "").trim().replace(/\s+/gu, " ")
+    .replace(/^please /u, "").replace(/ please$/u, "");
+  return [
+    /^(?:scan (?:a |my )?folder|choose (?:a )?folder|analy[zs]e (?:a )?folder|folder scan)$/u,
+    /^(?:(?:scan|show|analy[zs]e) (?:my )?downloads|scan (?:my )?downloads folder|downloads dikhao)$/u,
+    /^(?:capture (?:screen )?text|read (?:my )?screen|screen text|(?:capture|extract) text from (?:my )?screen|(?:select|scan) screen text)$/u,
+    /^(?:read (?:my |the )?clipboard(?: aloud)?|read (?:my )?(?:copied text|clipboard text)|clipboard padho)$/u,
+    /^(?:read (?:text from )?(?:my )?(?:copied|clipboard) image|read (?:text from )?copied screenshot)$/u,
+  ].some(pattern => pattern.test(words));
 }

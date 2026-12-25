@@ -51,6 +51,7 @@ export const Fact = defineComponent<FactParts>({
 interface DayParts extends Record<string, unknown> {
   root: HTMLElement;
   badge: HTMLElement;
+  tips: HTMLButtonElement;
   title: HTMLElement;
   about: HTMLElement;
   stops: HTMLElement;
@@ -109,8 +110,16 @@ export const Day = defineComponent<DayParts>({
       const head = el("div", "fv-day-head", root);
       const badge = el("span", "fv-day-badge", head);
       const words = el("div", "fv-day-words", head);
+      const tips = el("button", "fv-toggle-tips", head, "Hide tips");
+      tips.type = "button";
+      tips.setAttribute("aria-expanded", "true");
+      tips.onclick = () => {
+        const compact = root.classList.toggle("is-compact");
+        tips.setAttribute("aria-expanded", String(!compact));
+        tips.textContent = compact ? "Show tips" : "Hide tips";
+      };
       return {
-        root, badge, title: el("h3", "fv-day-title", words), about: el("p", "fv-day-about", words),
+        root, badge, tips, title: el("h3", "fv-day-title", words), about: el("p", "fv-day-about", words),
         stops: el("div", "fv-stops", root), credit: el("div", "fv-credit", root, "Photos from Wikipedia"), slots: [], shown: "",
       };
     },
@@ -137,6 +146,7 @@ export const Day = defineComponent<DayParts>({
         if (name) root.setAttribute("data-anchor", name);
       });
       inst.stops.replaceChildren(...built.map(({ root }) => root));
+      inst.tips.hidden = !inst.stops.querySelector(".fv-stop-tip");
     },
     dispose: (inst) => inst.slots.forEach(untrack),
     node: (inst) => inst.root,

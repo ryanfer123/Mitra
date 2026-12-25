@@ -40,11 +40,12 @@ struct ScreenCapturer {
   /// `widgets` is the widget windows on screen: the only windows of ours that may be in the picture.
   /// `menuBar`: keep the menu bar, for a walkthrough whose next step may be in an app's menus.
   func capture(
-    display: CGDirectDisplayID, hiding blocked: Set<String>, showing widgets: Set<CGWindowID>, menuBar: Bool = false
+    display: CGDirectDisplayID, hiding blocked: Set<String>, showing widgets: Set<CGWindowID>, menuBar: Bool = false,
+    sourceRect: CGRect? = nil
   ) async throws(Failure) -> CGImage {
     guard Self.isAllowed else { throw .notAllowed }
     do {
-      return try await grab(display: display, hiding: blocked, showing: widgets, menuBar: menuBar)
+      return try await grab(display: display, hiding: blocked, showing: widgets, menuBar: menuBar, sourceRect: sourceRect)
     } catch let error as Failure {
       throw error
     } catch let error as SCStreamError where error.code == .userDeclined {
@@ -55,7 +56,8 @@ struct ScreenCapturer {
   }
 
   private func grab(
-    display displayID: CGDirectDisplayID, hiding blocked: Set<String>, showing widgets: Set<CGWindowID>, menuBar: Bool
+    display displayID: CGDirectDisplayID, hiding blocked: Set<String>, showing widgets: Set<CGWindowID>, menuBar: Bool,
+    sourceRect: CGRect?
   ) async throws -> CGImage {
     // Ask macOS for the running apps every time, so an app opened a second ago is left out too.
     let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
@@ -89,14 +91,21 @@ struct ScreenCapturer {
     // it while no hidden app is running (its next step may be in the menus).
     filter.includeMenuBar = menuBar && !hiddenAppIsRunning
 
+    // Selection coordinates are local to this display, regardless of the other displays’ origins.
+    // Never expand an invalid selection to the full screen.
+    let bounds = CGRect(origin: .zero, size: filter.contentRect.size)
+    let region = sourceRect ?? bounds
+    guard !region.isEmpty, bounds.contains(region) else { throw Failure.failed }
+
     // contentRect is in points; multiplying by the scale gives the display's real pixel size
     // (a Retina screen has 2 pixels per point). Shrink if the longer side is over the limit, never enlarge.
-    let pixelWidth = filter.contentRect.width * CGFloat(filter.pointPixelScale)
-    let pixelHeight = filter.contentRect.height * CGFloat(filter.pointPixelScale)
+    let pixelWidth = region.width * CGFloat(filter.pointPixelScale)
+    let pixelHeight = region.height * CGFloat(filter.pointPixelScale)
     guard pixelWidth >= 1, pixelHeight >= 1 else { throw Failure.failed }
     let shrink = min(1, Self.maxSide / max(pixelWidth, pixelHeight))
 
     let config = SCStreamConfiguration()
+    if let sourceRect { config.sourceRect = sourceRect }
     config.width = max(1, Int((pixelWidth * shrink).rounded()))
     config.height = max(1, Int((pixelHeight * shrink).rounded()))
     config.showsCursor = false

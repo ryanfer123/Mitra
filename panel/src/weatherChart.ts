@@ -1,0 +1,128 @@
+import { z } from "zod/v4";
+
+const readings = z.array(z.number().nullable()).max(24);
+export const forecastHours = z.object({
+  temp: readings,
+  precip: readings,
+  wind: readings,
+  hour: z.number().int().min(0).max(23),
+});
+const metrics = ["temp", "precip", "wind"] as const;
+type Metric = (typeof metrics)[number];
+const names = { temp: "Temperature", precip: "Precipitation", wind: "Wind" };
+const clock = (i: number) => String(i).padStart(2, "0") + ":00";
+
+function svg<K extends keyof SVGElementTagNameMap>(parent: Element, name: K, attrs: Record<string, string | number>) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg",name);
+  for (const [k,v] of Object.entries(attrs)) element.setAttribute(k,String(v));
+  parent.append(element);
+  return element;
+}
+
+/** A chart uses only the supplied local-hour samples. Missing hours break the line. */
+export function hourChart(root: HTMLElement) {
+  let selected: Metric = "temp";
+  const tabs = document.createElement("div");
+  tabs.className = "wx-choices";
+  tabs.setAttribute("role","group");
+  tabs.setAttribute("aria-label","Hourly forecast");
+  const buttons = metrics.map(metric => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = names[metric];
+    tabs.append(button);
+    return button;
+  });
+  const plot = document.createElement("div");
+  plot.className = "wx-plot";
+  root.append(tabs,plot);
+  return (data: unknown, unit: string, day: string) => {
+    const result = forecastHours.safeParse(data);
+    const hourly = result.success ? result.data : undefined;
+    const available = metrics.filter(key => hourly?.[key].some(v => v != null));
+    root.hidden = !available.length;
+    if (!hourly || !available.length) return;
+    let hour = hourly.hour;
+    const suffix = {temp:"°"+unit,precip:"%",wind:unit==="F" ? " mph" : " km/h"};
+    function draw(key: Metric) {
+      if (!hourly) return;
+      selected = key;
+      const values = hourly[key];
+      const known = values.filter((v): v is number => v !== null);
+      const low = key==="temp" ? Math.min(...known)-1 : 0;
+      const high = key==="precip" ? 100 : Math.max(...known)+1;
+      const x = (i: number) => 14 + i*332/23;
+      const y = (v: number) => 76 - (v-low)*56/(high-low);
+      buttons.forEach((button,i)=>{
+        const metric = metrics[i]!;
+        button.hidden = !available.includes(metric);
+        button.setAttribute("aria-pressed",String(metric===key));
+        button.onclick = () => { if (metric!==selected) draw(metric); };
+      });
+      plot.replaceChildren();
+      plot.dataset.metric = key;
+      const graph = svg(plot,"svg",{viewBox:"0 0 360 80",preserveAspectRatio:"none","aria-hidden":"true"});
+      for (const row of [20,48,76]) svg(graph,"line",{x1:14,x2:346,y1:row,y2:row,class:"wx-rule"});
+      let section: string[] = [];
+      const flush = (end: number) => {
+        const begin = end+1-section.length;
+        if (section.length===1) svg(graph,"circle",{cx:x(begin),cy:y(values[begin]!),r:2.5,fill:"currentColor"});
+        if (section.length>1) {
+          const d = "M"+section.join(" L");
+          svg(graph,"path",{class:"wx-fill", d:d+" L"+x(end)+" 76 L"+x(begin)+" 76Z"});
+          svg(graph,"path",{class:"wx-line",d,pathLength:1});
+        }
+        section=[];
+      };
+      for(let i=0;i<24;i++){
+        const v=values[i];
+        if(v==null) { flush(i-1); continue; }
+        if(key==="precip") svg(graph,"rect",{x:x(i)-4,y:y(v),width:8,height:Math.max(1,76-y(v)),rx:2,class:"wx-bar"});
+        else section.push(x(i)+" "+y(v));
+      }
+      flush(23);
+      const rule = svg(graph,"line",{y1:16,y2:76,class:"wx-guide"});
+      const point = svg(graph,"circle",{r:4.5,class:"wx-point"});
+      const hours = document.createElement("div");
+      hours.className = "wx-hours";
+      hours.setAttribute("aria-hidden","true");
+      for (const i of [0, 6, 12, 18, 23]) {
+        const label=document.createElement("span");
+        label.textContent=clock(i);
+        label.style.left=x(i)/3.6+"%";
+        hours.append(label);
+      }
+      const readout = document.createElement("span");
+      readout.className="wx-value";
+      readout.setAttribute("aria-hidden","true");
+      const scrub = document.createElement("input");
+      scrub.type="range";
+      scrub.min="0";
+      scrub.max="23";
+      scrub.setAttribute("aria-label",day+" · "+names[key]+" by local hour");
+      plot.append(hours,readout,scrub);
+      function show(i:number){
+        hour = i;
+        const value=values[i];
+        const label=clock(i)+" · "+(value==null?"No data":value+suffix[key]);
+        readout.textContent=label;
+        readout.style.left="clamp(59px,"+x(i)/3.6+"%,100% - 59px)";
+        scrub.value=String(i);
+        scrub.setAttribute("aria-valuetext",label);
+        rule.setAttribute("x1",String(x(i)));
+        rule.setAttribute("x2",String(x(i)));
+        point.setAttribute("visibility",value==null?"hidden":"visible");
+        point.setAttribute("cx",String(x(i)));
+        point.setAttribute("cy",String(y(value??low)));
+      }
+      scrub.oninput=()=>show(scrub.valueAsNumber);
+      scrub.onpointermove=e=>{
+        if(e.pointerType!=="mouse" || e.buttons) return;
+        const bounds=graph.getBoundingClientRect();
+        show(Math.max(0,Math.min(23,Math.round(((e.clientX-bounds.left)*360/bounds.width-14)*23/332))));
+      };
+      show(hour);
+    }
+    draw(available.includes(selected)?selected:available[0]!);
+  };
+}

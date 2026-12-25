@@ -26,12 +26,13 @@ struct HomeView: View {
   @AppStorage("Mitra.recentCollapsed") private var recentCollapsed = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var showsAllEntries = false
+  @State private var historyHeight: CGFloat = 0
   @State private var showsAllRobots = false
   /// The first press on Clear asks, the second one deletes.
   @State private var isClearing = false
   @State private var startedFresh = false
 
-  static let width: CGFloat = 588
+  static let width: CGFloat = 600
   private static let fewRobots = 4
 
   private var compact: Bool {
@@ -43,19 +44,25 @@ struct HomeView: View {
       topRow
       VStack(alignment: .leading, spacing: 18) {
         if let local = model.local, model.question == nil, model.focus == nil, !clipIsOpen {
-          AssistantView(model: local, greeting: Self.greeting(hour: Calendar.current.component(.hour, from: .now), name: isStill ? "" : Self.firstName))
+          if let tool = local.tools.source {
+            MacToolView(model: local, tool: tool)
+          } else {
+            AssistantView(model: local)
+          }
         } else {
           hello
         }
         if let question = model.question { ask(question) }
-        if !model.jobs.isEmpty { robots }
-        if !model.entries.isEmpty { conversation }
+        if model.local?.tools.source == nil || model.question != nil || model.focus != nil || clipIsOpen {
+          if !model.jobs.isEmpty { robots }
+          if !model.entries.isEmpty { conversation }
+        }
       }
       .padding(.horizontal, 20)
-      .padding(.top, compact ? 12 : 10)
-      .padding(.bottom, compact ? 16 : 20)
+      .padding(.top, 12)
+      .padding(.bottom, 15)
     }
-    .frame(width: compact ? max(564, model.notch.width + 192) : Self.width)
+    .frame(width: compact ? max(Self.width, model.notch.width + 192) : Self.width)
     .fixedSize(horizontal: false, vertical: true)
     .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.86), value: model.openEntry)
     .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.86), value: model.jobs)
@@ -66,14 +73,14 @@ struct HomeView: View {
   /// Beside the camera, never under it.
   private var topRow: some View {
     HStack(spacing: 7) {
-      MitraMark(size: 17)
-      Text("Mitra").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.94))
+      MitraMark(size: 23)
+      Text("Mitra").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.94))
       Spacer(minLength: model.notch.width)
       HStack(spacing: 3) {
         if let local = model.local {
           DashboardControl("waveform", "Voice settings") { local.onVoiceGuide() }
         }
-        DashboardControl("gearshape", "Settings", action: actions.openSettings)
+        DashboardControl("slider.horizontal.3", "Settings", action: actions.openSettings)
         if let local = model.local {
           Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 13)
             .padding(.horizontal, 3).accessibilityHidden(true)
@@ -83,7 +90,7 @@ struct HomeView: View {
     }
     .padding(.leading, 20)
     .padding(.trailing, 14)
-    .frame(height: max(model.notch.height, 32))
+    .frame(height: max(model.notch.height, 36))
   }
 
   private var hello: some View {
@@ -122,15 +129,15 @@ struct HomeView: View {
     VStack(alignment: .leading, spacing: 9) {
       HStack(spacing: 7) {
         MitraMark(size: 13)
-        Text("Mitra asks").font(.system(size: 12, weight: .semibold)).foregroundStyle(MitraMark.orange)
+        Text("Mitra asks").font(.system(size: 12, weight: .semibold)).foregroundStyle(MitraMark.accent)
         Spacer()
         CornerButton(symbol: "xmark", label: "Close the question", action: actions.closeQuestion)
       }
       QuestionBody(question: question, model: model, actions: actions)
     }
     .padding(14)
-    .background(MitraMark.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(MitraMark.orange.opacity(0.35), lineWidth: 1))
+    .background(MitraMark.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(MitraMark.accent.opacity(0.35), lineWidth: 1))
   }
 
   // ---- the robots ----
@@ -160,7 +167,7 @@ struct HomeView: View {
         let running = model.jobs.filter(\.isWorking).count
         if running > 0 {
           Text("\(running) active").monospacedDigit()
-            .font(.system(size: 12, weight: .medium)).foregroundStyle(MitraMark.orange)
+            .font(.system(size: 12, weight: .medium)).foregroundStyle(MitraMark.accent)
         }
       }
       if showsAllRobots {
@@ -223,7 +230,7 @@ struct HomeView: View {
         } label: {
           HStack(spacing: 6) {
             Image(systemName: "clock.arrow.circlepath")
-            Text("Recent")
+            Text("Recent questions")
             Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
               .rotationEffect(.degrees(recentCollapsed ? 0 : 90))
           }
@@ -258,13 +265,26 @@ struct HomeView: View {
         }
       }
       if !recentCollapsed {
-        if showsAllEntries {
-          ScrollView { entryRows(model.entries) }.frame(height: clipIsOpen ? 420 : 300).scrollIndicators(.automatic)
+        if showsAllEntries || model.openEntry != nil {
+          let limit: CGFloat = clipIsOpen ? 420 : model.jobs.isEmpty ? 300 : 190
+          ScrollViewReader { scroll in
+            ScrollView {
+              entryRows(showsAllEntries ? model.entries : Array(model.entries.prefix(fewEntries)))
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { historyHeight = $0 }
+            }
+            .frame(height: historyHeight > 0 ? min(limit, ceil(historyHeight)) : limit)
+            .onChange(of: model.openEntry) { _, id in
+              if let id { scroll.scrollTo(id, anchor: .top) }
+            }
+          }
         } else {
           entryRows(Array(model.entries.prefix(fewEntries)))
         }
         if model.entries.count > fewEntries {
-          MoreButton(showsAllEntries ? "Show fewer" : "Show older") { showsAllEntries.toggle() }.padding(.top, 2)
+          MoreButton(showsAllEntries ? "Show fewer" : "Show older") {
+            if showsAllEntries { model.openEntry = nil }
+            showsAllEntries.toggle()
+          }.padding(.top, 2)
         }
       }
     }
@@ -274,7 +294,7 @@ struct HomeView: View {
   }
 
   private func entryRows(_ entries: [ConversationEntry]) -> some View {
-    LazyVStack(spacing: 5) {
+    VStack(spacing: 1) {
       ForEach(entries) { entry in
         EntryRow(
           entry: entry, isOpen: model.openEntry == entry.id, clip: model.clips?.items[entry.id], library: model.clips,
@@ -336,9 +356,9 @@ private struct EntryRow: View {
       }
       if let clip, let library, isOpen { ClipCard(item: clip, library: library).transition(.opacity) }
     }
-    .padding(.horizontal, 10)
-    .padding(.vertical, 8)
-    .background(.white.opacity(isOpen ? 0.095 : hovering ? 0.075 : 0.04), in: RoundedRectangle(cornerRadius: clip == nil ? 12 : 16, style: .continuous))
+    .padding(.horizontal, 6)
+    .padding(.vertical, 9)
+    .background(.white.opacity(isOpen ? 0.07 : hovering ? 0.055 : 0), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     .contentShape(Rectangle())
     .onHover { hovering = $0 }
   }
@@ -346,13 +366,15 @@ private struct EntryRow: View {
   private var words: some View {
     Button(action: toggle) {
       HStack(alignment: .top, spacing: 12) {
-        Text(Self.time(entry.date)).font(.system(size: 11).monospacedDigit()).foregroundStyle(.white.opacity(0.62))
-          .frame(width: 58, alignment: .leading).padding(.top, 1.5)
+        Image(systemName: clip != nil ? "cube" : "bubble.left")
+          .font(.system(size: 13, weight: .regular))
+          .foregroundStyle(isOpen ? MitraMark.accent : .white.opacity(0.58))
+          .frame(width: 17,height: 17)
+          .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: isOpen ? 8 : 3) {
           Text(entry.question).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.92))
             .lineLimit(isOpen ? nil : 1)
-          HStack(alignment: .top, spacing: 7) {
-            MitraMark(size: 9).padding(.top, 3.5)
+          if isOpen || clip?.saved != nil {
             if clip?.saved != nil, !isOpen {
               Text("Saved in Downloads").font(.system(size: 12.5)).foregroundStyle(Color(red: 0.36, green: 0.86, blue: 0.5))
             } else {
@@ -365,6 +387,10 @@ private struct EntryRow: View {
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
+        Text(Self.time(entry.date))
+          .font(.system(size: 12).monospacedDigit())
+          .foregroundStyle(.white.opacity(0.64))
+          .lineLimit(1).fixedSize().padding(.top, 1)
         Image(systemName: "chevron.down")
           .font(.system(size: 10, weight: .semibold))
           .rotationEffect(.degrees(isOpen ? 180 : 0))
@@ -417,7 +443,7 @@ private struct MoreButton: View {
 
   var body: some View {
     Button(action: action) {
-      Text(text).font(.system(size: 11.5, weight: .medium))
+      Text(text).font(.system(size: 12, weight: .medium)).frame(minHeight: 25)
         .foregroundStyle(danger ? Color(red: 1, green: 0.55, blue: 0.5) : .white.opacity(hovering ? 1 : 0.67))
         .contentShape(Rectangle())
     }

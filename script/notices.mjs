@@ -2,6 +2,11 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+console.log(`Selected city centre coordinates (names and coordinates only)
+GeoNames, https://www.geonames.org/
+Retrieved through Open-Meteo, https://open-meteo.com/en/docs/geocoding-api
+CC BY 4.0, https://creativecommons.org/licenses/by/4.0/`);
+
 const seen = new Set();
 for (const dir of ["helper", "panel"]) {
   const lock = JSON.parse(readFileSync(join(dir, "package-lock.json"), "utf8"));

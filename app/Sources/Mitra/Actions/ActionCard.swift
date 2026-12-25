@@ -7,7 +7,7 @@
 //   ╰──────────────────────────────────────╯   already on its way can't press it.
 //
 //   ╭──────────────────────────────────────╮
-//   │ Here's your text                  ✕  │   copy: when there was no text box to type into.
+//   │ Text ready to copy                  ✕  │   copy: when there was no text box to type into.
 //   │ ┌──────────────────────────────────┐ │
 //   │ │ Running 10 minutes late, sorry!  │ │
 //   │ └──────────────────────────────────┘ │
@@ -195,7 +195,7 @@ private final class CardPanel: NSPanel {
   }
 }
 
-// ---- the two cards ----
+// Approval, copy and undo
 
 private struct ApprovalCard: View {
   let ask: Ask
@@ -204,16 +204,30 @@ private struct ApprovalCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 7) {
+        MitraMark(size: 17).accessibilityHidden(true)
+        Text("Review action").font(.system(size: 12, weight: .medium))
+        Spacer()
+        Text("Esc to cancel").font(.system(size: 11))
+      }
+      .foregroundStyle(.white.opacity(0.72))
+      .padding(.bottom, 7)
       Text(ask.title)
-        .font(.system(size: 15, weight: .semibold))
+        .font(.system(size: 18, weight: .semibold))
         .foregroundStyle(.white)
         .fixedSize(horizontal: false, vertical: true)
       if let details = ask.details {
-        Text(details)
-          .font(.system(size: 13))
-          .foregroundStyle(.white.opacity(0.62))
-          .lineLimit(4)
-          .fixedSize(horizontal: false, vertical: true)
+        ScrollView {
+          Text(details)
+            .font(.system(size: 13)).lineSpacing(2)
+            .foregroundStyle(.white.opacity(0.80))
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: 104)
+        .fixedSize(horizontal: false, vertical: true)
       }
       // The red line comes before the code, so it is seen even when the code is long.
       if let warning = ask.warning {
@@ -271,8 +285,8 @@ private struct CopyCard: View {
     VStack(alignment: .leading, spacing: 10) {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
-          Text("Here's your text").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-          Text("There was no text box to type into.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+          Text("Text ready to copy").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+          Text("No editable field was selected.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.72))
         }
         Spacer()
         Button(action: close) {
@@ -350,6 +364,7 @@ private struct DoneCard: View {
 
 private struct CardButton: ButtonStyle {
   var primary = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
@@ -357,18 +372,41 @@ private struct CardButton: ButtonStyle {
       .foregroundStyle(primary ? .black : .white)
       .padding(.horizontal, 16)
       .padding(.vertical, 7)
-      .background(primary ? AnyShapeStyle(.white) : AnyShapeStyle(.white.opacity(0.12)), in: Capsule())
-      .scaleEffect(configuration.isPressed ? 0.96 : 1)
+      .background(primary ? AnyShapeStyle(MitraMark.accent) : AnyShapeStyle(.white.opacity(0.095)), in: RoundedRectangle(cornerRadius: 8))
+      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
       .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
   }
 }
 
 extension View {
-  /// The same black glass as the notch, so the card reads as part of it.
+  /// Match the launcher surface and reserve the shadow inside the window.
   fileprivate func cardBackground() -> some View {
-    background(Color(white: 0.07), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 1))
-      .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
+    background(MitraMark.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 1))
+      .shadow(color: .black.opacity(0.20), radius: 9, y: 4)
       .padding(20)  // room for the shadow inside the window
+  }
+}
+
+// Exercise the same SwiftUI views as real system actions, without performing an action.
+extension ActionCards {
+  static func examples(_ render: (AnyView, String) -> Void) {
+    let titles = ["Project review", "Afternoon tea", "Pick up the books", "पानी पीना", "Call home",
+                  "Read the next chapter", "காலை நடை", "Weekly grocery run", "Plan the weekend by train", "Meet near the station"]
+    for (i, title) in titles.enumerated() {
+      let model = CardModel()
+      model.shown = true
+      model.armed = i != 1
+      model.copied = i == 2
+      model.undone = i == 5
+      let ask = Ask(title: i == 0 ? "Review this script?" : "Create a reminder?",
+                    details: i == 8 ? String(repeating: title + " ", count: 16) : title,
+                    button: i == 0 ? "Run" : "Create",
+                    code: i == 0 ? "print(2 + 2)" : nil,
+                    warning: i == 0 ? "Read the code before continuing." : nil)
+      render(AnyView(ApprovalCard(ask: ask, model: model, answer: { _ in })), "approval-\(i)")
+      render(AnyView(CopyCard(text: i == 9 ? String(repeating: title + "\n", count: 15) : title, model: model, close: {})), "copy-\(i)")
+      render(AnyView(DoneCard(text: title, model: model, undo: {})), "done-\(i)")
+    }
   }
 }

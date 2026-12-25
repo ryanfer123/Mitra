@@ -24,8 +24,12 @@ struct AccountsPane: View {
           model.left(.accounts)
           model.pane = .cloud
         } label: {
-          Label("Shared examples and hosted answers", systemImage: "cloud")
-        }
+          HStack {
+            Label("Shared examples and hosted answers", systemImage: "cloud")
+            Spacer()
+            Image(systemName: "chevron.right").font(.callout).foregroundStyle(.secondary)
+          }.contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityHint("Opens Cloud settings")
       }
       Section {
         ForEach(model.neededKeys, id: \.self) { KeyRow(service: $0, model: model) }
@@ -34,8 +38,8 @@ struct AccountsPane: View {
       } footer: {
         Text(
           SettingsStore.envFile == nil
-            ? "A key lets Mitra use a service with your own account. Keys are kept in your Mac's Keychain."
-            : "Keys are kept in your Mac's Keychain. Where there is none, Mitra uses the one in your .env file.")
+            ? "Mitra saves your provider keys in Keychain on this Mac."
+            : "Mitra uses Keychain first, then checks your .env file for missing keys.")
       }
       Section("Optional") {
         ForEach(model.optionalKeys, id: \.self) { KeyRow(service: $0, model: model) }
@@ -76,7 +80,7 @@ private struct KeyRow: View {
     VStack(alignment: .leading, spacing: 10) {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
-          Text(service.name)
+          Text(service.name).fontWeight(.medium)
           Text(service.purpose).font(.callout).foregroundStyle(.secondary)
         }
         Spacer()
@@ -131,7 +135,7 @@ private struct KeyRow: View {
   @ViewBuilder private func mark(_ result: KeyResult?) -> some View {
     switch result {
     case .works:
-      Label("Works", systemImage: "checkmark.circle.fill").labelStyle(MarkStyle(color: .green))
+      Label("Verified", systemImage: "checkmark.circle").labelStyle(MarkStyle(color: .green))
     case .refused:
       Label("Not accepted", systemImage: "exclamationmark.triangle.fill").labelStyle(MarkStyle(color: .orange))
     case .unsure:

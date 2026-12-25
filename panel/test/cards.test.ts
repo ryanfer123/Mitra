@@ -501,3 +501,45 @@ it("renders the data-only syntax emitted by the process adapter, including plain
   expect(stage.querySelector(".study-step")?.textContent).toContain("Refraction");
   expect(stage.querySelector(".study-sentence")?.textContent).toContain("Light exits the drop.");
 });
+
+describe("Guided study",()=>{
+  it("reveals the same translation and preserves its language",()=>{
+    draw('root = Stack([a])\na = Phrase("Water", "నీరు", "Telugu", "te-IN")');
+    const action=stage.querySelector<HTMLButtonElement>(".study-action")!;
+    const answer=stage.querySelector<HTMLElement>(".study-title")!;
+    action.click();
+    expect(answer.style.visibility).toBe("hidden");
+    expect(action.getAttribute("aria-expanded")).toBe("false");
+    action.click();
+    expect(answer.style.visibility).toBe("visible");
+    expect(answer.lang).toBe("te-IN");
+    expect(answer.textContent).toBe("నీరు");
+  });
+  it("steps through a pathway and restores the complete list",()=>{
+    draw('root = Stack([a])\na = Pathway("Flow", [{name:"Read",detail:"Input"},{name:"Write",detail:"Output"}])');
+    const [guide,next]=stage.querySelectorAll<HTMLButtonElement>(".study-action");
+    guide!.click();
+    expect(stage.querySelector(".study-detail:not([hidden])")?.textContent).toBe("Input");
+    next!.click();
+    expect(stage.querySelector(".study-detail:not([hidden])")?.textContent).toBe("Output");
+    next!.click();
+    expect(stage.querySelectorAll(".study-detail:not([hidden])")).toHaveLength(2);
+  });
+  it("gates each quiz question on a correct answer and restores the selected lesson",()=>{
+    draw('root = Stack([a])\na = RainCycle("hi-IN")');
+    const choices=stage.querySelectorAll<HTMLButtonElement>(".study-choices button");
+    choices[2]!.click();
+    stage.querySelector<HTMLButtonElement>(".study-quiz")!.click();
+    const advance=stage.querySelector<HTMLButtonElement>(".study-action")!;
+    for(const answer of [1,0,3,2]){
+      choices[(answer+1)%4]!.click();
+      expect(advance.hidden).toBe(true);
+      choices[answer]!.click();
+      expect(advance.hidden).toBe(false);
+      expect(stage.querySelector(".study-note")?.textContent).toContain("सही जवाब");
+      advance.click();
+    }
+    expect(choices[2]!.getAttribute("aria-pressed")).toBe("true");
+    expect(stage.querySelector<HTMLElement>(".study-question")?.hidden).toBe(true);
+  });
+});

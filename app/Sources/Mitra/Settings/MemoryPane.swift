@@ -13,16 +13,15 @@ struct MemoryPane: View {
         HStack(spacing: 14) {
           Image(systemName: model.factCount == 0 ? "book.closed" : "book.pages")
             .font(.system(size: 22, weight: .medium))
-            .foregroundStyle(.tint)
-            .frame(width: 48, height: 48)
-            .background(Color.accentColor.opacity(0.12), in: Circle())
+            .foregroundStyle(Color.settingsAccent)
+            .frame(width: 28)
             .accessibilityHidden(true)
           VStack(alignment: .leading, spacing: 4) {
             Text(model.factCount == 0 ? "No saved details yet" :
                  (model.factCount == 1 ? "1 saved detail" : "\(model.factCount) saved details"))
               .font(.title3.weight(.semibold)).monospacedDigit()
             Text(model.factCount == 0 ? "Try “Remember that I prefer short answers.”" :
-                 "Review or edit your preferences and project notes.")
+                 "Open the text files to review or edit them.")
               .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
           }
           .accessibilityElement(children: .combine)
@@ -46,7 +45,7 @@ struct MemoryPane: View {
       } header: {
         Text("Automatic learning")
       } footer: {
-        Text("Turning this off keeps existing details. To remove one, ask Mitra to forget it or delete its line in the file.")
+        Text("Turning this off keeps saved details. Ask Mitra to forget a detail or delete its line in the file.")
       }
     }
   }

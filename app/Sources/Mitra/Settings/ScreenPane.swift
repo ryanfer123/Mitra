@@ -24,11 +24,11 @@ struct ScreenPane: View {
       } header: {
         Text("On-device text recognition")
       } footer: {
-        Text("Mitra reads text on this Mac. Use Visuals → Explain a window to choose just one window. Full display access requires Screen Recording permission.")
+        Text("Use More → Explain a window to share one window. Reading the full display requires Screen Recording permission.")
       }
       Section {
         if model.chosenModel.service == .sarvam {
-          Label("Screenshots stay off for Sarvam", systemImage: "lock.shield")
+          Label("Mitra never sends screenshots to Sarvam", systemImage: "lock.shield")
         } else {
           Toggle("Share screenshots with " + model.chosenModel.service.name, isOn: Bindable(model.store).sharesScreen)
           if store.canShareScreen && !model.permissions.screenRecording {
@@ -48,6 +48,9 @@ struct ScreenPane: View {
       Section {
         ForEach(store.blockedApps) { app in
           BlockedAppRow(app: app) { store.unblock(app) }
+        }
+        if store.blockedApps.isEmpty {
+          Text("No apps excluded").foregroundStyle(.secondary)
         }
         Button("Add App…", systemImage: "plus", action: addApps).buttonStyle(.borderless)
       } header: {
@@ -98,12 +101,12 @@ private struct BlockedAppRow: View {
     }
   }
 
-  /// The real icon when macOS can find the app, otherwise a dashed placeholder.
+  /// The real icon when macOS can find the app, otherwise a plain window symbol.
   @ViewBuilder private var icon: some View {
     if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.id) {
       Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
     } else {
-      Image(systemName: "app.dashed").foregroundStyle(.tertiary)
+      Image(systemName: "macwindow").foregroundStyle(.secondary)
     }
   }
 }
