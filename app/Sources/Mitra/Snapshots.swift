@@ -11,17 +11,18 @@ import SwiftUI
 enum Snapshots {
   static func render(to folder: URL) {
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let controller = AppController(settings: SettingsStore())
+    let controller = AppController(settings: SettingsStore(defaults: UserDefaults(suiteName: "app.mitra.snapshots")!, sampleKeys: ApiKeys()))
     let layout = NotchLayout()
     layout.isShowing = true
     let notchSize = CGSize(width: layout.size.width + NotchPanel.sideRoom * 2, height: layout.size.height + NotchPanel.bottomRoom)
 
     let local = LocalCommands()
     let home = DockModel()
+    local.holdAvailable = true
     home.local = local
     home.stage = .home
     saveNative(Desktop {
-      StageView(model: home, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 580, height: 205)
+      StageView(model: home, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 620, height: 276)
     }, "mitra-home", in: folder)
     local.query = "Explain Saturn in Hindi"
     controller.showForSnapshot(state: .listening)
@@ -31,7 +32,7 @@ enum Snapshots {
         DictationStrip(model: local)
       }.frame(width: 580)
     }, "mitra-dictation", in: folder)
-    save(WelcomeView(start: {}, accounts: {}, demo: {}), "mitra-welcome", in: folder)
+    saveNative(WelcomeView(start: {}, accounts: {}, demo: {}), "mitra-welcome", in: folder)
     let account = SettingsModel(store: SettingsStore(sampleKeys: ApiKeys()))
     saveNative(VoicePane(model: account)
       .formStyle(.grouped).frame(width: 510, height: 565).environment(\.colorScheme, .dark), "mitra-voice", in: folder)
@@ -113,7 +114,7 @@ enum Snapshots {
       model.jobs = robots
       model.stage = stage
       change(model)
-      save(
+      saveNative(
         Desktop { StageView(model: model, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 640, height: height) },
         name, in: folder)
     }

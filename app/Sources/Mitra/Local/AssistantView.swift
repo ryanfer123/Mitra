@@ -22,11 +22,11 @@ struct AssistantView: View {
     private var active: Bool { model.listening || model.activeLine != nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 13) {
             HStack(spacing: 6) {
                 Text(answers.visible ? (answers.card.hosted ? "New question" : "Follow up") : model.message.isEmpty ? greeting : "Your answer")
                     .foregroundStyle(.white)
-                    .font(.system(size: 21, weight: .semibold)).tracking(-0.4)
+                    .font(.system(size: 22, weight: .semibold)).tracking(-0.4)
                     .lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 6)
                 HStack(spacing: 5) {
@@ -59,6 +59,9 @@ struct AssistantView: View {
             .foregroundStyle(active ? amber : .white.opacity(0.78))
 
             composer
+            if showTools && !active && !model.busy && !hasQuery {
+                examples.transition(.opacity)
+            }
             if answers.visible {
                 HStack(spacing: 10) {
                     Image(systemName: "bubble.left.and.bubble.right").foregroundStyle(amber)
@@ -88,8 +91,63 @@ struct AssistantView: View {
         }
     }
 
+    private var examples: some View {
+        HStack(spacing: 4) {
+            Text("Try")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(contrast == .increased ? 0.9 : 0.6))
+                .padding(.leading, 5)
+            Spacer(minLength: 0)
+            suggestion("Water in 3D", icon: "atom", hint: "Open a 3D water molecule") {
+                model.run("Draw a 3D water molecule")
+            }
+            Spacer(minLength: 0)
+            suggestionDivider
+            Spacer(minLength: 0)
+            suggestion("Water cycle quiz", icon: "cloud.rain", hint: "Open the interactive water cycle quiz") {
+                model.run("Show the water cycle")
+            }
+            Spacer(minLength: 0)
+            suggestionDivider
+            Spacer(minLength: 0)
+            suggestion("Moon in Hindi", icon: "moon.stars", hint: "Open the Moon’s orbit with Hindi narration") {
+                model.run("Show the Moon orbiting Earth in 3D in Hindi")
+            }
+        }
+    }
+
+    private var suggestionDivider: some View {
+        Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 12)
+            .padding(.horizontal, 3).accessibilityHidden(true)
+    }
+
+    private func suggestion(_ title: String, icon: String, hint: String, action: @escaping () -> Void) -> some View {
+        let highlighted = hovered == title || contrast == .increased
+        return Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(highlighted ? amber : amber.opacity(0.86))
+                    .frame(width: 18).accessibilityHidden(true)
+                Text(title).lineLimit(1).font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(highlighted ? 1 : 0.8))
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 31)
+            .background(.white.opacity(hovered == title ? 0.11 : 0),
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .onHover { inside in
+            if inside { hovered = title } else if hovered == title { hovered = nil }
+        }
+        .animation(reduceMotion || isStill ? nil : .easeOut(duration: 0.12), value: hovered)
+        .help(hint)
+        .accessibilityHint(hint)
+    }
+
     private var composer: some View {
-        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         return VStack(spacing: 0) {
             inputRow
             if showTools {
@@ -99,10 +157,10 @@ struct AssistantView: View {
             }
         }
         .background {
-            shape.fill(LinearGradient(colors: [Color(white: 0.155), Color(white: 0.095)],
+            shape.fill(LinearGradient(colors: [Color(white: 0.145), Color(white: 0.105)],
                                       startPoint: .top, endPoint: .bottom))
-            shape.fill(RadialGradient(colors: [amber.opacity(focused ? 0.10 : 0.04), .clear],
-                                      center: .topTrailing, startRadius: 0, endRadius: 130))
+            shape.fill(RadialGradient(colors: [amber.opacity(focused ? 0.10 : 0.045), .clear],
+                                      center: .topTrailing, startRadius: 0, endRadius: 190))
             shape.strokeBorder(focused ? amber.opacity(contrast == .increased ? 1 : 0.55)
                                        : .white.opacity(contrast == .increased ? 0.65 : 0.18),
                                lineWidth: contrast == .increased ? 2 : 1)
@@ -117,12 +175,12 @@ struct AssistantView: View {
             if isStill {
                 // ImageRenderer cannot paint the AppKit field editor.
                 Text(model.query.isEmpty ? hint : model.query)
-                    .font(.system(size: 17))
+                    .font(.system(size: 18))
                     .foregroundStyle(.white.opacity(model.query.isEmpty ? 0.68 : 1))
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 TextField(hint, text: $model.query, prompt: Text(hint).foregroundColor(.white.opacity(0.68)))
-                    .focused($focused).textFieldStyle(.plain).font(.system(size: 17))
+                    .focused($focused).textFieldStyle(.plain).font(.system(size: 18))
                     .onSubmit { submit() }
                     .frame(maxWidth: .infinity, minHeight: 38)
                     .contentShape(Rectangle())
@@ -143,7 +201,7 @@ struct AssistantView: View {
                         .accessibilityLabel("Ask Mitra").help("Ask Mitra (Return)")
                 } else {
                     Button { model.dictate() } label: {
-                        actionIcon(model.listening ? "stop.fill" : "waveform")
+                        actionIcon(model.listening ? "stop.fill" : "mic.fill")
                     }
                     .accessibilityLabel(model.listening ? "Stop dictation" : "Dictate a question")
                     .help(model.listening ? "Stop dictation" : "Dictate in English, then press Return")
@@ -154,14 +212,14 @@ struct AssistantView: View {
             }
         }
         .padding(.leading, 16).padding(.trailing, 9)
-        .frame(height: 54)
+        .frame(height: 60)
     }
 
     private func actionIcon(_ symbol: String) -> some View {
         Image(systemName: symbol)
             .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(.black)
-            .frame(width: 36, height: 36)
+            .frame(width: 40, height: 40)
             .background(LinearGradient(colors: [Color(red: 1, green: 0.84, blue: 0.66), amber],
                                        startPoint: .top, endPoint: .bottom), in: Circle())
             .shadow(color: amber.opacity(model.listening ? 0.42 : 0.12), radius: 7)
@@ -170,25 +228,31 @@ struct AssistantView: View {
 
     private var tools: some View {
         HStack(spacing: 0) {
-            shortcut("Scan folder", "folder")
+            shortcut("Scan folder", "folder", "Choose a folder to see file counts and sizes")
             Spacer(minLength: 2)
-            shortcut("Capture text", "text.viewfinder")
+            shortcut("Capture text", "text.viewfinder", "Select an area on screen to read its text")
             Spacer(minLength: 2)
-            shortcut("Read clipboard", "speaker.wave.2")
+            shortcut("Read clipboard", "speaker.wave.2", "Read the text on your clipboard aloud")
             Spacer(minLength: 2)
             Menu {
+                Section("Learn something new") {
+                    Button("Water cycle · interactive quiz", systemImage: "cloud.rain") { model.run("Show the water cycle") }
+                    Button("जल चक्र · हिन्दी", systemImage: "cloud.rain") { model.run("Show the water cycle in Hindi") }
+                    Button("Translate a phrase…", systemImage: "character.bubble") { compose("Translate Where is the nearest station? into Hindi") }
+                    Button("Make a visual guide…", systemImage: "rectangle.3.group") { compose("Explain visually how a rainbow forms") }
+                }
                 Section("Interactive 3D") {
-                    Button("Electric motor cutaway") { model.run("Draw a 3D electric motor") }
-                    Button("Earth and Moon") { model.run("Show the Moon orbiting Earth in 3D") }
-                    Button("Water molecule") { model.run("Draw a 3D water molecule") }
-                    Button("Methane molecule") { model.run("Draw a 3D methane molecule") }
-                    Button("Carbon dioxide molecule") { model.run("Draw a 3D carbon dioxide molecule") }
-                    Button("Saturn in 3D") { model.run("Saturn") }
+                    Button("Electric motor cutaway", systemImage: "bolt") { model.run("Draw a 3D electric motor") }
+                    Button("Earth and Moon", systemImage: "moon.stars") { model.run("Show the Moon orbiting Earth in 3D") }
+                    Button("Water molecule", systemImage: "atom") { model.run("Draw a 3D water molecule") }
+                    Button("Methane molecule", systemImage: "atom") { model.run("Draw a 3D methane molecule") }
+                    Button("Carbon dioxide molecule", systemImage: "atom") { model.run("Draw a 3D carbon dioxide molecule") }
+                    Button("Saturn in 3D", systemImage: "globe") { model.run("Saturn") }
                 }
                 Section("On this Mac") {
-                    Button("Explain a window…") { model.explainWindow() }
-                    Button("Explain my screen") { model.run("Explain my screen") }
-                    Button("Point to text on screen…") { compose("Point to ") }
+                    Button("Explain a window…", systemImage: "macwindow") { model.explainWindow() }
+                    Button("Explain my screen", systemImage: "display") { model.run("Explain my screen") }
+                    Button("Point to text on screen…", systemImage: "text.viewfinder") { compose("Point to ") }
                 }
                 if let cloud = model.cloud, !cloud.examples.isEmpty {
                     Section("Shared library") {
@@ -198,21 +262,22 @@ struct AssistantView: View {
                     }
                 }
                 Section("Explore") {
-                    Button("Chart monthly sales…") { compose("Chart sales: Jan 32, Feb 48, Mar 41, Apr 67") }
-                    Button("Compare fruit in Hindi…") {
+                    Button("Mumbai trip…", systemImage: "map") { compose("Plan two days in Mumbai. Show me the stops on a map.") }
+                    Button("Chart monthly sales…", systemImage: "chart.bar") { compose("Chart sales: Jan 32, Feb 48, Mar 41, Apr 67") }
+                    Button("Compare fruit in Hindi…", systemImage: "tablecells") {
                         compose("Compare apples and oranges by taste and texture in a table. Explain in Hindi.")
                     }
-                    Button("Plan a Tokyo trip…") { compose("Plan four days in Tokyo with a map and photos for each day.") }
-                    Button("How do rainbows form?") { model.run("How do rainbows form? Explain in three steps.") }
-                    Button("Compare trains and flights") { model.run("Compare trains and flights for a weekend trip.") }
+                    Button("Plan a Tokyo trip…", systemImage: "map") { compose("Plan four days in Tokyo with a map and photos for each day.") }
+                    Button("How do rainbows form?", systemImage: "rainbow") { model.run("How do rainbows form? Explain in three steps.") }
+                    Button("Compare trains and flights", systemImage: "airplane") { model.run("Compare trains and flights for a weekend trip.") }
                 }
             } label: {
-                Label("Visuals", systemImage: "cube")
+                Label("Visuals", systemImage: "square.3.layers.3d")
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(amber)
             }
             .menuStyle(.borderlessButton).fixedSize().help("Explore 3D models, screen tools and examples")
         }
-        .padding(.horizontal, 9).frame(height: 37)
+        .padding(.horizontal, 9).frame(height: 40)
     }
 
     private func compose(_ text: String) {
@@ -225,12 +290,13 @@ struct AssistantView: View {
         model.run(model.query)
     }
 
-    private func shortcut(_ title: String, _ symbol: String) -> some View {
+    private func shortcut(_ title: String, _ symbol: String, _ hint: String) -> some View {
         Button { model.run(title) } label: {
             HStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(hovered == title ? amber : .white.opacity(0.76))
-                Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                Image(systemName: symbol).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(hovered == title ? amber : .white.opacity(0.82))
+                    .frame(width: 18).accessibilityHidden(true)
+                Text(title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
             }
             .foregroundStyle(.white.opacity(hovered == title ? 1 : 0.86))
             .padding(.horizontal, 4).frame(height: 29)
@@ -240,7 +306,9 @@ struct AssistantView: View {
         .onHover { inside in
             if inside { hovered = title } else if hovered == title { hovered = nil }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: hovered)
+        .animation(reduceMotion || isStill ? nil : .easeOut(duration: 0.14), value: hovered)
+        .help(hint)
+        .accessibilityHint(hint)
         .disabled(model.busy)
     }
 

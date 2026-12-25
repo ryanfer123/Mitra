@@ -31,7 +31,7 @@ struct HomeView: View {
   @State private var isClearing = false
   @State private var startedFresh = false
 
-  static let width: CGFloat = 560
+  static let width: CGFloat = 588
   private static let fewRobots = 4
 
   private var compact: Bool {
@@ -52,10 +52,10 @@ struct HomeView: View {
         if !model.entries.isEmpty { conversation }
       }
       .padding(.horizontal, 20)
-      .padding(.top, compact ? 5 : 12)
-      .padding(.bottom, compact ? 12 : 20)
+      .padding(.top, compact ? 12 : 10)
+      .padding(.bottom, compact ? 16 : 20)
     }
-    .frame(width: compact ? max(500, model.notch.width + 192) : Self.width)
+    .frame(width: compact ? max(564, model.notch.width + 192) : Self.width)
     .fixedSize(horizontal: false, vertical: true)
     .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.86), value: model.openEntry)
     .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.86), value: model.jobs)
@@ -66,13 +66,20 @@ struct HomeView: View {
   /// Beside the camera, never under it.
   private var topRow: some View {
     HStack(spacing: 7) {
-      MitraMark(size: 15)
-      Text("Mitra").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+      MitraMark(size: 17)
+      Text("Mitra").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.94))
       Spacer(minLength: model.notch.width)
-      if let local = model.local {
-        CornerButton(symbol: "chevron.up", label: "Collapse Mitra") { local.toggle() }
+      HStack(spacing: 3) {
+        if let local = model.local {
+          DashboardControl("waveform", "Voice settings") { local.onVoiceGuide() }
+        }
+        DashboardControl("gearshape", "Settings", action: actions.openSettings)
+        if let local = model.local {
+          Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 13)
+            .padding(.horizontal, 3).accessibilityHidden(true)
+          DashboardControl("chevron.up", "Collapse Mitra") { local.toggle() }
+        }
       }
-      CornerButton(symbol: "gearshape.fill", label: "Settings", action: actions.openSettings)
     }
     .padding(.leading, 20)
     .padding(.trailing, 14)
@@ -84,10 +91,10 @@ struct HomeView: View {
       Text(Self.greeting(hour: Calendar.current.component(.hour, from: .now), name: isStill ? "" : Self.firstName))
         .font(.system(size: 23, weight: .semibold)).foregroundStyle(.white)
       HStack(spacing: 5) {
-        Text(status).foregroundStyle(.white.opacity(0.55))
+        Text(status).foregroundStyle(.white.opacity(0.7))
         KeyCap("⌃")
         KeyCap("⌥")
-        Text("hold to talk").foregroundStyle(.white.opacity(0.55))
+        Text("hold to talk").foregroundStyle(.white.opacity(0.7))
       }
       .font(.system(size: 12.5))
     }
@@ -135,7 +142,7 @@ struct HomeView: View {
     if clipIsOpen {
       if !model.jobs.isEmpty {
         HStack {
-          SectionTitle("Minions")
+          SectionTitle("Background tasks")
           Spacer()
           MoreButton("Show \(model.jobs.count)") { model.openEntry = nil }
         }
@@ -147,7 +154,15 @@ struct HomeView: View {
 
   private var robotList: some View {
     VStack(alignment: .leading, spacing: 8) {
-      SectionTitle("Minions")
+      HStack {
+        SectionTitle("Background tasks")
+        Spacer()
+        let running = model.jobs.filter(\.isWorking).count
+        if running > 0 {
+          Text("\(running) active").monospacedDigit()
+            .font(.system(size: 12, weight: .medium)).foregroundStyle(MitraMark.orange)
+        }
+      }
       if showsAllRobots {
         ScrollView { robotRows(model.jobs) }.frame(height: 330).scrollIndicators(.automatic)
       } else {
@@ -165,7 +180,7 @@ struct HomeView: View {
         let isOpen = model.focus?.id == job.id
         VStack(spacing: 0) {
           Button {
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.9)) {
               model.allClosed = isOpen
               model.selected = isOpen ? nil : job.id
               model.draft = ""
@@ -272,6 +287,37 @@ struct HomeView: View {
   }
 }
 
+/// Quiet toolbar controls stay above the composer and outside the camera area.
+private struct DashboardControl: View {
+  let symbol: String
+  let label: String
+  let action: () -> Void
+  @State private var hovering = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  init(_ symbol: String, _ label: String, action: @escaping () -> Void) {
+    self.symbol = symbol
+    self.label = label
+    self.action = action
+  }
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: symbol)
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(.white.opacity(hovering ? 1 : 0.75))
+        .frame(width: 28, height: 28)
+        .background(.white.opacity(hovering ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 7))
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .onHover { hovering = $0 }
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovering)
+    .accessibilityLabel(label)
+    .help(label)
+  }
+}
+
 /// One exchange. Closed, it is two lines. Open, it holds every word, and the clip of a 3D answer.
 private struct EntryRow: View {
   let entry: ConversationEntry
@@ -353,7 +399,7 @@ private struct SectionTitle: View {
   let text: String
   init(_ text: String) { self.text = text }
   var body: some View {
-    Text(text).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+    Text(text).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.78))
   }
 }
 

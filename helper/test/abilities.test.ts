@@ -177,19 +177,19 @@ it("puts places on one map with a number of its own", () => {
   const story = { kind: "news" as const, title: "Story", source: "Times", text: "", url: "https://example.com" };
   results.add([{ ...place, placeId: "a1", title: "Gate" }, { ...place, placeId: "a2", title: "Park" }, story]);
 
-  expect(fillInCards("m = Map([1, 2, 2, 3, 99])", results)).toEqual({ code: "m = Map(4)", numbers: [4] });
+  expect(fillInCards("m = Map([1, 2, 2, 3, 99])", results)).toEqual({ code: 'm = Map(4, "Gate, Park")', numbers: [4] });
   expect(results.get(4)).toMatchObject({
     kind: "map", placeIds: ["a1", "a2"], url: "https://www.google.com/maps/dir/?api=1&destination=Park&waypoints=Gate",
   });
   // Inside a longer line, beside a card, and for a single place.
   expect(fillInCards("root = Stack([Map(2), Show(1)])", results)).toEqual({
-    code: 'root = Stack([Map(5), Place(1, "Gate", "", null, null, null, null)])', numbers: [5, 1],
+    code: 'root = Stack([Map(5, "Park"), Place(1, "Gate", "", null, null, null, null)])', numbers: [5, 1],
   });
   // A card has the number of its pin on the newest map, and none if it isn't on that map (as above).
   expect(fillInCards("p = Show(2)", results)?.code).toBe('p = Place(2, "Park", "", null, null, null, 1)');
   // An optional title on a list map is accepted and filled from the real places.
   expect(fillInCards('root = Stack([Map([1, 2], "Nearest spots"), Show(1)])', results)).toEqual({
-    code: 'root = Stack([Map(6), Place(1, "Gate", "", null, null, null, 1)])', numbers: [6, 1],
+    code: 'root = Stack([Map(6, "Gate, Park"), Place(1, "Gate", "", null, null, null, 1)])', numbers: [6, 1],
   });
   // Nothing to put on it, or written by the AI itself.
   expect(fillInCards("m = Map([3])", results)).toBeUndefined();

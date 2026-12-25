@@ -32,6 +32,7 @@ final class SettingsModel {
   @ObservationIgnored var disconnectGmail: () -> Void = {}
 
   var pane = SettingsPane.general
+  var voiceSearch = ""
   /// The key whose box is open. Only one at a time.
   var editing: KeyService?
   /// The user came here to get started, so the status card stays on the Accounts pane until they leave
@@ -70,10 +71,11 @@ final class SettingsModel {
   func opened() {
     refresh()
     keys.checkAll()
-    if store.needsSetup && !cloud.signedIn && pane != .cloud { startSetup() }
+    if store.needsSetup && !cloud.signedIn && pane != .cloud && !(pane == .voice && !voiceSearch.isEmpty) { startSetup() }
   }
 
   func closed() {
+    voiceSearch = ""
     preview.stop()
     editing = nil
     isSettingUp = false
@@ -101,7 +103,7 @@ final class SettingsModel {
   }
 
   func left(_ pane: SettingsPane) {
-    if pane == .voice { preview.stop() }
+    if pane == .voice { preview.stop(); voiceSearch = "" }
     if pane == .accounts {
       editing = nil
       isSettingUp = false

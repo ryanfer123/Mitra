@@ -49,6 +49,7 @@ enum SettingsSnapshots {
         $0.preview.showForSnapshot(playing: "ishita_en_social")
       }),
       ("voice-scrolled", model(keys, fine) { $0.showForSnapshot(pane: .voice) }),
+      ("cloud", model(keys, fine) { $0.showForSnapshot(pane: .cloud) }),
       ("screen", model(keys, fine) { $0.showForSnapshot(pane: .screen) }),
       ("memory", model(keys, fine) { $0.showForSnapshot(pane: .memory) }),
       ("accounts", model(keys, fine) { $0.showForSnapshot(pane: .accounts) }),
@@ -82,20 +83,18 @@ enum SettingsSnapshots {
     }
     NSApp.activate(ignoringOtherApps: true)
     SettingsWindow.bringUp(window, model)
-    settle(0.9)
+    settle(0.34)
     if name.contains("scrolled"), let pane = window.contentView.flatMap(longestPane) {
       pane.contentView.scroll(to: NSPoint(x: 0, y: pane.contentView.bounds.minY + 90))
       pane.reflectScrolledClipView(pane.contentView)
       settle(0.5)
     }
-    let file = folder.appending(path: "\(name).png")
-    let camera = Process()
-    camera.executableURL = URL(filePath: "/usr/sbin/screencapture")
-    camera.arguments = ["-x", "-l", "\(window.windowNumber)", file.path]
-    try? camera.run()
-    camera.waitUntilExit()
-    window.orderOut(nil)
-    guard let png = try? Data(contentsOf: file) else { return print("SNAPSHOT-FAILED \(name)") }
+    // Capture only our sample view. No desktop capture or Screen Recording permission.
+    defer { window.orderOut(nil) }
+    guard let view = window.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+    else { return print("SNAPSHOT-FAILED \(name)") }
+    view.cacheDisplay(in: view.bounds, to: bitmap)
+    guard let png = bitmap.representation(using: .png, properties: [:]) else { return print("SNAPSHOT-FAILED \(name)") }
     Snapshots.write(png, "\(name).png", in: folder)
   }
 

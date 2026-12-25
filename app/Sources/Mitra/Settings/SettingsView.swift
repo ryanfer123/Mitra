@@ -1,15 +1,4 @@
-// The Settings window: a sidebar with five panes, and the open pane beside it.
-//
-//   ┌ ● ● ●     │ General                          ┐
-//   │ General   │ ┌ (o o)  Mitra is ready ──────┐ │  StatusCard: the one thing to do next
-//   │ Voice     │ └────────────────────────────── ┘ │
-//   │ Screen    │   Model          GPT-6 Luna   ⌄  │  each pane has a file of its own
-//   │ Memory    │   Speed         [Normal | Fast]  │
-//   │ Accounts •│                                  │  • a needed key is missing
-//   └───────────┴──────────────────────────────────┘
-//
-// Every change is saved at once (SettingsStore), so there is no Save button.
-
+// Persistent sidebar with keyboard shortcuts. Changes are saved as they happen.
 import AppKit
 import MitraCore
 import SwiftUI
@@ -20,25 +9,41 @@ struct SettingsView: View {
   let setTitle: (String) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  static let size = CGSize(width: 700, height: 560)
+  static let size = CGSize(width: 770, height: 610)
 
   var body: some View {
-    NavigationSplitView(columnVisibility: .constant(.all)) {
-      List(SettingsPane.allCases, selection: selection) { pane in
-        HStack {
-          Label(pane.title, systemImage: pane.symbol)
-            .font(.body.weight(model.pane == pane ? .semibold : .regular))
-            .frame(minHeight: 28)
-          if pane == .accounts, model.pane != .accounts, model.accountsNeedAttention {
-            Spacer()
-            Circle().fill(.orange).frame(width: 7, height: 7).accessibilityLabel("Needs a key")
-          }
-        }
-        .tag(pane)
-      }
-      .scrollBounceBehavior(.basedOnSize)
-      .scrollEdgeEffectHidden(true, for: .top)
-      .safeAreaInset(edge: .bottom, spacing: 0) {
+    HStack(spacing: 0) {
+      VStack(spacing: 0) {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(SettingsPane.allCases.enumerated()), id: \.element) { index, item in
+              let selected = model.pane == item
+              Button {
+                selection.wrappedValue = item
+              } label: {
+                HStack(spacing: 10) {
+                  Image(systemName: item.symbol)
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 25, height: 25)
+                    .background(iconColor(item), in: RoundedRectangle(cornerRadius: 7))
+                  Text(item.title).font(.body.weight(selected ? .semibold : .regular))
+                  Spacer(minLength: 4)
+                  if item == .accounts && model.accountsNeedAttention {
+                    Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                      .accessibilityLabel("Needs attention")
+                  }
+                }
+                .padding(.horizontal, 9).frame(height: 40)
+                .background(.primary.opacity(selected ? 0.11 : 0), in: RoundedRectangle(cornerRadius: 11))
+                .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+              .accessibilityAddTraits(selected ? .isSelected : [])
+              .help("Open " + item.title + "  ⌘" + String(index + 1))
+            }
+          }.padding(10)
+        }.scrollBounceBehavior(.basedOnSize)
         VStack(alignment: .leading, spacing: 10) {
           HStack(spacing: 7) {
             MitraMark(size: 12)
@@ -60,18 +65,23 @@ struct SettingsView: View {
           in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .padding(10)
       }
-      .navigationSplitViewColumnWidth(180)
-      .toolbar(removing: .sidebarToggle)
-    } detail: {
-      pane
-        .formStyle(.grouped)
-        .scrollEdgeEffectHidden(true, for: .top)
-        .clipped()  // a long pane scrolls under the title, never through it
-        .id(model.pane)
-        .transition(.opacity)
+      .frame(width: 184)
+      .background(Color(nsColor: .controlBackgroundColor))
+      Divider()
+      VStack(alignment: .leading, spacing: 0) {
+        Text(model.pane.title).font(.title2.weight(.semibold))
+          .padding(.horizontal, 20).padding(.top, 12).accessibilityAddTraits(.isHeader)
+        pane
+          .formStyle(.grouped)
+          .scrollEdgeEffectHidden(true, for: .top)
+          .clipped()
+          .id(model.pane)
+          .transition(.opacity)
+      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+    .background(Color(nsColor: .windowBackgroundColor))
     .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: model.pane)
-    .frame(minWidth: Self.size.width, maxWidth: Self.size.width, minHeight: 420, maxHeight: .infinity)
+    .frame(minWidth: 700, maxWidth: .infinity, minHeight: 440, maxHeight: .infinity)
     .onChange(of: model.pane, initial: true) { setTitle(model.pane.title) }
     // Permissions are changed in System Settings and Gmail in the browser, so look again now and then.
     .task {
@@ -79,6 +89,17 @@ struct SettingsView: View {
         try? await Task.sleep(for: .seconds(1.5))
         if NSApp.windows.contains(where: { $0.isVisible && $0.identifier == SettingsWindow.identifier }) { model.refresh() }
       }
+    }
+  }
+
+  private func iconColor(_ pane: SettingsPane) -> Color {
+    switch pane {
+    case .general: .gray
+    case .voice: .indigo
+    case .screen: .blue
+    case .memory: .teal
+    case .accounts: Color(red: 0.79, green: 0.39, blue: 0.12)
+    case .cloud: .cyan
     }
   }
 
@@ -151,9 +172,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     window.title = model.pane.title
     window.identifier = identifier
     window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-    // An empty toolbar gives the window its tall top, so the sidebar runs up beside the title.
-    window.toolbar = NSToolbar()
-    window.toolbarStyle = .unified
+    window.titleVisibility = .hidden
     window.titlebarAppearsTransparent = true  // no line under the title
     window.isReleasedWhenClosed = false
     window.setContentSize(SettingsView.size)

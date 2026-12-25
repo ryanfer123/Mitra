@@ -13,6 +13,7 @@
 // Also in this file: the photo store (a photo may arrive before or after its card) and
 // watchNewestCard(), which scrolls the newest card into view.
 
+import { forecastArt } from "./landscape.ts";
 import { z } from "zod/v4";
 import { defineComponent, type Component } from "../vendor/threejs-lang.mjs";
 import { carIcon, dropIcon, pinIcon, playIcon, walkIcon, weatherIcon } from "./icons.ts";
@@ -71,8 +72,6 @@ const MAX_PHOTOS = 40; // remembered at once; the oldest go first
 export interface Slot {
   root: HTMLElement;
   img: HTMLImageElement;
-  /** The same photo once more, large and blurred, as a background in its own colours. */
-  glow?: HTMLImageElement;
   number: number | null;
   url: string | null;
 }
@@ -86,10 +85,8 @@ function applyPhoto(slot: Slot): void {
   const url = (slot.number === null ? undefined : photos.get(slot.number)?.url) ?? null;
   if (url === slot.url) return;
   slot.url = url;
-  for (const img of [slot.img, slot.glow]) {
-    if (url) img?.setAttribute("src", url);
-    else img?.removeAttribute("src");
-  }
+  if (url) slot.img.src = url;
+  else slot.img.removeAttribute("src");
   slot.root.classList.toggle("has-photo", url !== null);
 }
 
@@ -219,13 +216,6 @@ export function setLine(line: HTMLElement, value: string): void {
 /** Source and age on one grey line: "Example Times · 2 hours ago". */
 const meta = (source: unknown, age?: unknown): string => [text(source), text(age)].filter(Boolean).join(" · ");
 
-/** A colour for a name, always the same one, for news without a photo. */
-function hueOf(name: string): number {
-  let sum = 0;
-  for (const letter of name) sum = (sum * 31 + letter.codePointAt(0)!) % 360;
-  return sum;
-}
-
 // ---------- News ----------
 
 interface NewsParts extends Instance {
@@ -247,13 +237,8 @@ export const News = card<NewsParts>({
     "One news or web result as a card: a headline with its source and how old it is, and a short text. " +
     "`number` is the result's number from the search; the app adds the photo and opens the page when clicked.",
   build(slot) {
-    // The first story is the big one, and the others are tiles below it. style.css decides which is which.
     const root = frame("news", slot);
-    slot.glow = document.createElement("img");
-    slot.glow.alt = "";
-    slot.glow.className = "fv-glow";
-    slot.img.className = "fv-photo"; // hidden until a photo arrives (see .has-photo in style.css)
-    root.append(slot.glow);
+    slot.img.className = "fv-photo";
     const body = el("div", "fv-body", root);
     const line = el("div", "fv-meta", body);
     const parts = { root, title: el("h3", "fv-title", body), text: el("p", "fv-text", body), meta: line };
@@ -264,7 +249,7 @@ export const News = card<NewsParts>({
     setLine(inst.title, text(p.title));
     setLine(inst.text, text(p.text));
     setLine(inst.meta, meta(p.source, p.age));
-    inst.slot.root.style.setProperty("--fv-hue", String(hueOf(text(p.source))));
+    inst.title.title = text(p.title);
   },
 });
 
@@ -389,6 +374,7 @@ export const MapCard = card<MapParts>({
   },
   fill(inst, p) {
     setLine(inst.title, text(p.title));
+    inst.slot.root.setAttribute("aria-label", p.title ? "Map of " + text(p.title) : "Map");
   },
 });
 
@@ -397,7 +383,8 @@ export const MapCard = card<MapParts>({
 interface WeatherParts extends Instance {
   place: HTMLElement;
   iconHost: HTMLElement;
-  icon: string | null; // the icon now drawn, so we only redraw when it changes
+  art: HTMLElement;
+  signature: string;
   now: HTMLElement;
   words: HTMLElement;
   feels: HTMLElement;
@@ -438,9 +425,17 @@ export const Weather = card<WeatherParts>({
     "what it feels like, today's high and low, the chance of rain in percent, the unit (\"C\" or \"F\") and up to 7 days " +
     "like {day: \"Today\", icon: \"rain\", high: 12, low: 4, rain: 60}. The helper fills it from Open-Meteo.",
   build(slot) {
-    const root = frame("weather", slot);
+    const root = slot.root = el("article","fv-card fv-weather");
     const head = el("div", "fv-w-head", root);
+    makeClickable(head, slot);
+    head.title = "Open weather details";
+    const art = el("div","fv-sky",head);
+    root.addEventListener("click", event => {
+      if (event.target === root && slot.number !== null) postOpen(slot.number);
+    });
     const left = el("div", "fv-w-left", head);
+    left.setAttribute("aria-live","polite");
+    left.setAttribute("aria-atomic","true");
     const place = el("div", "fv-w-place", left);
     const nowRow = el("div", "fv-w-nowrow", left);
     const iconHost = el("span", "fv-w-icon", nowRow);
@@ -452,41 +447,75 @@ export const Weather = card<WeatherParts>({
     const rain = el("div", "fv-w-rain", right);
     const days = el("div", "fv-days", root);
     el("div", "fv-credit", root, "Weather data by Open-Meteo.com");
-    return { root, place, iconHost, icon: null, now, words, feels, range, rain, days };
+    return { root, place, art, iconHost, signature:"", now, words, feels, range, rain, days };
   },
   fill(inst, p) {
-    setLine(inst.place, text(p.place));
+    // Streaming changes to other cards must preserve the chosen day and keyboard focus.
+    const signature = JSON.stringify(p);
+    if (inst.signature === signature) return;
+    inst.signature = signature;
     const unit = text(p.unit).toUpperCase() === "F" ? "F" : "C";
-    // The number is big and the unit small: "7" and "°C" are two spans that read as "7°C".
-    const shown = `${degrees(p.now).slice(0, -1)}`;
-    inst.now.replaceChildren(document.createTextNode(shown), el("span", "fv-w-unit", undefined, `°${unit}`));
-    inst.words.textContent = text(p.words);
-    inst.words.hidden = !inst.words.textContent;
-
-    const icon = text(p.icon) || "cloud";
-    if (inst.icon !== icon) {
-      inst.icon = icon;
-      inst.iconHost.replaceChildren(weatherIcon(icon, 52));
+    const conditions:Record<string,string> = {
+      clear:"Clear", night:"Clear night", partly:"Partly cloudy", cloud:"Cloudy",
+      fog:"Fog", drizzle:"Drizzle", rain:"Rain", storm:"Storms", snow:"Snow",
+    };
+    let selected: HTMLButtonElement | null = null;
+    function display(data:Record<string,unknown>, button:HTMLButtonElement|null) {
+      selected?.setAttribute("aria-pressed","false");
+      selected = button;
+      selected?.setAttribute("aria-pressed","true");
+      const icon = text(data.icon) || "cloud";
+      const forecast = Boolean(button);
+      const condition = Object.hasOwn(conditions, icon) ? conditions[icon]! : "";
+      setLine(inst.place,[text(p.place), forecast && text(data.day)].filter(Boolean).join(" · "));
+      const high = num(data.high);
+      const temp = forecast ? high : num(p.now);
+      inst.now.replaceChildren(document.createTextNode(temp===null ? "—" : degrees(temp).slice(0,-1)));
+      if(temp!==null) el("span","fv-w-unit",inst.now,"°"+unit);
+      setLine(inst.words,forecast ? [high!==null?"High":"",condition].filter(Boolean).join(" · ") : text(p.words));
+      inst.iconHost.replaceChildren(weatherIcon(icon, 42));
+      inst.art.replaceChildren(forecastArt(icon));
+      setLine(inst.feels, forecast || num(p.feels) === null ? "" : "Feels like "+degrees(p.feels));
+      const temperatures = [!forecast && high!==null && "High "+degrees(high), num(data.low)!==null && "Low "+degrees(data.low)];
+      setLine(inst.range, temperatures.filter(Boolean).join(" · "));
+      const rain = num(data.rain);
+      setLine(inst.rain, rain!==null && (forecast || rain>=10) ? "Rain "+Math.round(rain)+"%" : "");
     }
-
-    setLine(inst.feels, num(p.feels) === null ? "" : `Feels like ${degrees(p.feels)}`);
-    setLine(inst.range, num(p.high) === null && num(p.low) === null ? "" : `High ${degrees(p.high)} · Low ${degrees(p.low)}`);
-    const rain = num(p.rain);
-    setLine(inst.rain, rain !== null && rain >= 10 ? `Rain ${Math.round(rain)}%` : "");
-
+    display(p,null);
     inst.days.replaceChildren();
     const days = Array.isArray(p.days) ? p.days.slice(0, MAX_DAYS) : [];
+    const range = days.flatMap(d => [num(d?.low),num(d?.high)]).filter((t): t is number => t !== null);
+    const min = Math.min(...range), max = Math.max(...range);
     for (const d of days) {
       if (!d || typeof d !== "object") continue;
       const day = d as Record<string, unknown>;
-      const col = el("div", "fv-day", inst.days);
-      el("div", "fv-day-name", col, text(day.day));
+      const col = el("button", "fv-day", inst.days);
+      col.type = "button";
+      col.setAttribute("aria-pressed","false");
+      col.title = "Select to preview, select again for current conditions";
+      col.onclick = () => selected === col ? display(p,null) : display(day,col);
+      el("span", "fv-day-name", col, text(day.day));
       col.append(weatherIcon(text(day.icon) || "cloud", 30));
-      el("div", "fv-day-high", col, degrees(day.high));
-      el("div", "fv-day-low", col, degrees(day.low));
+      el("span", "fv-day-high", col, degrees(day.high));
+      el("span", "fv-day-low", col, degrees(day.low));
+      const low = num(day.low), high = num(day.high);
+      const scale = el("span","fv-temp-scale",col);
+      scale.setAttribute("aria-hidden","true");
+      if (low !== null && high !== null && high >= low) {
+        const bar = el("span","fv-temp-bar",scale);
+        if (max > min) {
+          bar.style.left = ((low-min)/(max-min)*100)+"%";
+          bar.style.right = ((max-high)/(max-min)*100)+"%";
+        }
+      }
       const chance = num(day.rain);
-      const rainCell = el("div", "fv-day-rain", col, chance !== null && chance >= 10 ? `${Math.round(chance)}%` : "");
+      const rainCell = el("span", "fv-day-rain", col, chance !== null && chance >= 10 ? `${Math.round(chance)}%` : "");
       if (chance !== null && chance >= 10) rainCell.prepend(dropIcon(9));
+      col.setAttribute("aria-label",[
+        text(day.day), Object.hasOwn(conditions,text(day.icon)) && conditions[text(day.icon)],
+        low !== null && "Low "+degrees(low)+unit, high !== null && "High "+degrees(high)+unit,
+        chance !== null && "Rain "+Math.round(chance)+"%",
+      ].filter(Boolean).join(", "));
     }
     inst.days.hidden = inst.days.childElementCount === 0;
   },
@@ -499,11 +528,11 @@ export const cardComponents: Component[] = [News, Video, Place, MapCard, Weather
 
 /** What counts as a "card" for scrolling and the soft outline: ours, plus the renderer's own boxes. */
 const CARD_SELECTOR = ".fv-card, .fv-tile, .oui3-card, .oui3-metric, .oui3-table-wrap";
-const OUTLINE_MS = 1500;
+const ARRIVAL_MS = 220;
 
 /**
  * Watch `stage` and, whenever new cards appear, scroll the newest one into view and give it a short
- * soft blue outline (the `fv-new` class, see style.css). Pages with a 3D figure are left alone: they
+ * entrance transition (the `fv-new` class, see style.css). Pages with a 3D figure are left alone: they
  * do not scroll. Returns a function that stops watching.
  */
 export function watchNewestCard(stage: HTMLElement): () => void {
@@ -527,7 +556,7 @@ export function watchNewestCard(stage: HTMLElement): () => void {
     const calm = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     newest.scrollIntoView?.({ block: "nearest", behavior: calm ? "auto" : "smooth" });
     newest.classList.add("fv-new");
-    setTimeout(() => newest.classList.remove("fv-new"), OUTLINE_MS);
+    setTimeout(() => newest.classList.remove("fv-new"), ARRIVAL_MS);
   });
   observer.observe(stage, { childList: true, subtree: true });
   return () => observer.disconnect();

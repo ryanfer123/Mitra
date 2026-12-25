@@ -132,13 +132,15 @@ describe("Video, Place and Map", () => {
     expect(errors.flat()).toEqual([]);
   });
 
-  it("draws a map that is grey until its photo arrives, with or without a title", () => {
+  it("keeps the route name accessible before and after the map arrives", () => {
     const cards = draw('root = Stack([a, b])\na = Map(5, "Near you")\nb = Map(6, null)');
     expect(cards).toHaveLength(2);
     expect(cards[0]!.querySelector(".fv-map-title")!.textContent).toBe("Near you");
     expect(cards[1]!.querySelector(".fv-map-title")!.hasAttribute("hidden")).toBe(true);
     expect(cards[0]!.classList.contains("has-photo")).toBe(false);
+    expect(cards[0]!.getAttribute("aria-label")).toBe("Map of Near you");
     setPhoto(5, PNG);
+    expect(cards[0]!.getAttribute("aria-label")).toBe("Map of Near you");
     expect(cards[0]!.classList.contains("has-photo")).toBe(true);
     expect(cards[0]!.querySelector("img")!.getAttribute("src")).toBe(PNG);
     expect(cards[1]!.classList.contains("has-photo")).toBe(false);
@@ -165,6 +167,23 @@ describe("Weather", () => {
     expect(rows[0]!.querySelector(".fv-day-high")!.textContent).toBe("10°");
     expect(rows[0]!.querySelector(".fv-day-low")!.textContent).toBe("3°");
     expect(rows[0]!.querySelector("svg")).not.toBeNull();
+  });
+
+  it("previews one day in place, restores current weather and keeps the source separate", () => {
+    const [card] = draw(W(days(3)));
+    const day = card!.querySelectorAll<HTMLButtonElement>(".fv-day")[2]!;
+    expect(day.getAttribute("aria-label")).toContain("High 12°C");
+    day.click();
+    expect(day.getAttribute("aria-pressed")).toBe("true");
+    expect(card!.querySelector(".fv-w-now")!.textContent).toBe("12°C");
+    expect(card!.querySelector(".fv-w-place")!.textContent).toBe("Pune · D2");
+    expect(card!.querySelector(".fv-w-feels")!.hasAttribute("hidden")).toBe(true);
+    expect(card!.querySelectorAll(".fv-sky svg")).toHaveLength(1);
+    day.click();
+    expect(card!.querySelector(".fv-w-now")!.textContent).toBe("7°C");
+    expect(posted).toEqual([]);
+    card!.querySelector<HTMLElement>(".fv-w-head")!.click();
+    expect(posted).toEqual([{open:7}]);
   });
 
   it("shows the rain chance only when it is 10 or more", () => {
@@ -420,4 +439,65 @@ describe("the cards the AI fills in itself: Day and Fact", () => {
     const values = [...stage.querySelectorAll(".fv-fact-value")];
     expect(values.map((v) => [v.textContent, v.classList.contains("fv-long")])).toEqual([["$2.50", false], ["1234567890", true]]);
   });
+});
+
+describe("Study views",()=>{
+  it("checks recall, allows a retry and keeps English and Hindi distinct",()=>{
+    draw('root = Stack([a])\na = RainCycle("hi")');
+    expect(errors.flat()).toEqual([]);
+    const buttons=stage.querySelectorAll<HTMLButtonElement>(".study-choices button");
+    expect(buttons).toHaveLength(4);
+    stage.querySelector<HTMLButtonElement>(".study-quiz")!.click();
+    buttons[0]!.click();
+    expect(stage.textContent).toContain("फिर कोशिश");
+    buttons[1]!.click();
+    expect(stage.textContent).toContain("सही जवाब");
+    expect(buttons[1]!.getAttribute("aria-pressed")).toBe("true");
+    draw('root = Stack([a])\na = RainCycle("en")');
+    expect(stage.textContent).toContain("Test yourself");
+  });
+  it("keeps translations as selectable text and sets pronunciation language",()=>{
+    draw('root = Stack([a])\na = Phrase("<img src=x>", "नमस्ते", "Hindi", "hi-IN")');
+    expect(stage.querySelector(".study img")).toBeNull();
+    expect(stage.querySelector(".study-title")?.getAttribute("lang")).toBe("hi-IN");
+    expect(stage.textContent).toContain("<img src=x>");
+  });
+  it("lets the water diagram control the quiz directly",()=>{
+    draw('root = Stack([a])\na = RainCycle("en")');
+    const markers=stage.querySelectorAll<HTMLButtonElement>(".study-marker");
+    markers[3]!.click();
+    expect(stage.querySelector(".study-note")!.textContent).toContain("Water gathers");
+    stage.querySelector<HTMLButtonElement>(".study-quiz")!.click();
+    markers[1]!.click();
+    expect(stage.querySelector(".study-note")!.textContent).toContain("Correct");
+    expect(stage.querySelectorAll('.study-choices button')[1]!.getAttribute("aria-pressed")).toBe("true");
+  });
+  it("renders local stage symbols and lets each step collapse independently",()=>{
+    draw('root = Stack([a])\na = Pathway("Rainbow", [{name:"Refraction",detail:"Enter",icon:"water"}, {name:"Leave",detail:"Exit",icon:"<script>"}])');
+    expect(stage.querySelectorAll(".study-rays svg")).toHaveLength(1);
+    expect(stage.querySelectorAll(".study-symbol svg")).toHaveLength(1);
+    expect(stage.querySelector(".study script")).toBeNull();
+    const step=stage.querySelector<HTMLButtonElement>(".study-step")!;
+    step.click();
+    expect(step.getAttribute("aria-expanded")).toBe("false");
+    expect(stage.querySelectorAll(".study-detail[hidden]")).toHaveLength(1);
+    step.click();
+    expect(stage.querySelectorAll(".study-detail[hidden]")).toHaveLength(0);
+  });
+  it("recognises optical illustrations from meaning even when stage titles omit technical terms",()=>{
+    draw('root = Stack([flow])\nflow = Pathway("Rainbow Formation", [{"name":"Sunlight enters","detail":"Water droplets bend and split light into colors.","icon":"water"}])');
+    expect(stage.querySelector(".study-rays svg")).not.toBeNull();
+    draw('root = Stack([flow])\nflow = Pathway("Rainbow cake", [{"name":"Mix","detail":"Add the flour."}])');
+    expect(stage.querySelector(".study-rays svg")).toBeNull();
+  });
+  it("renders each process stage in order",()=>{
+    draw('root = Stack([a])\na = Pathway("Light", [{name:"In",detail:"Enter"}, {name:"Out",detail:"Leave"}])');
+    expect([...stage.querySelectorAll(".study-path strong")].map(el=>el.textContent)).toEqual(["In","Out"]);
+  });
+});
+
+it("renders the data-only syntax emitted by the process adapter, including plain prose",()=>{
+  draw('root = Stack([flow])\nflow = Pathway("Rainbow", [{"name":"Refraction","detail":"Light bends in water.","icon":"water"},{"name":"","detail":"Light exits the drop.","icon":""}])');
+  expect(stage.querySelector(".study-step")?.textContent).toContain("Refraction");
+  expect(stage.querySelector(".study-sentence")?.textContent).toContain("Light exits the drop.");
 });

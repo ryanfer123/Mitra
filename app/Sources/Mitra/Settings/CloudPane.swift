@@ -22,15 +22,22 @@ struct CloudPane: View {
             Button(register ? "Back to sign in" : "Create an account") { register.toggle() }
           }
         }
-        if !cloud.status.isEmpty { Text(cloud.status).font(.callout).foregroundStyle(.secondary) }
+        if !cloud.status.isEmpty {
+          Label(cloud.status, systemImage: "info.circle")
+            .font(.callout).fixedSize(horizontal: false, vertical: true)
+        }
       } header: {
         HStack {
           Label("Mitra Cloud", systemImage:"cloud")
           Spacer()
-          if cloud.busy { ProgressView().controlSize(.small) }
+          if cloud.busy { ProgressView().controlSize(.small).accessibilityLabel("Contacting Mitra Cloud") }
         }
       } footer: {
-        Text("Sign in with Supabase for this session. You can browse the library without an account.")
+        if cloud.signedIn {
+          Text("Your Supabase session lasts until you sign out or quit Mitra.")
+        } else {
+          Text("Sign in with Supabase to save your model and voice settings. Anyone can browse examples.")
+        }
       }
       if cloud.signedIn {
         Section {
@@ -48,27 +55,47 @@ struct CloudPane: View {
         }
       }
       Section {
+        if cloud.examples.isEmpty {
+          example("Interactive 3D", "Draw a 3D water molecule.", icon: "cube")
+          example("Hindi narration", "Show me how the Moon orbits Earth in Hindi.", icon: "moon.stars")
+        } else {
+          ForEach(cloud.examples) { item in
+            example(item.title, item.prompt, icon: "text.bubble")
+          }
+        }
         Button { cloud.perform { try await cloud.loadExamples() } } label: {
-          Label(cloud.examples.isEmpty ? "Load examples" : "Refresh examples", systemImage:"arrow.clockwise")
+          Label(cloud.examples.isEmpty ? "Load shared examples" : "Refresh examples",
+                systemImage: cloud.examples.isEmpty ? "icloud.and.arrow.down" : "arrow.clockwise")
         }
-        ForEach(cloud.examples) { item in
-          Button { cloud.compose(item.prompt) } label: {
-            HStack {
-              VStack(alignment:.leading, spacing:4) {
-                Text(item.title).fontWeight(.medium)
-                Text(item.prompt).font(.callout).foregroundStyle(.secondary)
-              }
-              Spacer()
-              Image(systemName:"arrow.up.left").foregroundStyle(.secondary)
-            }.contentShape(Rectangle())
-          }.buttonStyle(.plain).help("Edit in the launcher before sending")
-        }
-      } header: { Text("Shared library") } footer: {
-        Text("Choose an example to edit it in the launcher. Press Return to send.")
+      } header: { Text(cloud.examples.isEmpty ? "Built-in examples" : "Shared library") } footer: {
+        Text("Choose a prompt to edit it in the launcher. Press Return to send.")
       }
     }
     .disabled(cloud.busy)
     .onDisappear { password = "" }
+  }
+
+  private func example(_ title: String, _ prompt: String, icon: String) -> some View {
+    Button { cloud.compose(prompt) } label: {
+      HStack(spacing: 12) {
+        Image(systemName: icon).font(.title3).foregroundStyle(.tint)
+          .frame(width: 34, height: 34)
+          .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        VStack(alignment: .leading, spacing: 3) {
+          Text(verbatim: title).fontWeight(.medium)
+          Text(verbatim: prompt).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        Spacer(minLength: 6)
+        Image(systemName: "arrow.up.left").foregroundStyle(.secondary)
+      }
+      .padding(.vertical, 3)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("\(title). \(prompt)")
+    .accessibilityHint("Opens this prompt as an editable draft")
+    .help("Edit in the launcher before sending")
   }
 
   private func signIn() {

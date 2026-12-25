@@ -25,7 +25,7 @@ describe("photo", () => {
   it("refuses other hosts, schemes and lookalikes without fetching", async () => {
     const f = vi.fn(async () => image(JPEG, "image/jpeg"));
     const photos = make(f);
-    for (const bad of ["http://imgs.search.brave.com/a.jpg", "https://evil.example/a.jpg", "https://imgs.search.brave.com.evil.example/a.jpg", "https://user@evil.example/a", "not a url", "file:///etc/passwd"]) {
+    for (const bad of ["https://imgs.search.brave.com:8000/a.jpg", "https://:pass@imgs.search.brave.com/a.jpg", "http://imgs.search.brave.com/a.jpg", "https://evil.example/a.jpg", "https://imgs.search.brave.com.evil.example/a.jpg", "https://user@evil.example/a", "not a url", "file:///etc/passwd"]) {
       expect(await photos.photo(bad, never())).toBeUndefined();
     }
     expect(f).not.toHaveBeenCalled();
@@ -95,6 +95,43 @@ describe("photo", () => {
     expect(await make(vi.fn(async () => image(JPEG, "image/jpeg"))).photo(THUMB, ctl.signal)).toBeUndefined();
   });
 
+  it("retries after a failed fetch but serves later cards from memory", async () => {
+    const f = vi.fn(async () => image(JPEG, "image/jpeg")).mockRejectedValueOnce(new TypeError("offline"));
+    const { photo } = make(f);
+    expect(await photo(THUMB, never())).toBeUndefined();
+    expect((await photo(THUMB, never()))?.mime).toBe("image/jpeg");
+    expect((await photo(THUMB, never()))?.mime).toBe("image/jpeg");
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the cache bounded and evicts the least recently used photo", async () => {
+    const f = vi.fn(async () => image(JPEG, "image/jpeg"));
+    const { photo } = make(f);
+    for (let i = 0; i < 48; i++) await photo(THUMB + i, never());
+    await photo(THUMB + 0, never());
+    await photo(THUMB + 48, never());
+    await photo(THUMB + 0, never());
+    expect(f).toHaveBeenCalledTimes(49);
+    await photo(THUMB + 1, never());
+    expect(f).toHaveBeenCalledTimes(50);
+  });
+
+  it("aborts the network only after the last waiting card closes", async () => {
+    const f = vi.fn((_url: string, { signal }: RequestInit) => new Promise<Response>((_res, reject) => {
+      signal!.addEventListener("abort", () => reject(signal!.reason));
+    }));
+    const { photo } = make(f);
+    const a = new AbortController(), b = new AbortController();
+    const first = photo(THUMB, a.signal), second = photo(THUMB, b.signal);
+    a.abort();
+    expect(await first).toBeUndefined();
+    expect(f.mock.calls[0]![1].signal!.aborted).toBe(false);
+    b.abort();
+    expect(await second).toBeUndefined();
+    expect(f.mock.calls[0]![1].signal!.aborted).toBe(true);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
   it("gives up after 3 seconds", async () => {
     const hang = vi.fn((_u: unknown, init?: RequestInit) => new Promise<Response>((_res, rej) => {
       init?.signal?.addEventListener("abort", () => rej(init.signal!.reason));
@@ -129,8 +166,47 @@ describe("sight photos", () => {
     const asked = new URL(f.mock.calls[0]![0]);
     expect(asked.searchParams.get("gsrsearch")).toBe("Nijo Castle Kyoto");
     expect(asked.searchParams.get("pilicense")).toBe("free");
+    expect(asked.searchParams.get("pithumbsize")).toBe("960");
+    expect(f.mock.calls[0]![1]?.redirect).toBe("error");
     expect(new Headers(f.mock.calls[0]![1]?.headers).get("user-agent")).toContain("Mitra");
     expect(f.mock.calls[1]![0]).toBe(picture);
+  });
+
+  it("shares lookups and normalized place names, including the completed download", async () => {
+    const f = wikipedia(picture);
+    const sight = createSightPhotos({ fetch: asFetch(f) });
+    const cancelled = new AbortController();
+    const first = sight("  Nijo  Castle  ", cancelled.signal);
+    const second = sight("Nijo Castle", never());
+    cancelled.abort();
+    expect(await first).toBeUndefined();
+    expect((await second)?.mime).toBe("image/jpeg");
+    expect((await sight("Nijo Castle", never()))?.mime).toBe("image/jpeg");
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back to the same file at 500px if the Retina photo is too large", async () => {
+    const source = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/Gate.jpg/960px-Gate.jpg";
+    const f = vi.fn(async (url: string) => {
+      if (url.startsWith("https://en.wikipedia.org/")) return Response.json({ query: { pages: [{ thumbnail: { source } }] } });
+      return new Response(JPEG, { headers: { "content-type": "image/jpeg", "content-length": url === source ? "800000" : "4" } });
+    });
+    const lookup = createSightPhotos({ fetch: asFetch(f) });
+    expect((await lookup("Gateway of India", never()))?.mime).toBe("image/jpeg");
+    expect(f.mock.calls[2]![0]).toBe(source.replace("960px-", "500px-"));
+    expect((await lookup("Gateway of India", never()))?.mime).toBe("image/jpeg");
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not try alternate sizes when rate limited or when already cancelled", async () => {
+    const source = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/Gate.jpg/960px-Gate.jpg";
+    const f = vi.fn(async (url: string) => url === source
+      ? new Response(null, { status: 429 }) : Response.json({ query: { pages: [{ thumbnail: { source } }] } }));
+    const lookup = createSightPhotos({ fetch: asFetch(f) });
+    expect(await lookup("Gateway of India", AbortSignal.abort())).toBeUndefined();
+    expect(f).not.toHaveBeenCalled();
+    expect(await lookup("Gateway of India", never())).toBeUndefined();
+    expect(f).toHaveBeenCalledTimes(2);
   });
 
   it("gives nothing for another host, an article without a picture, or any error", async () => {

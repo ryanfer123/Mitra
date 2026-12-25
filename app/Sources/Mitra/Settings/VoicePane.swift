@@ -6,9 +6,15 @@ import SwiftUI
 struct VoicePane: View {
   let model: SettingsModel
 
-  @State private var filter = ""
+  private var filter: String { model.voiceSearch }
+  private var search: Binding<String> {
+    Binding(get: { model.voiceSearch }, set: { model.voiceSearch = $0 })
+  }
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  private let peach = Color(red: 1, green: 0.72, blue: 0.48)
+  @Environment(\.colorScheme) private var scheme
+  private var peach: Color {
+    scheme == .dark ? Color(red: 1, green: 0.72, blue: 0.48) : Color(red: 0.63, green: 0.28, blue: 0.06)
+  }
   private var voices: [VoiceChoice] {
     let query = filter.trimmingCharacters(in: .whitespaces)
     return VoiceChoice.all.filter {
@@ -42,13 +48,15 @@ struct VoicePane: View {
               Label("Listen", systemImage: "play.fill")
             }
           }.controlSize(.large)
+            .accessibilityLabel(model.preview.loading == model.voice.id ? "Cancel voice preview" :
+              (model.preview.playing == model.voice.id ? "Stop selected voice" : "Preview selected voice"))
         }.padding(.vertical, 6)
         MissingKeyNotice(model: model, service: model.voice.service, who: model.voice.name)
         HStack {
-          Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-          TextField("Find a voice or style", text: $filter).textFieldStyle(.plain)
+          Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+          TextField("Find a voice or style", text: search).textFieldStyle(.plain)
           if !filter.isEmpty {
-            Button { filter = "" } label: { Image(systemName: "xmark.circle.fill") }
+            Button { model.voiceSearch = "" } label: { Image(systemName: "xmark.circle.fill") }
               .buttonStyle(.plain).accessibilityLabel("Clear search")
           }
         }.padding(.vertical, 3)
@@ -66,7 +74,12 @@ struct VoicePane: View {
               VoiceRow(voice: voice, isChosen: voice.id == model.voice.id, preview: model.preview) {
                 model.preview.stop()
                 model.store.voiceId = voice.id
+                model.voiceSearch = ""
               }
+              .listRowBackground(
+                (voices.count == 1 && !filter.isEmpty ? peach.opacity(0.18) : Color.clear)
+                  .overlay(RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(peach.opacity(voices.count == 1 && !filter.isEmpty ? 0.8 : 0))))
             }
           } header: {
             Text(group.rawValue)
@@ -99,7 +112,8 @@ private struct VoiceRow: View {
           VStack(alignment: .leading, spacing: 2) {
             Text(voice.style ?? voice.name).fontWeight(isChosen ? .semibold : .regular)
             if let problem = preview.problem, problem.voiceId == voice.id {
-              Text(problem.message).font(.callout).foregroundStyle(.orange)
+              Label(problem.message, systemImage: "exclamationmark.triangle")
+                .font(.callout).foregroundStyle(.primary)
             } else if let note = voice.note {
               Text(note).font(.callout).foregroundStyle(.secondary)
             }
@@ -111,7 +125,7 @@ private struct VoiceRow: View {
       }
       .buttonStyle(.plain)
       .accessibilityLabel(voice.fullName)
-      .accessibilityHint(voice.note ?? "")
+      .accessibilityHint(preview.problem?.voiceId == voice.id ? (preview.problem?.message ?? "") : (voice.note ?? ""))
       .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
   }

@@ -70,15 +70,29 @@ let renderer: Renderer | null = null;
 let streaming = true; // only used to decide when problems are worth a log line
 let lastResize = "";
 let resizeFrame = 0;
+// The web view's viewport need not change when photos arrive, a step is
+// collapsed or a quiz explanation wraps. Watch the intrinsic content too.
+const contentObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(scheduleResize);
+let measuredStack: HTMLElement | null = null;
 
 /** Tell the Mac app how tall this widget wants to be so there is no excess empty backdrop. */
 function reportSize(): void {
   const root = stage.querySelector<HTMLElement>(".openui-three-root");
   if (!root) return;
   const stack = root.querySelector<HTMLElement>(":scope > .oui3-stack");
+  if (stack !== measuredStack) {
+    contentObserver?.disconnect();
+    measuredStack = stack;
+    if (stack) contentObserver?.observe(stack);
+  }
   const container = stack ?? root;
   const loneFigure = container.children.length === 1 && container.children[0]!.classList.contains("oui3-figure");
-  const height = Math.ceil(root.scrollHeight);
+  // scrollHeight includes the current viewport. Measure the stack itself so a
+  // card shrinks again after moving from a narrow tile to a wider one.
+  const style = !loneFigure && stack ? getComputedStyle(root) : undefined;
+  const height = Math.ceil(style && stack
+    ? stack.scrollHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+    : root.scrollHeight);
   if (!loneFigure && height <= 0) return;
   const key = `${loneFigure ? 1 : 0}:${height}`;
   if (key === lastResize) return;
@@ -104,6 +118,15 @@ function scheduleResize(): void {
 
 if (typeof ResizeObserver !== "undefined") {
   new ResizeObserver(() => scheduleResize()).observe(stage);
+  // Spoken lines wrap differently across languages. Reserve the actual caption
+  // and replay row height so a small window never draws a moving model over text.
+  const lesson = document.getElementById("lesson");
+  if (lesson) new ResizeObserver(() => {
+    if (lesson.hidden) return;
+    const inset = Math.ceil(window.innerHeight - lesson.getBoundingClientRect().top - 14);
+    stage.style.setProperty("--lesson-inset", inset + "px");
+    scheduleResize();
+  }).observe(lesson);
 }
 
 /** The newest program shown, so the scene can be drawn again after the GPU resets. */
@@ -129,7 +152,7 @@ function show(program: string, isStreaming: boolean): void {
     });
     renderer.update(attachLabels(program), isStreaming);
     // Two animation frames give WebKit a paint opportunity after the first content.
-    if (pendingFrame && stage.querySelector(".oui3-figure, .fv-tile, table, canvas, .oui3-table, .oui3-card")) {
+    if (pendingFrame && stage.querySelector(".oui3-figure, .fv-card, .fv-tile, table, canvas, .oui3-table, .oui3-card")) {
       const frame = pendingFrame;
       pendingFrame = 0;
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -147,6 +170,8 @@ function clear(): void {
   mark("reset");
   forgetOldPhotos(); // photos of the old cards must not show up on the new ones
   lastResize = "";
+  contentObserver?.disconnect();
+  measuredStack = null;
   try {
     renderer?.dispose();
   } catch {
@@ -208,7 +233,10 @@ window.mitra = {
     document.body.classList.add("planet");
     bar.hidden = false;
     bar.lang = hindi ? "hi" : "en";
-    caption.textContent = text || (hindi ? "घुमाने के लिए खींचें · ज़ूम करने के लिए स्क्रॉल करें" : "Drag to rotate · Scroll to zoom");
+    stage.lang = bar.lang;
+    caption.textContent = text || (stage.querySelector(".study")
+      ? (hindi ? "चरण चुनें या खुद को परखें" : "Choose a stage or try the quiz")
+      : hindi ? "घुमाने के लिए खींचें · ज़ूम करने के लिए स्क्रॉल करें" : "Drag to rotate · Scroll to zoom");
     playback.textContent = text
       ? (hindi ? "■  रोकें" : "■  Stop")
       : (hindi ? "▶  फिर सुनें" : "▶  Replay");
@@ -222,6 +250,7 @@ window.mitra = {
   start(frameID = 0) {
     pendingFrame = frameID;
     document.body.classList.remove("planet");
+    stage.removeAttribute("lang");
     document.getElementById("lesson")?.setAttribute("hidden", "");
     startAnswer(); // photos that arrive from now on belong to this answer
     pacer.start();

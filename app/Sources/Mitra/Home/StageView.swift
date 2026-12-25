@@ -50,8 +50,8 @@ struct StageView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.8), value: model.stage)
-    .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.86), value: size)
+    .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.32, dampingFraction: 0.9), value: model.stage)
+    .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.91), value: size)
   }
 
   @ViewBuilder private var card: some View {

@@ -54,6 +54,14 @@ final class DrawingPanel {
         guard let self else { return }
         for other in self.windows where other !== window { other.clearMark() }
       }
+      window.onTile = { [weak self, weak window] in
+        guard let self, let screen = window?.screen else { return }
+        self.arrange(on: screen, explicit: true)
+      }
+      window.autoLayout = { [weak self, weak window] in
+        guard let self, let screen = window?.display else { return false }
+        return self.arrange(on: screen)
+      }
       window.allowsPreview = slot == 0
       window.onFrame = { [weak self] id in self?.onFrame(id) }
       // Earlier slots of the same answer, the user's marks and highlights: never cover them.
@@ -77,6 +85,26 @@ final class DrawingPanel {
         self?.handleGlobalMagnify(event)
       }
     }
+  }
+
+  // Keep related answers together. User placement and explicit anchors take
+  // precedence over auto-layout. Never pull a window from another display.
+  @discardableResult
+  private func arrange(on screen: NSScreen, explicit: Bool = false) -> Bool {
+    let group = activeSlots.sorted().map { windows[$0] }.filter { $0.display == screen }
+    guard !group.isEmpty else { return false }
+    if !explicit {
+      guard group.count > 1, anchor == nil, group.allSatisfy({ !$0.customPlacement }) else { return false }
+    }
+    let sizes = group.map { $0.idealSize(on: screen) }
+    let targets = WidgetTiles.frames(sizes, in: screen.visibleFrame)
+    if !explicit && targets.contains(where: { rect in
+      (keepRects + avoidanceRects).contains { $0.intersects(rect) }
+    }) { return false }
+    for (window, target) in zip(group, targets) {
+      window.applyTile(target, on: screen, manual: explicit)
+    }
+    return true
   }
 
   private func handleGlobalMagnify(_ event: NSEvent) {
@@ -320,6 +348,10 @@ final class DrawingPanel {
 
   private func slotClosed(_ slot: Int) {
     activeSlots.remove(slot)
+    if let first = activeSlots.min(), let screen = windows[first].display {
+      updateWidths()
+      arrange(on: screen)
+    }
     if !windows.contains(where: \.isVisible) {
       onClosed()
     }
@@ -349,6 +381,54 @@ private final class WidgetWindow: NSPanel {
 
   private static let barHeight: CGFloat = 30
   private var userSized = false
+  var onTile: () -> Void = {}
+  var autoLayout: () -> Bool = { false }
+  var display: NSScreen? { activeScreen() }
+  var customPlacement: Bool { movedByUser || userSized }
+
+  func idealSize(on screen: NSScreen) -> CGSize {
+    if lastLoneFigure { return figureSize(widgetSize, in: screen.visibleFrame) }
+    return CGSize(width: cardWidth(on: screen), height: max(Self.minCardHeight, ceil(lastMeasuredHeight)))
+  }
+
+  func applyTile(_ target: CGRect, on screen: NSScreen, manual: Bool) {
+    if manual {
+      movedByUser = true
+      movedByVoice = true // A deliberate snap lasts until this window closes.
+      userSized = true
+      preferredScreen = screen
+    }
+    if frame != target { setFrame(target, display: true) }
+  }
+
+  @objc private func layoutMenu(_ button: NSButton) {
+    let menu = NSMenu()
+    func item(_ label: String, _ icon: String, _ action: Selector) -> NSMenuItem {
+      let entry = menu.addItem(withTitle: label, action: action, keyEquivalent: "")
+      entry.target = self
+      entry.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
+      return entry
+    }
+    _ = item("Arrange visuals", "rectangle.grid.2x2", #selector(tileGroup))
+    menu.addItem(.separator())
+    for (position, label, icon) in [
+      (WidgetTiles.Position.left, "Left half", "rectangle.lefthalf.filled"),
+      (.right, "Right half", "rectangle.righthalf.filled"),
+      (.center, "Center", "rectangle.center.inset.filled"),
+      (.fill, "Fill workspace", "rectangle.inset.filled")
+    ] {
+      item(label, icon, #selector(snap(_:))).tag = position.rawValue
+    }
+    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: -4), in: button)
+  }
+
+  @objc private func tileGroup() { onTile() }
+
+  @objc private func snap(_ sender: NSMenuItem) {
+    guard let position = WidgetTiles.Position(rawValue: sender.tag), let screen = display else { return }
+    let target = WidgetTiles.snap(position, size: idealSize(on: screen), in: screen.visibleFrame)
+    applyTile(target, on: screen, manual: true)
+  }
   private var markButton: FirstClickButton?
   private var marking = false
   private(set) var markedPart: String?
@@ -533,7 +613,7 @@ private final class WidgetWindow: NSPanel {
     self.crashed = false
     self.lastLoneFigure = false
     self.lastMeasuredHeight = Self.initialCardHeight
-    if !movedByUser { placeInitial() }
+    if !movedByUser && !autoLayout() { placeInitial() }
   }
 
   func setCompact(_ compact: Bool) {
@@ -596,7 +676,7 @@ private final class WidgetWindow: NSPanel {
   private func openIfNeeded(preview: Bool = false) {
     guard !opened, !crashed, let firstLine, preview || firstLine <= spokenLine else { return }
     opened = true
-    if !isVisible { placeInitial() }
+    if !autoLayout() && !isVisible { placeInitial() }
     orderFrontRegardless()
   }
 
@@ -639,7 +719,8 @@ private final class WidgetWindow: NSPanel {
       self?.movedByUser = true
       self?.movedByVoice = false
     }
-    bar.toolTip = "Drag to move"
+    bar.onDoubleClick = { [weak self] in self?.onTile() }
+    bar.toolTip = "Drag to move · Double-click to arrange visuals"
     let handle = NSView(frame: CGRect(x: bar.bounds.midX-25, y: 17, width: 50, height: 5))
     handle.wantsLayer = true
     handle.layer?.cornerRadius = 2.5
@@ -662,6 +743,7 @@ private final class WidgetWindow: NSPanel {
       bar.addSubview(button)
       return button
     }
+    _ = control("rectangle.split.2x1", "Arrange or snap visuals", offset: 95, action: #selector(layoutMenu(_:)))
     markButton = control("pencil.tip", "Mark a part to ask about it", offset: 64, action: #selector(toggleMark))
     _ = control("arrow.up.left.and.arrow.down.right", "Fit to content", offset: 33, action: #selector(fitWidget))
     let grip = WidgetGrip(frame: CGRect(x: content.bounds.maxX-32, y: 4, width: 28, height: 28))
@@ -715,7 +797,7 @@ private final class WidgetWindow: NSPanel {
     guard let screen = activeScreen() else { return }
     lastLoneFigure = loneFigure
     lastMeasuredHeight = height
-    if userSized { return }
+    if userSized || autoLayout() { return }
     let room = screen.visibleFrame.insetBy(dx: Self.margin, dy: Self.margin)
     let newSize: CGSize
     if loneFigure {
@@ -756,7 +838,7 @@ private final class WidgetWindow: NSPanel {
     previewID += 1
     clearMark()
     super.orderOut(sender)
-    if movedByVoice { (movedByUser, movedByVoice) = (false, false) }
+    if movedByVoice { (movedByUser, movedByVoice, userSized) = (false, false, false) }
     if !pageAnchors.isEmpty {
       pageAnchors = [:]
       onAnchorsChanged()

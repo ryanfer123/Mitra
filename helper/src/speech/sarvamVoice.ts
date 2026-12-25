@@ -106,7 +106,7 @@ export function createSarvamVoice(opts: VoiceOptions): TextToSpeech {
   const standard = expressive ? "ishita" : opts.voiceId;
   return {
     service: "Sarvam",
-    async *speak(text, signal) {
+    async *speak(text, signal, requestedLanguage) {
       if (key === "") throw new ServiceError("Sarvam", "missing_key");
       const stream = (body: object) => streamSound({
         service:"Sarvam", url:URL, headers:{"api-subscription-key":key}, body, signal, fetch:opts.fetch,
@@ -114,7 +114,7 @@ export function createSarvamVoice(opts: VoiceOptions): TextToSpeech {
       for (const part of passages(expressive ? spokenText(text) : text, expressive ? 500 : 3500)) {
         if (signal.aborted) return;
         if (!READABLE.test(part)) continue;
-        const language = languageFor(part);
+        const language = requestedLanguage ?? languageFor(part);
         const audio = { text:part, language_code:language, output_audio_codec:"linear16", speech_sample_rate:24000 };
         if (expressive && opts.sample && !model) throw new ServiceError("Sarvam", "refused");
         if (model && !disabled) {

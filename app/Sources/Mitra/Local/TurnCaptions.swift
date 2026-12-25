@@ -121,29 +121,28 @@ struct CaptionStrip: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 7) {
-                    if listening {
-                        HStack(spacing: 2) {
-                            ForEach(0..<5, id: \.self) { i in
-                                Capsule().fill(peach).frame(width: 2.5,
-                                  height: 4 + CGFloat(3 - abs(2-i)) * min(1, CGFloat(level) * 2) * 4)
-                            }
-                        }.frame(height: 16).accessibilityHidden(true).animation(reduceMotion ? nil : .linear(duration: 0.08), value: level)
-                    } else if waiting {
-                        ProgressView().controlSize(.mini).frame(width: 18, height: 16).accessibilityHidden(true)
-                    } else { MitraMark(size: 11).frame(height: 16).accessibilityHidden(true) }
-                    Text(listening ? "Listening" : waiting ? "Thinking…" : "Mitra")
-                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(peach)
-                    Spacer()
+            Group {
+                if listening {
+                    HStack(spacing: 2) {
+                        ForEach(0..<5, id: \.self) { i in
+                            Capsule().fill(peach).frame(width: 2.5,
+                                height: 4 + CGFloat(3 - abs(2-i)) * min(1, CGFloat(level) * 2) * 5)
+                        }
+                    }.animation(reduceMotion ? nil : .linear(duration: 0.08), value: level)
+                } else if waiting {
+                    ProgressView().controlSize(.small)
+                } else {
+                    MitraMark(size: 17)
                 }
-                Text(words).font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(.white.opacity(waiting ? 0.78 : 1))
-                    .lineSpacing(3).lineLimit(5).truncationMode(listening || waiting ? .head : .tail)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }.overlay(PanelDragHandle()).layoutPriority(1)
-            Rectangle().fill(.white.opacity(0.14)).frame(width: 1, height: 26).accessibilityHidden(true)
+            }
+            .frame(width: 30, height: 32)
+            .accessibilityLabel(listening ? "Listening" : waiting ? "Thinking" : "Mitra")
+            Text(words).font(.system(size: 16, weight: .medium))
+                .foregroundStyle(.white.opacity(waiting ? 0.78 : 1))
+                .lineSpacing(3).lineLimit(5).truncationMode(listening || waiting ? .head : .tail)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+                .overlay(PanelDragHandle().accessibilityHidden(true)).layoutPriority(1)
             if !listening && !waiting {
                 Button {
                     NSPasteboard.general.clearContents()
@@ -161,13 +160,14 @@ struct CaptionStrip: View {
         }
         .onChange(of: words) { copied = false }
         .foregroundStyle(.white)
-        .padding(.leading, 18).padding(.trailing, 13).padding(.vertical, 12)
-        .background(LinearGradient(colors: [Color(white: 0.14), Color(white: 0.065)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 21))
-        .overlay(RoundedRectangle(cornerRadius: 21).strokeBorder(.white.opacity(contrast == .increased ? 0.52 : 0.19)))
-        .overlay(alignment: .top) {
-            Capsule().fill(.white.opacity(0.32)).frame(width: 32, height: 3).padding(.top, 7)
-                .overlay(PanelDragHandle()).accessibilityHidden(true)
+        .padding(.leading, 11).padding(.trailing, 9).padding(.vertical, 8)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: 25, style: .continuous)
+            shape.fill(LinearGradient(colors: [Color(white: 0.13), Color(white: 0.045)],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing))
+            shape.fill(RadialGradient(colors: [peach.opacity(listening ? 0.2 : 0.09), .clear],
+                                      center: .leading, startRadius: 0, endRadius: 88))
+            shape.strokeBorder(.white.opacity(contrast == .increased ? 0.58 : 0.2))
         }
         .colorScheme(.dark)
         .shadow(color: .black.opacity(0.3), radius: 7, y: 3)

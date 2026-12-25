@@ -120,10 +120,10 @@ export class Pacer {
       this.revealThrough(this.parts.length - 1);
       return true;
     }
-    const table = last.line === 0 && /=\s*Table\(/.test(last.code);
+    const immediate = last.line === 0 && /^\$?\w+\s*=\s*(?:Table|RainCycle|Phrase|Pathway)\(/.test(last.code);
     const solid = this.parts.some(p => /=\s*Figure\(/.test(p.code)) &&
       /=\s*(?:Box|Cyl|Sphere|Torus|Tube|Lathe|Extrude|Gear|Helix)\(/.test(last.code);
-    if ((!table && !solid) || !this.parts.slice(0,-1).every(p => FREE.test(p.code))) return false;
+    if ((!immediate && !solid) || !this.parts.slice(0,-1).every(p => FREE.test(p.code))) return false;
     this.revealThrough(this.parts.length - 1);
     return true;
   }

@@ -60,6 +60,7 @@ final class FirstClickButton: NSButton {
 /// The strip along the top that moves the window.
 final class DragBar: NSView {
   var onMoved: () -> Void = {}
+  var onDoubleClick: (() -> Void)?
 
   override func hitTest(_ point: NSPoint) -> NSView? {
     guard let hit = super.hitTest(point) else { return nil }
@@ -69,6 +70,7 @@ final class DragBar: NSView {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   override func mouseDown(with event: NSEvent) {
+    if event.clickCount == 2, let onDoubleClick { onDoubleClick(); return }
     let before = window?.frame.origin
     window?.performDrag(with: event)  // returns when the user lets go
     if window?.frame.origin != before { onMoved() }

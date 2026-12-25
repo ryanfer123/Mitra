@@ -56,16 +56,16 @@ const sun = (cx: number, cy: number, r: number): Part => ["circle", { class: "fv
 /** Three slanted rain strokes under a cloud; `len` is longer for rain than for drizzle. */
 function drops(len: number): Part[] {
   return [11, 16.5, 22].map((x, i): Part => {
-    const y = 26.2 + (i === 1 ? 1.6 : 0);
+    const y = 22.7 + (i === 1 ? 1.6 : 0);
     return ["line", { class: "fv-i-rain", x1: x, y1: y, x2: x - len * 0.4, y2: y + len }];
   });
 }
 
 const WEATHER: Record<string, Part[]> = {
-  clear: [sun(16, 16, 5.6), ...rays(16, 16, 9.4, 12.6)],
+  clear: [sun(16, 16, 6.7), ...rays(16, 16, 10.3, 13.5)],
   night: [
-    ["path", { class: "fv-i-moon", d: "M24.6 21.4A10.2 10.2 0 0 1 11.6 6.7a.4.4 0 0 0-.5-.5 10.4 10.4 0 1 0 14 14.8.4.4 0 0 0-.5.4z" }],
-    ["path", { class: "fv-i-moon", d: "M23 5.8v4.2M20.9 7.9h4.2" }],
+    ["path", { class: "fv-i-moon", d: "M13.1 4.8a12.1 12.1 0 1 0 14.1 15.3A10.4 10.4 0 0 1 13.1 4.8Z" }],
+    ["path", { class: "fv-i-moon", d: "M22 3.5v6M19 6.5h6M27 12v2.5M25.75 13.25h2.5" }],
   ],
   partly: [sun(11.5, 11.5, 4.4), ...rays(11.5, 11.5, 7.4, 9.9), cloud(5.2, 3.2, 0.82)],
   cloud: [cloud(0, 0, 1)],
@@ -81,13 +81,13 @@ const WEATHER: Record<string, Part[]> = {
   ],
   storm: [
     cloud(1.6, -3.8, 0.9),
-    ["path", { class: "fv-i-bolt", d: "M17.6 20.6l-4.2 5.6h3.8l-2 5 6.2-7.2h-4l1.8-3.4z" }],
+    ["path", { class: "fv-i-bolt", d: "M16 17h5l-4.4 6h4.1L12 30l2.8-5.9H11Z" }],
   ],
 };
 
 /** A weather picture by name: clear, night, partly, cloud, fog, drizzle, rain, snow or storm. Unknown names show a cloud. */
 export function weatherIcon(name: string, size = 32): SVGSVGElement {
-  const key = name in WEATHER ? name : "cloud";
+  const key = Object.hasOwn(WEATHER, name) ? name : "cloud";
   return icon(32, size, `fv-i-weather fv-w-${key}`, WEATHER[key]!);
 }
 
@@ -101,18 +101,17 @@ export function dropIcon(size = 12): SVGSVGElement {
 /** A person walking. */
 export function walkIcon(size = 16): SVGSVGElement {
   return icon(16, size, "fv-i-small fv-i-line", [
-    ["circle", { cx: 9.4, cy: 2.8, r: 1.35 }],
-    ["path", { d: "M8.9 5.4 7.6 9.6M8.7 6.3l2.6 1.7M8.6 6.4 6 7.8M7.6 9.6l2.5 2.5.2 3M7.6 9.6 5.6 14.2" }],
+    ["circle", { cx: 9.3, cy: 2.3, r: 1.4, fill: "currentColor", stroke: "none" }],
+    ["path", { d: "m3.5 8 1.1-2.1L8.4 5l2.2 2.8 2.1.7M8.4 5 7.1 9.3l3.1 2 .8 3.2M6.8 10l-1.6 3-2.1 1.1" }],
   ]);
 }
 
-/** A car seen from the side. */
+/** City hatchback in profile. The body leaves room for both wheel wells. */
 export function carIcon(size = 17): SVGSVGElement {
   return icon(16, size, "fv-i-small fv-i-line", [
-    ["path", { d: "M2.2 11.4v-2.3l1.4-3.2a1 1 0 0 1 .9-.6h6.9a1 1 0 0 1 .9.6l1.4 3.2v2.3a.6.6 0 0 1-.6.6H2.8a.6.6 0 0 1-.6-.6z" }],
-    ["path", { d: "M3.4 8.9h9.2" }],
-    ["circle", { cx: 5, cy: 12.2, r: 1.25, class: "fv-i-wheel" }],
-    ["circle", { cx: 11, cy: 12.2, r: 1.25, class: "fv-i-wheel" }],
+    ["path", { d: "M2.2 11.1H1V7.7l1.2-.6 1.5-2.7q.3-.6 1.1-.6h4q.6 0 1.1.6l2.2 2.7 1.7.5Q15 8 15 9.2v1.9h-1.2M5.5 11.1h5M2.2 7.1h9.9M7 4v3" }],
+    ["circle", { cx: 4, cy: 11.4, r: 1.55 }],
+    ["circle", { cx: 12, cy: 11.4, r: 1.55 }],
   ]);
 }
 
@@ -124,26 +123,65 @@ export function playIcon(size = 14): SVGSVGElement {
 /** A map pin, shown on the grey map until its picture arrives and beside "Open in Google Maps". */
 export function pinIcon(size = 14): SVGSVGElement {
   return icon(16, size, "fv-i-small fv-i-line", [
-    ["path", { d: "M8 14.4c-2.6-2.8-4.6-5-4.6-7.4a4.6 4.6 0 0 1 9.2 0c0 2.4-2 4.6-4.6 7.4z" }],
-    ["circle", { cx: 8, cy: 6.9, r: 1.6 }],
+    ["path", { d: "M8 14.5S2.7 10.7 2.7 6.7a5.3 5.3 0 1 1 10.6 0C13.3 10.7 8 14.5 8 14.5Z" }],
+    ["circle", { cx: 8, cy: 6.6, r: 1.8 }],
   ]);
 }
 
 // ---------- times of day (drawn on a 24 x 24 grid) ----------
 
-/** A sunrise for the morning, a full sun for midday, a moon for the evening, and a star for anything else. */
+/** Use distinct silhouettes for a sunrise, midday, sunset and a starry night.
+ * Keep the small badges simpler than the larger itinerary illustrations. */
 export function timeIcon(when: string, size: number, cls = ""): SVGSVGElement {
   const w = when.toLowerCase();
-  const line = (x1: number, y1: number, x2: number, y2: number): Part => ["line", { x1, y1, x2, y2 }];
-  const parts: Part[] = /morning|early|dawn|sunrise|breakfast|am\b/.test(w)
-    ? [["path", { d: "M6.5 16a5.5 5.5 0 0 1 11 0" }], line(2.5, 16, 21.5, 16), line(6, 20, 18, 20), line(12, 4, 12, 7), line(4.5, 8.5, 6.3, 10.2), line(19.5, 8.5, 17.7, 10.2)]
-    : /noon|midday|lunch|day/.test(w)
-      ? [["circle", { cx: 12, cy: 12, r: 4.2 }], ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-          const [x, y] = [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)];
-          return line(12 + x * 7, 12 + y * 7, 12 + x * 9.5, 12 + y * 9.5);
-        })]
-      : /evening|night|sunset|dusk|dinner|late|pm\b/.test(w)
-        ? [["path", { d: "M19.5 14.2A8 8 0 1 1 9.8 4.5a6.4 6.4 0 0 0 9.7 9.7z" }]]
-        : [["path", { d: "M12 3.5l2.5 5.4 5.9.7-4.4 4 1.2 5.8L12 16.5l-5.2 2.9 1.2-5.8-4.4-4 5.9-.7z" }]];
-  return icon(24, size, `fv-i-line ${cls}`.trim(), parts);
+  const parts: Part[] = [];
+  const draw = (d: string) => parts.push(["path", { d }]);
+  const dawn = /morning|early|dawn|sunrise|breakfast|\bam\b|\dam\b|सुबह|सवेरा|नाश्ता/.test(w);
+  if (dawn || /sunset|dusk|evening|शाम|संध्या/.test(w)) {
+    draw("M2 16h20M6 16a6 6 0 0 1 12 0M6 20h12");
+    if (dawn) draw("M12 3v3M3.7 7.5l2 2M20.3 7.5l-2 2");
+    else draw("m9 4 3 3 3-3");
+    if (size >= 30) draw("M10 22.5h4");
+  } else if (/noon|midday|lunch|\bday\b|दोपहर/.test(w)) {
+    parts.push(["circle", { cx: 12, cy: 12, r: 4.8 }]);
+    draw("M12 1.5v2.4M12 20.1v2.4M1.5 12h2.4M20.1 12h2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7");
+  } else if (/night|dinner|late|pm\b|रात|रात्रि/.test(w)) {
+    draw("M10 3a9.2 9.2 0 1 0 11 11.9A8 8 0 0 1 10 3Z");
+    draw("M17 2.5v5M14.5 5h5");
+    if (size >= 30) draw("M21 9v2M20 10h2");
+  } else {
+    draw("M12 2.5 15 9l7 .8-5.2 4.9 1.4 6.8-6.2-3.4-6.2 3.4 1.4-6.8L2 9.8 9 9Z");
+  }
+  return icon(24, size, `fv-i-time ${cls}`.trim(), parts);
+}
+
+/** Toggle callouts. Match the figure's round anchor and leader line. */
+export function labelIcon(): SVGSVGElement {
+  return icon(24, 17, "fv-i-label", [
+    ["circle", { cx: 5, cy: 18, r: 2.5 }],
+    ["path", { d: "m6.8 16.2 5.2-5.2M10 4h10a1.5 1.5 0 0 1 1.5 1.5v4A1.5 1.5 0 0 1 20 11H10a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 10 4Z" }],
+    ["path", { d: "m3 3 18 18", class: "label-off" }],
+  ]);
+}
+
+// Study tools share a compact 16 point grid, including the connecting arrows.
+const STUDY = {
+  translation: [
+    "M1 3.5h8M5 1.5v2M7.5 3.5c-.5 3-2.6 5.6-6 7M2.8 6.2c1 1.6 2.3 2.8 4.2 3.6",
+    "m8 14.5 3.5-8 3.5 8M9.2 12h4.6",
+  ],
+  steps: [
+    "M1 14h4v-4h4V6h4V2h2",
+    "M1.5 7 6 2.5M2.5 2.5H6V6",
+  ],
+  quiz: [
+    "M5.5 12.5 2 15v-3.8a3.5 3.5 0 0 1-1-2.5V5a3.5 3.5 0 0 1 3.5-3.5h7A3.5 3.5 0 0 1 15 5v4a3.5 3.5 0 0 1-3.5 3.5Z",
+    "M6.4 5.3a1.7 1.7 0 1 1 2.5 1.5c-.6.3-.9.6-.9 1.2M8 10v.1",
+  ],
+  arrow: ["M2 8h11.5M8.5 3l5 5-5 5"],
+  check: ["m2.3 8.1 3.9 4 7.5-8.2"],
+} as const;
+
+export function studyIcon(name: keyof typeof STUDY, size = 16): SVGSVGElement {
+  return icon(16, size, "fv-i-study", STUDY[name].map((d): Part => ["path", { d }]));
 }

@@ -12,7 +12,9 @@ struct StatusCard: View {
   var body: some View {
     let step = model.nextStep
     HStack(spacing: 14) {
-      Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52).accessibilityHidden(true)
+      MitraMark(size: 28)
+        .frame(width: 50, height: 50)
+        .background(Color(white: 0.115), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
       VStack(alignment: .leading, spacing: 4) {
         Text(title(step)).font(.title3.weight(.semibold))
         if step == .ready {
@@ -50,7 +52,7 @@ struct StatusCard: View {
 
   private func detail(_ step: SetupStep) -> String {
     switch step {
-    case .addKey(.sarvam): "Mitra uses Sarvam for speech and its default reasoning model."
+    case .addKey(.sarvam): "Sarvam recognizes your speech, translates text and helps Mitra plan visual answers."
     case .addKey(let service): "\(model.chosenModel.label) answers through your own \(service.name) account."
     case .fixKey: "It may have been switched off, or a part of it is missing."
     case .allowMicrophone: "Mitra listens only while you hold Control and Option."
@@ -132,7 +134,7 @@ extension KeyService {
   /// What Mitra does with it.
   var purpose: String {
     switch self {
-    case .sarvam: "Speech and Sarvam 105B reasoning"
+    case .sarvam: "Speech, translation and visual guidance"
     case .openai: "GPT models"
     case .anthropic: "Claude models"
     case .brave: "Searches the web, news and videos"

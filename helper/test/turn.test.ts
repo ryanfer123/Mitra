@@ -1372,7 +1372,7 @@ describe("looking things up in the middle of an answer", () => {
     await t.until(() => t.modelCalls.length === 2);
     t.modelCalls[1]!.reply.push("Two.\nroot = Stack([m, d])\nm = Map([2, 1])\nd = Day(1, \"East\", null, [{place: 2}])\n").end();
     await over;
-    expect(drawn(t)[1]).toBe("m = Map(3)");
+    expect(drawn(t)[1]).toBe('m = Map(3, "Park, Gate")');
     expect(t.sent).toContainEqual({ type: "turn.map", turnId: "a", number: 3, placeIds: ["a2", "a1"] });
     expect(t.sent).toContainEqual({
       type: "turn.source", turnId: "a", number: 3, url: "https://www.google.com/maps/dir/?api=1&destination=Gate&waypoints=Park",
@@ -1926,6 +1926,17 @@ it("keeps the spoken atom count consistent with the model without a chat request
   expect(t.modelCalls).toHaveLength(0);
 });
 
+it("opens Voice for a direct request and explains the preview without a chat call", async () => {
+  const t = setup({modelService: () => "Sarvam"});
+  t.script.transcript = async () => "How do I change your voice?";
+  t.runner.start("voice");
+  await t.runner.end("voice");
+  expect(t.sent).toContainEqual({type:"turn.voiceGuide", turnId:"voice"});
+  expect(t.modelCalls).toHaveLength(0);
+  expect(t.sent.some(m => m.type === "turn.speechEnd" && m.text?.includes("Social"))).toBe(true);
+  expect(t.order().at(-1)).toBe("done");
+});
+
 it("routes explicit screen requests to the Mac without consulting the model or saving them", async () => {
   const said = vi.fn();
   const t = setup({said});
@@ -2083,4 +2094,52 @@ it("keeps independent facts compact after unrelated chat without losing dependen
   expect(t.modelCalls[2]!.messages.length).toBeGreaterThan(1);
   await t.converse("d", "Define entropy with sources.", "Entropy.");
   expect(t.modelCalls[3]!.system).toBe(systemPrompt([]));
+});
+
+it("speaks a translated phrase and shows the source without another completion",async()=>{
+  const t=setup({modelService:()=>"Sarvam",visualAssist:async()=>({kind:"translation",lines:["root = Stack([phrase])",'phrase = Phrase("Hi", "नमस्ते", "Hindi", "hi-IN")'],speech:["नमस्ते"]})});
+  await t.runner.reply("translate","Translate Hi into Hindi");
+  expect(t.voiceCalls[0]?.text).toBe("नमस्ते");
+  expect(t.modelCalls).toHaveLength(0);
+  expect(t.sent.some(v=>v.type==="turn.drawing" && v.code.includes("Phrase("))).toBe(true);
+});
+
+it("uses a format hint in the normal assistant turn without duplicating speech",async()=>{
+  const t=setup({modelService:()=>"Sarvam",visualAssist:async()=>({kind:"layout",hint:"Try a Pathway."})});
+  await t.converse("layout","Illustrate how rain forms","Water condenses.");
+  expect(t.modelCalls[0]?.system).toContain("Try a Pathway.");
+  expect(t.voiceCalls).toHaveLength(1);
+});
+
+it("answers an interactive Hindi study request without any reasoning call",async()=>{
+  const t=setup({modelService:()=>"Sarvam"});
+  await t.runner.reply("study","Show the water cycle in Hindi");
+  expect(t.sent.some(v=>v.type==="turn.drawing" && v.code.includes('RainCycle("hi")'))).toBe(true);
+  expect(t.voiceCalls[0]?.text).toContain("सूरज");
+  expect(t.modelCalls).toHaveLength(0);
+});
+
+it("keeps translated questions in a phrase card even when Mayura is unavailable",async()=>{
+  const t=setup({modelService:()=>"Sarvam",visualAssist:async()=>undefined});
+  await t.converse("translate","Translate Where is the nearest station? into Hindi","सबसे नज़दीकी स्टेशन कहाँ है?");
+  expect(t.sent.some(v=>v.type==="turn.question")).toBe(false);
+  expect(t.sent.some(v=>v.type==="turn.drawing" && v.code.includes("Phrase("))).toBe(true);
+  expect(t.modelCalls[0]?.messages).toEqual([{role:"user",content:"Where is the nearest station?"}]);
+  expect(t.modelCalls[0]?.toolsOff).toBe(true);
+});
+
+it("converts process answers into a visual without waiting for a layout decision",async()=>{
+  let calls=0;
+  const t=setup({modelService:()=>"Sarvam",visualAssist:async()=>{calls++;return undefined}});
+  await t.converse("stages","Explain visually how a rainbow forms","Rainbow\nRefraction | Light bends in water. | water\nReflection | Light reflects inside the droplet. | reflect");
+  expect(calls).toBe(0);
+  expect(t.modelCalls[0]?.toolsOff).toBe(true);
+  expect(t.sent.some(v=>v.type==="turn.drawing" && v.code.includes("Pathway(") && v.code.includes("Refraction"))).toBe(true);
+  expect(t.voiceCalls.map(c=>c.text)).toEqual(["Light bends in water.","Light reflects inside the droplet."]);
+});
+
+it("still shows a process card when the model sends just prose",async()=>{
+  const t=setup({modelService:()=>"Sarvam"});
+  await t.converse("plain","Explain visually how a rainbow forms","Sunlight enters a raindrop.");
+  expect(t.sent.some(v=>v.type==="turn.drawing" && v.code.includes("Pathway(") && v.code.includes("Sunlight"))).toBe(true);
 });

@@ -21,3 +21,12 @@ it("leaves water cycles and edits to the general model", () => {
   expect(moleculeScene("Draw a 3D water cycle")).toBeUndefined();
   expect(moleculeScene("Turn the water molecule green")).toBeUndefined();
 });
+it.each([
+  ["H₂O", "104.5°", "जल"], ["CO2", "180°", "कार्बन डाइऑक्साइड"], ["CH₄", "109.5°", "मीथेन"],
+])("shows the %s angle inside the 3D model with a translated title", (formula, angle, title) => {
+  const lines = moleculeScene("Draw a 3D model of "+formula+" with the bond angle in Hindi.")!.lines;
+  expect(lines[0]).toContain(title+" · "+angle);
+  expect(lines[0]).toContain("angle");
+  const arc = lines.find(line=>line.startsWith("angle = Torus("))!;
+  expect(Number(arc.match(/arc:([\d.]+)/)![1])).toBeCloseTo(parseFloat(angle), 1);
+});

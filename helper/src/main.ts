@@ -42,6 +42,7 @@ import { researchRobot } from "./robots/research.ts";
 import { BuildWatcher } from "./builds/watcher.ts";
 import { AppPlaces } from "./places/appPlaces.ts";
 import { createBrave } from "./search/brave.ts";
+import { createVisualAssist } from "./models/visualAnswer.ts";
 import { createSarvam } from "./speech/sarvam.ts";
 import { VoiceBackup } from "./speech/backup.ts";
 import { createMacVoice } from "./speech/macVoice.ts";
@@ -264,6 +265,7 @@ const runner = new TurnRunner({
   stt: () => createSarvam({ key: keys.sarvam }),
   tts: () => backup.behind(speech ??= cachedVoice(createVoice(voiceId, keys))),
   model: currentChat,
+  visualAssist: createVisualAssist(() => keys.sarvam, fetch, log),
   opening: (ask, signal) => writeOpening(currentChat(), ask, signal),
   modelService: () => {
     // createModel uses the default model for an ID it doesn't know, so we do the same here.

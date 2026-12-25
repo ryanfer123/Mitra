@@ -2,6 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { motorScene } from "../helper/src/drawing/motor.ts";
 import { moleculeScene } from "../helper/src/drawing/molecule.ts";
+import { waterCycle } from "../helper/src/drawing/waterCycle.ts";
 import { orbitScene } from "../helper/src/drawing/orbit.ts";
 
 const lessons = [
@@ -10,10 +11,11 @@ const lessons = [
   ["Methane molecule", "मीथेन का अणु", moleculeScene, "a methane molecule"],
   ["Carbon dioxide molecule", "कार्बन डाइऑक्साइड का अणु", moleculeScene, "a carbon dioxide molecule"],
   ["Earth and Moon", "पृथ्वी और चाँद", orbitScene, "the Moon orbiting Earth"],
+  ["Water cycle", "जल चक्र", waterCycle, "the water cycle"],
 ].map(([title, hindiTitle, build, subject]) => {
   const render = (lang) => {
     const scene = build("Show " + subject + (lang === "hi" ? " in Hindi" : ""));
-    if (!scene?.lines[0].startsWith("root = Figure(") || !scene.speech.length)
+    if (!(scene?.lines[0].startsWith("root = Figure(") || (build === waterCycle && scene?.lines[0] === "root = Stack([cycle])")) || !scene.speech.length)
       throw new Error("Invalid lesson " + title + " " + lang);
     return scene;
   };

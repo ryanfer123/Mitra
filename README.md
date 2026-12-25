@@ -23,6 +23,43 @@
 
 The walkthrough combines staged desktop scenes, native sample screens and Mitra’s 3D renderer. It shows a Mumbai itinerary, an edit to a water molecule, two background jobs, voice selection and an explanation in Hindi. Timing is edited.
 
+## A two-minute learning break
+
+**Goal for the new year** — learn one idea a day, in the language you understand best. Keep your reading open. Explore the answer and check what stuck.
+
+The following lesson and translation features are in the new source build. The linked 0.4.0 DMG and edited video predate this update. [Build the current version](#development) to follow along.
+
+1. Press **⌥ Space** and choose **Water cycle quiz**. Select a stage or click its number on the diagram. This lesson is built in and works without an account.
+2. Click **Test yourself**. Try **Evaporation**, then **Condensation**. The first answer gives a hint and the second explains why clouds form.
+3. Open **Visuals → जल चक्र · हिन्दी** to hear and read the same lesson in Hindi. Offline speech uses a voice installed on your Mac.
+4. With direct Sarvam enabled, ask **“Translate Water vapour cools into Hindi”** for a bilingual phrase card. Try **“Explain visually how a rainbow forms”** for a new explanation.
+
+| Explore a stage | Check your understanding in Hindi |
+| :---: | :---: |
+| ![Water cycle with four stages and a self-test](docs/images/water-cycle.png) | ![Hindi recall question with correct answer and explanation](docs/images/water-cycle-hi.png) |
+
+### Interactive cards in the source build
+
+- Ask for a seven-day forecast. Select a day to preview its weather and temperature range. Select it again to return to current conditions. Open the illustrated header to visit the source.
+- Ask for two days in Mumbai. Match each stop to its map number. A time-of-day illustration holds the photo’s place while it loads. Select a linked stop to open directions.
+- Ask for a visual explanation. On a step-by-step card, select a heading to fold or reveal its explanation. Tab and Space work on the controls too.
+
+| Forecast preview | How a rainbow forms |
+| :---: | :---: |
+| ![Illustrated forecast with daily temperature ranges, using sample weather data](docs/images/forecast.png) | ![Example step-by-step card showing a light ray entering a raindrop](docs/images/rainbow.png) |
+
+### What Sarvam does
+
+| When you… | What runs in a direct Sarvam session |
+| --- | --- |
+| Hold Control and Option to speak | Saaras transcribes the audio. |
+| Ask for a visual explanation | Explicit “Explain visually how…” prompts turn Sarvam’s steps into an interactive card. For other eligible prompts Prism can recommend a process diagram, comparison or spatial view. A low-confidence or late decision leaves the usual assistant in control. |
+| Explore a new topic | Sarvam 105B Conversations writes the explanation and structured drawing instructions. Mitra renders the graphics on your Mac. |
+| Ask to translate a short phrase | Mayura translates the phrase. Mitra shows the original alongside it and speaks the result. If translation is unavailable, the regular chat model can answer. |
+| Listen or interrupt | Bulbul speaks the response. Hold the shortcut again to interrupt. |
+
+Built-in diagrams and 3D lessons use authored scenes so they open without waiting for a chat completion. Sightseeing photos come from external sources. Mitra does not synthesize photorealistic images.
+
 ## Your first minute
 
 On **macOS 26 or later**, open the [latest release](https://github.com/ryanfer123/Mitra/releases/latest), download the DMG and drag Mitra into Applications. Launch it from Applications. Mitra lives in the menu bar. The app includes Node and works without a development setup.
@@ -56,7 +93,7 @@ Choose **Visuals → Earth and Moon**. Drag to rotate, scroll to zoom and choose
 | [![Cutaway showing the motor shaft, winding, rotor and stator](docs/images/motor.png)](docs/images/motor.png) | [![Water molecule with oxygen and hydrogen labeled in Hindi](docs/images/water-hi.png)](docs/images/water-hi.png) | [![Earth and the Moon with a schematic orbital path](docs/images/orbit.png)](docs/images/orbit.png) |
 | See how the rotor turns. | Inspect the bent molecule. | Follow the orbit. |
 
-Drag a visual by its handle. Resize it from the lower-right corner or use the diagonal arrows to fit it again. In a direct Sarvam session, select the pencil and circle a part. An orange outline confirms the selection. Ask **“Make this green.”** The assistant receives the selected part reference. Unmatched ink stays on the widget.
+In the source build, double-click a handle to arrange related visuals, or use the split rectangle to snap one window. Toggle the label icon for an unobstructed model. Drag a visual by its handle. Resize it from the lower-right corner or use the diagonal arrows to fit it again. In a direct Sarvam session, select the pencil and circle a part. An orange outline confirms the selection. Ask **“Make this green.”** The assistant receives the selected part reference. Unmatched ink stays on the widget.
 
 ## Things to try
 

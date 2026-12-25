@@ -19,5 +19,5 @@ export interface TextToSpeech {
   /** The company behind the voice, named in the message when it doesn't answer. */
   readonly service: Service;
   /** Yields sound as it is made. Every piece holds whole samples (an even number of bytes). */
-  speak(text: string, signal: AbortSignal): AsyncIterable<Uint8Array>;
+  speak(text: string, signal: AbortSignal, language?: string): AsyncIterable<Uint8Array>;
 }

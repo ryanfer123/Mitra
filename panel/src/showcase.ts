@@ -11,9 +11,10 @@ import { z } from "zod/v4";
 import { defineComponent, type Component } from "../vendor/threejs-lang.mjs";
 import { el, makeClickable, newSlot, num, setLine, text, track, untrack, type Slot } from "./cards.ts";
 import { partName } from "./anchors.ts";
+import { stopArt } from "./landscape.ts";
 import { timeIcon } from "./icons.ts";
 
-const MAX_STOPS = 4; // side by side in one row
+const MAX_STOPS = 4;
 
 // ---------- Fact ----------
 
@@ -27,7 +28,7 @@ interface FactParts extends Record<string, unknown> {
 export const Fact = defineComponent<FactParts>({
   name: "Fact",
   props: z.object({ label: z.string(), value: z.union([z.string(), z.number()]), note: z.string().nullish() }),
-  description: "One key number or short fact as a big colourful tile. Several stand side by side.",
+  description: "One key number or short fact as a prominent value. Several stand side by side.",
   component: {
     kind: "html",
     create() {
@@ -59,24 +60,23 @@ interface DayParts extends Record<string, unknown> {
   shown: string;
 }
 
-/** One stop: a photo (or a coloured tile) with its time of day and name on it, and a tip below. */
-function buildStop(stop: Record<string, unknown>): { root: HTMLElement; slot: Slot } {
+/** One stop: a photo or time-of-day vignette alongside the schedule and tip. */
+function buildStop(stop: Record<string, unknown>, index: number): { root: HTMLElement; slot: Slot } {
   const slot = newSlot();
   const root = el("div", "fv-stop");
   slot.root = root;
-  const picture = el("div", "fv-stop-picture", root);
   const when = text(stop.when);
-  picture.append(timeIcon(when, 46, "fv-stop-art")); // seen only while there is no photo
-  slot.img.className = "fv-photo";
-  picture.append(slot.img);
-  if (when) {
-    const chip = el("span", "fv-stop-when", picture);
-    chip.append(timeIcon(when, 13), document.createTextNode(when));
-  }
   const pin = num(stop.pin);
-  if (pin !== null) el("span", "fv-pin fv-stop-pin", picture, String(pin));
-  el("div", "fv-stop-name", picture, text(stop.title));
-  if (text(stop.tip)) el("div", "fv-stop-tip", root, text(stop.tip));
+  const rail = el("div","fv-stop-rail",root);
+  if (pin !== null) el("span","fv-pin fv-stop-pin",rail,String(pin));
+  else rail.append(timeIcon(when, 20, "fv-stop-art"));
+  const words = el("div","fv-stop-words",root);
+  if (when) el("div","fv-stop-when",words,when);
+  el("div","fv-stop-name",words,text(stop.title));
+  if (text(stop.tip)) el("div","fv-stop-tip",words,text(stop.tip));
+  slot.img.className = "fv-photo";
+  const preview = el("div","fv-stop-preview",root);
+  preview.append(stopArt(when,index),slot.img);
   const number = num(stop.place);
   if (number !== null) makeClickable(root, slot); // opens directions, like a Place card
   track(slot, number);
@@ -116,7 +116,7 @@ export const Day = defineComponent<DayParts>({
     },
     update(inst, p, ctx) {
       const day = num(p.day) ?? 1;
-      inst.root.dataset.color = String((Math.max(1, Math.round(day)) - 1) % 5); // every day its own colour
+      inst.badge.setAttribute("aria-label","Day "+day);
       setLine(inst.badge, String(day));
       setLine(inst.title, text(p.title));
       setLine(inst.about, text(p.about));
@@ -130,7 +130,7 @@ export const Day = defineComponent<DayParts>({
       if (shown === inst.shown) return;
       inst.shown = shown;
       inst.slots.forEach(untrack);
-      const built = stops.map((stop) => buildStop(stop as Record<string, unknown>));
+      const built = stops.map((stop,i) => buildStop(stop as Record<string, unknown>,i));
       inst.slots = built.map(({ slot }) => slot);
       built.forEach(({ root }, i) => {
         const name = partName(ctx, i + 1);

@@ -195,7 +195,7 @@ body .oui3-figure-title {
 /* Keep figure titles readable over both light and dark desktop content. */
 body .openui-three-root .oui3-figure-title {
   color: #f4f5fb;
-  padding: 14px 54px 4px 16px;
+  padding: 16px 90px 4px 16px;
   font: 600 14px/1.45 -apple-system, system-ui, sans-serif;
   letter-spacing: normal;
   white-space: normal;
@@ -264,8 +264,7 @@ body:has(.mitra-ink.drawing) .fv-zoom { visibility: hidden; }
 @media (max-width: 420px) {
   body:not(.planet) .openui-three-root .oui3-figure-title { font-size: 13px; padding-left: 10px; }
   body .oui3-label-tag { max-width: 23vw; font-size: 11px; }
-  body .fv-stops { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); }
-  body .fv-stop-name { font-size: 12px; line-height: 1.35; }
+
 }
 @media (max-height: 265px) {
   body:not(.planet) .openui-three-root .oui3-figure-title { -webkit-line-clamp: 1; }
@@ -350,6 +349,68 @@ body:has(.mitra-ink.drawing) .fv-zoom { visibility: hidden; }
   }
 }
 
+/* A quiet technical backdrop and consistent, high-contrast callouts on every desktop.
+   Keep the labels in the scene graph when hidden so they follow camera movement. */
+body #stage .oui3-figure.labels-off .oui3-figure-labels { visibility: hidden; }
+body:not(.planet) #stage .oui3-figure {
+  background:
+    radial-gradient(circle, #dceaff15 0.8px, transparent 1px) center / 22px 22px,
+    radial-gradient(ellipse at 44% 34%, #293a4e, #101520 83%);
+}
+body #stage .oui3-label-tag {
+  border-color: #cddcf064;
+  color: #fbfcff;
+  background: #141d2df7;
+  box-shadow: 0 1px 2px #0004, 0 3px 9px #0003;
+  font-weight: 580;
+  line-height: 1.48;
+  text-wrap: balance;
+}
+body #stage .oui3-label-tag[data-tone] { border-left-color: var(--oui3-label-tone, #ffbf84); }
+body #stage .oui3-label-line line { stroke: #dceaff; stroke-width: 1.35px; stroke-dasharray: none; }
+body #stage .oui3-label-line { filter: drop-shadow(0 1px 1px #000a); }
+body #stage .oui3-label-dot {
+  width: 7px; height: 7px; top: -3.5px; left: -3.5px;
+  background: #fff; border: 1px solid #192435; box-shadow: 0 0 0 1px #19243588;
+}
+.fv-zoom .fv-labels { display: grid; place-items: center; }
+.fv-i-label { stroke: currentColor; }
+.fv-zoom .fv-labels[aria-pressed=true] { color: #ffca97; background: #ffb66f14; }
+.fv-labels[aria-pressed=true] .label-off { display: none; }
+body #stage .fv-zoom button:focus-visible, #lesson button:focus-visible {
+  outline: 2px solid #ffcb97;
+  outline-offset: -2px;
+}
+body.planet #stage .oui3-figure {
+  padding-bottom: var(--lesson-inset, 96px);
+  background: radial-gradient(ellipse at 45% 38%, #223046, #0d1321 78%);
+}
+body.planet #stage .oui3-figure.space-scene {
+  background:
+    radial-gradient(circle at 30% 65%, #fff7 0.6px, transparent 1px) 0 0 / 113px 73px,
+    radial-gradient(circle at 60% 22%, #accafa80 0.7px, transparent 1.2px) 0 0 / 79px 133px,
+    radial-gradient(ellipse at 45% 38%, #223046, #0d1321 78%);
+}
+body.planet #stage .fv-zoom { background: #161f30; }
+#lesson #caption { text-wrap: pretty; max-height: 25vh; overflow: auto; overscroll-behavior: contain; pointer-events: auto; }
+@media (max-width: 480px) {
+  #lesson:not([hidden]) { left: 32px; right: 32px; bottom: 35px; gap: 5px 3px; }
+  #lesson #caption { font-size: 12px; }
+  #lesson button { padding-inline: 7px; }
+  #lesson #playback { min-width: 65px; margin-right: 0; }
+  body.planet #stage .fv-zoom { bottom: 10px; right: 12px; }
+  body.planet .fv-zoom button { width: 27px; }
+  body.planet .fv-zoom .zoom-reset { width: 36px; }
+}
+@media (max-width: 400px) {
+  #lesson:not([hidden]) { bottom: 72px; }
+  body.planet #stage .fv-zoom { left: 13px; right: auto; }
+}
+@media (prefers-contrast: more) {
+  body #stage .oui3-label-tag, body #stage .fv-zoom { background: #090c13; border-color: #fff; }
+  body #stage .oui3-label-line line { stroke-width: 2px; }
+}
+
 /* =====================================================================================
    Cards and plain pages (no 3D figure): news, videos, places, maps, weather, tables, number boxes.
    Fits in: src/cards.ts builds the `.fv-*` elements; the renderer builds `.oui3-*` ones (Stack,
@@ -359,17 +420,25 @@ body:has(.mitra-ink.drawing) .fv-zoom { visibility: hidden; }
 
 /* Colours for floating widgets, light first. No grey window sits behind them, so surfaces are crisp and nearly opaque. */
 body .openui-three-root {
-  --fv-surface: rgba(252, 250, 246, 0.96);
+  --fv-surface: #fffefa;
+  --fv-accent: #96411c;
+  --fv-muted: #56585d;
+  --fv-ink: #202123;
+  --fv-temp: #196aa5;
   --fv-surface-hover: rgba(255, 254, 251, 0.99);
   --fv-line: color-mix(in srgb, var(--oui3-ink) 13%, transparent);
   --fv-line-soft: color-mix(in srgb, var(--oui3-ink) 8%, transparent);
   --fv-photo-bg: color-mix(in srgb, var(--oui3-ink) 9%, transparent);
-  --fv-blue: #0a84ff;
+  --fv-blue: #1c75bc;
   --fv-float-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.10);
 }
 @media (prefers-color-scheme: dark) {
   body .openui-three-root {
-    --fv-surface: rgba(32, 34, 40, 0.95);
+    --fv-surface: #212225;
+    --fv-accent: #ffc28d;
+    --fv-muted: #c1c2c7;
+    --fv-ink: #f7f6f2;
+    --fv-temp: #85c8fb;
     --fv-surface-hover: rgba(42, 45, 52, 0.98);
     --fv-float-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);
   }
@@ -382,7 +451,7 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 18px 24px;
+  padding: 32px 10px 18px;
   font-size: 13px;
   line-height: 1.35;
 }
@@ -421,9 +490,9 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   flex: none;
   display: flex;
   gap: 12px;
-  padding: 10px;
+  padding: 15px;
   border: 1px solid var(--fv-line);
-  border-radius: 12px;
+  border-radius: 17px;
   background: var(--fv-surface);
   color: var(--oui3-ink);
   box-shadow: var(--fv-float-shadow);
@@ -433,31 +502,16 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   outline: none;
   transition: background 120ms ease-out, box-shadow 120ms ease-out;
 }
-.fv-card:hover {
-  background: var(--fv-surface-hover);
+@media (hover:hover) {
+  .fv-card:not(.fv-map):hover, .fv-stop[role=link]:hover {background:var(--fv-surface-hover)}
 }
-.fv-card:focus-visible {
-  box-shadow: 0 0 0 2px var(--fv-blue);
+.fv-card:focus-visible, .fv-stop:focus-visible {outline:2px solid var(--fv-temp);outline-offset:-3px}
+@media (prefers-reduced-motion:no-preference) {
+  .fv-new {animation:fv-arrive 160ms ease-out}
+  @keyframes fv-arrive {from{opacity:.72;transform:translateY(3px)}}
 }
-
-/* The newest card: a short, soft blue ring (src/cards.ts adds .fv-new and removes it after 1.5 s). */
-.fv-new {
-  animation: fv-ring 1.5s ease-out forwards;
-}
-@keyframes fv-ring {
-  from { box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.5), 0 0 14px 2px rgba(10, 132, 255, 0.3); }
-  to { box-shadow: 0 0 0 3px rgba(10, 132, 255, 0), 0 0 14px 2px rgba(10, 132, 255, 0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  /* No fading: the ring just stays for the 1.5 s, then goes. */
-  .fv-new {
-    animation: none;
-    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.45);
-  }
-  .fv-card {
-    transition: none;
-  }
-}
+.fv-card img:not([src=""]) {outline:1px solid #0002;outline-offset:-1px}
+@media (prefers-color-scheme:dark){.fv-card img:not([src=""]){outline-color:#fff2}}
 
 .fv-body {
   min-width: 0;
@@ -568,8 +622,7 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 /* ---------- place ---------- */
 .fv-place {
   box-shadow: var(--oui3-shadow);
-  padding: 12px 14px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--fv-surface-hover) 95%, transparent), var(--fv-surface));
+  padding: 16px;
 }
 .fv-address {
   margin: 0;
@@ -591,9 +644,7 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 9px;
-  border-radius: 99px;
-  background: color-mix(in srgb, var(--oui3-ink) 7%, transparent);
+  padding-block: 2px;
   color: var(--oui3-ink);
 }
 .fv-open {
@@ -603,7 +654,7 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   margin-top: 4px;
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--fv-blue);
+  color: var(--fv-accent);
 }
 
 /* ---------- map: 420 x 300 of grey, with a pin, until the picture arrives ---------- */
@@ -624,24 +675,33 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   line-height: 18px;
   text-align: center;
 }
-.fv-map {
-  display: block;
+.fv-card.fv-map {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   width: 100%;
   aspect-ratio: 696 / 300; /* the shape of the picture that PlaceFinder.swift draws */
   padding: 0;
   overflow: hidden;
-  background: var(--fv-photo-bg);
+  background: radial-gradient(ellipse at 28% 0%, #3a4658, #181c26);
+  border-radius: 16px;
+  color: #fff;
 }
 .fv-map-pin {
-  position: absolute;
-  inset: 0;
+  order: 1;
+  padding: 7px 13px;
+  border-radius: 20px;
+  background: #ffffff15;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   font: 500 13px/1.3 system-ui, sans-serif;
-  color: var(--oui3-ink);
+  color: #ffd0a4;
 }
+.fv-map.has-photo .fv-map-title,
 .fv-map.has-photo .fv-map-pin {
   display: none;
 }
@@ -656,40 +716,39 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   display: block;
 }
 .fv-map-title {
-  position: absolute;
-  left: 8px;
-  top: 8px;
-  max-width: calc(100% - 16px);
-  padding: 2px 8px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--oui3-paper) 88%, transparent);
-  border: 1px solid var(--fv-line);
-  font-size: 11px;
-  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  max-width: 86%;
+  font: 600 16px/1.3 system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: center;
+  text-wrap: balance;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* ---------- weather ---------- */
 .fv-weather {
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 18px 12px;
-  border-color: color-mix(in srgb, #5aa4f5 30%, var(--fv-line));
-  background:
-    radial-gradient(circle at 88% -10%, color-mix(in srgb, #7cc2ff 34%, transparent), transparent 55%),
-    linear-gradient(155deg, color-mix(in srgb, #4b8fe8 18%, var(--fv-surface)), var(--fv-surface) 62%);
-  box-shadow: var(--oui3-shadow);
+  flex-direction:column;
+  gap:14px;
+  padding:18px;
+  color:var(--fv-ink);
 }
-@media (prefers-color-scheme: dark) {
-  .fv-weather {
-    border-color: color-mix(in srgb, #6bb0ff 28%, var(--fv-line));
-    background:
-      radial-gradient(circle at 88% -10%, color-mix(in srgb, #3a7bd5 34%, transparent), transparent 55%),
-      linear-gradient(155deg, color-mix(in srgb, #1f3c68 48%, var(--fv-surface)), var(--fv-surface) 65%);
-  }
-}
+.fv-weather {cursor:default}
+.fv-w-head {position:relative;isolation:isolate;overflow:hidden;border-radius:12px;padding:14px;
+  background:#314058;color:white;cursor:pointer;text-shadow:0 1px 4px #11233580}
+.fv-sky,.fv-sky svg,.fv-sky:after {position:absolute;inset:0;width:100%;height:100%}
+.fv-sky {z-index:-1}
+.fv-sky:after {content:"";background:linear-gradient(90deg,#081931a6,transparent 74%),linear-gradient(transparent 36%,#061225b8)}
+.fv-w-left .fv-w-unit,.fv-weather .fv-w-head .fv-w-right,.fv-w-head .fv-w-feels {color:white}
+.fv-w-head .fv-w-icon {filter:drop-shadow(0 2px 2px #16293d44)}
+.fv-weather .fv-w-place {font-size:18px;letter-spacing:-.35px;overflow-wrap:anywhere}
+.fv-w-left {min-width:0}
+.fv-weather .fv-w-right {font-size:13px;color:var(--fv-muted)}
+.fv-weather .fv-w-now {font-size:48px;font-weight:450;letter-spacing:-.045em}
+.fv-weather .fv-w-nowrow {margin:8px 0 4px}
+.fv-weather .fv-w-nowrow .fv-w-icon {order:2}
+
 .fv-w-head {
   display: flex;
   justify-content: space-between;
@@ -736,89 +795,66 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 .fv-w-feels {
   color: var(--oui3-ink);
 }
-.fv-days {
-  display: flex;
-  flex-wrap: wrap; /* a narrow panel wraps the days onto a second row */
-  gap: 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--fv-line);
-}
+.fv-days {border-block:1px solid var(--fv-line);padding-block:5px}
 .fv-day {
-  flex: 1 1 76px;
-  max-width: 108px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 6px 2px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+ appearance:none;width:100%;color:inherit;cursor:pointer;font:inherit;text-align:start;border:0;border-radius:7px;
+ padding:0 3px;background:transparent;
+ display:grid;align-items:center;grid-template-columns:minmax(48px,1fr) 28px 45px 32px minmax(36px,1.6fr) 32px;
+ column-gap:6px;min-height:36px;font-size:13px;font-variant-numeric:tabular-nums;
 }
-.fv-day-name {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--oui3-ink-soft);
-}
-.fv-day-high {
-  font-size: 13px;
-  font-weight: 600;
-}
-.fv-day-low {
-  color: var(--oui3-ink-soft);
-}
-.fv-day-rain {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 14px; /* days without rain keep the same height, so the rows line up */
-  font-size: 10.5px;
-  color: #2f7fd3;
-}
-.fv-credit {
-  font-size: 10px;
-  color: var(--oui3-ink-soft);
-  opacity: 0.8;
-}
+.fv-day[aria-pressed=true] {background:var(--fv-line-soft);box-shadow:inset 2px 0 var(--fv-accent)}
+.fv-w-head:focus-visible,.fv-day:focus-visible {outline:2px solid var(--fv-temp);outline-offset:1px}
+@media(hover:hover){.fv-day:hover{background:var(--fv-line-soft)}}
+.fv-day-name {font-weight:550;overflow-wrap:anywhere}
+.fv-day > svg {width:24px;height:24px}
+.fv-day-rain {grid-area:1/3;display:flex;gap:3px;align-items:center;font-size:12px;color:var(--fv-temp)}
+.fv-day-low {grid-area:1/4;text-align:right;color:var(--fv-muted)}
+.fv-temp-scale {grid-area:1/5;background:var(--fv-line-soft);height:5px;border-radius:3px;position:relative}
+.fv-temp-bar {position:absolute;inset:0;min-width:2px;border-radius:inherit;background:linear-gradient(to right,var(--fv-temp),var(--fv-accent))}
+.fv-day-high {grid-area:1/6;font-weight:600}
+.fv-credit {font-size:11px;color:var(--fv-muted);text-align:end}
+@media(max-width:355px){.fv-day{column-gap:3px}.fv-weather{padding:13px}}
 
 /* ---------- the little drawn icons ---------- */
 .fv-icon {
   flex: none;
   fill: none;
-  stroke-width: 1.8;
+  stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
   overflow: visible;
 }
 .fv-i-weather {
-  stroke-width: 1.9;
+  stroke-width: 1.75;
 }
 .fv-i-line {
   stroke-width: 1.5;
   stroke: currentColor;
   color: var(--oui3-ink-soft);
 }
-.fv-i-wheel {
-  fill: currentColor;
-}
+.fv-i-study, .fv-i-label, .fv-i-time { stroke: currentColor; }
+.fv-i-label, .fv-i-time { stroke-width: 2.15; }
+.fv-i-time.fv-stop-art { stroke-width: 1.35; }
+.fv-i-weather[width="52"] { stroke-width: 1.45; filter: drop-shadow(0 2px 3px #182d571c); }
 .fv-map-pin .fv-icon {
-  stroke: color-mix(in srgb, var(--oui3-ink) 35%, transparent);
+  color: inherit; stroke: currentColor;
   stroke-width: 1.2;
 }
-.fv-i-sun { stroke: #f2a516; }
-.fv-i-sun.fv-i-fill { fill: color-mix(in srgb, #ffd35c 55%, transparent); }
-.fv-i-cloud { stroke: #8a95aa; fill: color-mix(in srgb, #ffffff 70%, transparent); }
+.fv-i-sun { stroke: #c27606; }
+.fv-i-sun.fv-i-fill { fill: #ffce60; }
+.fv-i-cloud { stroke: #627898; fill: #f5faff; }
 .fv-i-rain { stroke: #3f94e8; }
 .fv-i-rain.fv-i-fill { fill: color-mix(in srgb, #3f94e8 35%, transparent); }
 .fv-i-snow { stroke: #79aee0; }
 .fv-i-snow.fv-i-fill { fill: #bcdcf7; }
 .fv-i-fog { stroke: #98a2b3; }
 .fv-i-moon { stroke: #7c82d6; fill: color-mix(in srgb, #b9bdf5 45%, transparent); }
-.fv-i-bolt { stroke: #f2a516; fill: color-mix(in srgb, #ffd35c 80%, transparent); }
+.fv-i-bolt { stroke: #c27606; fill: color-mix(in srgb, #ffd35c 80%, transparent); }
 @media (prefers-color-scheme: dark) {
   body .openui-three-root { --fv-blue: #4ea1ff; } /* a lighter blue reads better on dark glass */
-  .fv-i-cloud { stroke: #aab4c8; fill: color-mix(in srgb, #ffffff 14%, transparent); }
-  .fv-i-rain { stroke: #6db3f5; }
+  .fv-i-cloud { stroke: #d9e8ff; fill: #6383a9; }
+  .fv-i-rain { stroke: #83c9ff; }
+  .fv-i-sun, .fv-i-bolt { stroke: #ffcf68; }
   .fv-i-moon { stroke: #aeb3f5; }
   .fv-day-rain { color: #6db3f5; }
 }
@@ -907,14 +943,14 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   flex: none;
   border: 1px solid var(--fv-line);
   border-radius: 14px;
-  background: linear-gradient(165deg, color-mix(in srgb, var(--fv-surface-hover) 96%, transparent), var(--fv-surface));
+  background: var(--fv-surface);
   box-shadow: var(--fv-float-shadow);
 }
 /* In a row, boxes share the width, and one that wraps onto its own line fills that line. */
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack--row > .oui3-card,
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack--row > .oui3-metric,
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack--row > .oui3-table-wrap {
-  flex: 1 1 240px;
+  flex: 1 1 132px;min-width:0;overflow-wrap:anywhere;
 }
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card {
   padding: 14px 16px;
@@ -939,13 +975,13 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-metric {
   padding: 12px 16px;
   gap: 3px;
-  border-top: 3px solid color-mix(in srgb, var(--fv-blue) 60%, transparent);
+  font-variant-numeric: tabular-nums;
 }
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-metric-label {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-size: 12px;
+  font-weight: 550;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--oui3-ink-soft);
 }
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-metric-value {
@@ -962,16 +998,17 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 }
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table th,
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table td {
-  padding: 8px 14px;
+  padding: 9px clamp(5px,2vw,14px);
+  font-variant-numeric:tabular-nums;
   border: 0;
   vertical-align: middle;
 }
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table th {
   background: color-mix(in srgb, var(--oui3-ink) 4%, transparent);
-  font-size: 11px;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-size: 12px;
+  font-weight: 550;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--oui3-ink-soft);
   border-bottom: 1px solid var(--fv-line);
 }
@@ -982,7 +1019,7 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 /* Tags: small soft pills. */
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tag {
   border: 0;
-  padding: 0 9px;
+  padding: 0 5px;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.7;
@@ -991,352 +1028,114 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 }
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tag--green {
   background: color-mix(in srgb, #34c759 22%, transparent);
-  color: color-mix(in srgb, #1f9d45 85%, var(--oui3-ink));
+  color: color-mix(in srgb, #1f9d45 53%, var(--oui3-ink));
 }
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tag--red {
   background: color-mix(in srgb, #ff453a 20%, transparent);
-  color: color-mix(in srgb, #d92d20 85%, var(--oui3-ink));
+  color: color-mix(in srgb, #d92d20 56%, var(--oui3-ink));
 }
 
-/* =====================================================================================
-   News: one big story, then tiles in two columns. Each card's background is its own photo, large and
-   blurred, so the colours always fit. (News photos are only about 200 px wide, so stretching the photo
-   itself over the panel would look bad.) Without a photo, the source's name gives the colour.
-   ===================================================================================== */
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-news),
+/* Related search results form a single reading list. Only homogeneous stacks are joined. */
+.fv-tile {position:relative;box-sizing:border-box;min-width:0;border-radius:17px;box-shadow:var(--fv-float-shadow)}
+.fv-news.has-photo .fv-photo {display:block}
+.fv-news {align-items:center}
+.fv-news .fv-body {gap:6px}
+.fv-news .fv-photo {width:clamp(70px,22vw,112px);height:84px;border-radius:10px}
+.fv-news .fv-title, .fv-place .fv-title, .fv-video .fv-title {
+ display:block;line-height:1.3;letter-spacing:-.26px;font-size:15px;text-wrap:pretty;
+}
+.fv-news:first-child .fv-title {font-size:19px;line-height:1.22;letter-spacing:-.45px}
+.fv-news .fv-meta {font-size:12px;font-weight:550;color:var(--fv-accent)}
+.fv-place .fv-address,.fv-news .fv-text,.fv-video .fv-meta {font-size:13px;line-height:1.42;color:var(--fv-muted);opacity:1}
+.fv-news .fv-text:not([hidden]) {display:block}
+.fv-video:not(.has-photo) .fv-thumb {width:58px;height:54px;border-radius:10px}
+.fv-video:not(.has-photo) .fv-length {position:static;align-self:center;background:none;color:var(--fv-muted);font-size:12px}
+.fv-video:not(.has-photo) .fv-thumb:has(.fv-length:not([hidden])) {height:68px}
+.fv-video:not(.has-photo) .fv-play {top:38%}
+.fv-video:not(.has-photo) .fv-length:not([hidden]) {position:absolute;bottom:1px;left:0;right:0;text-align:center}
+.fv-video {align-items:center}
+.fv-place .fv-trips {font-size:12px;column-gap:14px}
+.fv-place .fv-open {font-size:12px}
+.fv-place .fv-photo {width:clamp(72px,22vw,114px);height:96px}
+.fv-place .fv-addr {overflow-wrap:anywhere}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-card + .fv-card):not(:has(> :not(.fv-card))) {
+  background:var(--fv-surface);border-radius:18px;gap:0;box-shadow:var(--fv-float-shadow);
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-card + .fv-card):not(:has(> :not(.fv-card))) > .fv-card:not(.fv-map) {
+  box-shadow:none;border-color:transparent;border-radius:0;
+}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-card + .fv-card):not(:has(> :not(.fv-card))) > .fv-card:first-child {border-start-start-radius:18px;border-start-end-radius:18px}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-card + .fv-card):not(:has(> :not(.fv-card))) > .fv-card:last-child {border-end-start-radius:18px;border-end-end-radius:18px}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack > .fv-card + .fv-card:before {position:absolute;content:"";inset:0 16px auto;height:1px;background:var(--fv-line)}
+/* Use a common baseline and aligned numerals for measurements. */
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-fact) {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(122px,100%),1fr));gap:7px;
 }
-/* Anything else between them, such as a table, keeps the full width. */
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-news) > :not(.fv-news):not(.fv-fact),
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-fact) > :not(.fv-news):not(.fv-fact) {
-  grid-column: 1 / -1;
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-fact) > :not(.fv-fact) {grid-column:1/-1}
+.fv-fact {padding:16px 14px;color:var(--fv-ink);background:var(--fv-surface);border:1px solid var(--fv-line);overflow-wrap:anywhere}
+.fv-fact-label {font-size:13px;font-weight:560}
+.fv-fact-value {margin:8px 0 3px;font-size:clamp(25px,7vw,34px);font-weight:540;letter-spacing:-.045em;line-height:1.15;font-variant-numeric:tabular-nums}
+.fv-fact-value.fv-long {font-size:20px;letter-spacing:-.02em}
+.fv-fact-note {font-size:12px;line-height:1.4;color:var(--fv-muted)}
+/* The itinerary follows one route, with consistent numbers across photos and the map. */
+.fv-trip-day {padding:18px;border:1px solid var(--fv-line);background:var(--fv-surface);color:var(--fv-ink);flex:none}
+.fv-day-head {display:flex;gap:14px;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--fv-line)}
+.fv-day-badge {flex:none;text-align:center;min-width:40px;font-size:25px;line-height:1.15;font-weight:600;font-variant-numeric:tabular-nums}
+.fv-day-badge:before {content:"DAY";display:block;font-size:10px;font-weight:680;letter-spacing:.1em;color:var(--fv-accent)}
+.fv-day-words {border-inline-start:1px solid var(--fv-line);padding-inline-start:14px;overflow-wrap:anywhere}
+.fv-day-title {font-size:21px;line-height:1.22;letter-spacing:-.5px;margin:0;font-weight:620}
+.fv-day-about,.fv-stop-tip {font-size:13px;line-height:1.38;margin:3px 0 0;color:var(--fv-muted);text-wrap:pretty}
+.fv-stops {margin:4px -6px -10px}
+.fv-stop {display:flex;position:relative;align-items:center;padding:12px 6px;gap:12px;border-radius:9px}
+.fv-stop[role=link] {cursor:pointer;pointer-events:auto}
+.fv-stop-rail {width:28px;flex:none;align-self:stretch;display:flex;justify-content:center;position:relative;padding-top:1px;color:var(--fv-accent)}
+.fv-stop-pin {background:transparent;color:var(--fv-accent);border:1px solid var(--fv-line);font-size:12px;width:24px;height:24px;line-height:22px;border-radius:50%;font-weight:600;box-sizing:border-box}
+.fv-stop:not(:last-child) .fv-stop-rail:after {content:"";position:absolute;top:32px;bottom:-18px;border-left:1px dashed var(--fv-line)}
+.fv-stop-words {flex:1;min-width:0;overflow-wrap:anywhere}
+.fv-stop-when {font-size:12px;color:var(--fv-accent);font-weight:540}
+.fv-stop-name {font-size:16px;font-weight:590;line-height:1.3;letter-spacing:-.2px}
+.fv-stop-preview {position:relative;flex:none;width:clamp(70px,22vw,112px);aspect-ratio:1.29;overflow:hidden;border-radius:10px}
+.fv-stop-preview svg,.fv-stop.has-photo .fv-photo {position:absolute;inset:0;display:block;width:100%;height:100%}
+.fv-stop.has-photo .fv-photo {object-fit:cover;border-radius:inherit}
+.fv-trip-day .fv-credit {display:none;margin-top:12px}
+.fv-trip-day:has(.has-photo):not(:has(~ .fv-trip-day)) .fv-credit {display:block}
+@media(max-width:390px){
+  .fv-stop {gap:8px}.fv-trip-day{padding:14px}
+  .fv-video .fv-thumb{width:86px;height:65px}
+  .fv-card:not(.fv-map){padding:13px}
 }
-.fv-news {
-  --fv-hue: 220;
-  grid-column: 1 / -1;
-  overflow: hidden;
-  clip-path: inset(0 round 14px); /* the blurred photo ignores border-radius in Safari */
-  align-items: center;
-  border: 0;
-  border-radius: 14px;
-  padding: 12px;
-  color: #fff;
-  background: linear-gradient(135deg, hsl(var(--fv-hue) 48% 38%), hsl(calc(var(--fv-hue) + 45) 52% 24%));
+@media(max-width:390px){
+  body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table th, body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table td {font-size:11.5px;line-height:1.25;padding:9px 4px}
+  body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table th {font-size:11px}
+  body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table .oui3-tag {padding:0 3px}
+  body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-fact:first-child + .fv-fact + .fv-fact:last-child) {grid-template-columns:repeat(3,minmax(0,1fr))}
+  body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack--row > .oui3-metric {flex-basis:80px;padding:11px 8px}
+  .fv-fact {padding:12px 8px}
+  .fv-fact-value {font-size:23px}
+  .fv-weather .fv-w-now {font-size:37px}
+  .fv-weather .fv-w-head .fv-w-right {font-size:12px}
+  .fv-weather .fv-w-head {gap:5px;padding:11px}
 }
-.fv-news:hover {
-  background: linear-gradient(135deg, hsl(var(--fv-hue) 48% 42%), hsl(calc(var(--fv-hue) + 45) 52% 28%));
+@media(max-width:315px){
+  .fv-day {grid-template-columns:minmax(39px,1fr) 24px 41px 28px minmax(12px,1fr) 28px;font-size:12px}
+  .fv-w-head {flex-wrap:wrap}
 }
-.fv-glow {
-  display: none;
-  position: absolute;
-  inset: -40px; /* past the edges, so the blur has no pale border */
-  width: calc(100% + 80px);
-  height: calc(100% + 80px);
-  object-fit: cover;
-  /* Dark enough for white words on any photo. */
-  filter: blur(26px) saturate(1.7) brightness(0.48);
+@media(prefers-reduced-motion:no-preference) {
+  .fv-sky svg,.has-photo .fv-photo {animation:fv-reveal .32s ease-out}
+  .fv-fall {animation:fv-rain 1.25s linear 3}
+  .fv-drift {animation:fv-cloud 4.5s ease-out both}
+  .fv-temp-bar {transform-origin:left;animation:fv-span .38s ease-out}
+  .fv-stop .fv-stop-preview > *, .fv-news .fv-photo, .fv-place .fv-photo, .fv-play svg {transition:transform .26s ease-out}
+  .fv-stop[role=link]:is(:hover,:focus-visible) .fv-stop-preview > * {transform:scale(1.065)}
+  .fv-news:hover .fv-photo,.fv-place:hover .fv-photo {transform:scale(1.025)}
+  .fv-video:is(:hover,:focus-visible) .fv-play svg {transform:scale(1.12)}
+  .fv-day,.fv-stop {transition:background .18s ease}
+  @keyframes fv-reveal {from {opacity:.25}}
+  @keyframes fv-cloud {from {transform:translateX(-11px)}}
+  @keyframes fv-rain {0%{transform:translate(4px,-10px);opacity:0}25%,75%{opacity:.75}100%{transform:translate(-4px,10px);opacity:0}}
+  @keyframes fv-span {from {transform:scaleX(.1)}}
 }
-.fv-news.has-photo .fv-glow,
-.fv-news.has-photo .fv-photo {
-  display: block;
-}
-.fv-news .fv-body,
-.fv-news .fv-photo {
-  position: relative; /* above the glow */
-}
-.fv-news .fv-photo {
-  width: 200px;
-  height: 138px;
-  border-radius: 10px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-  transition: transform 180ms ease-out;
-}
-.fv-news:hover .fv-photo {
-  transform: scale(1.03);
-}
-.fv-news .fv-body {
-  gap: 7px;
-  padding: 6px 6px 6px 8px;
-}
-.fv-news .fv-meta {
-  align-self: flex-start;
-  max-width: 100%;
-  box-sizing: border-box;
-  padding: 2px 9px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.fv-news .fv-title {
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.18;
-  -webkit-line-clamp: 3;
-}
-/* Beside a photo the headline has half the width, so it is a little smaller and may take a fourth line. */
-.fv-news.has-photo .fv-title {
-  font-size: 18px;
-  -webkit-line-clamp: 4;
-}
-.fv-news .fv-text {
-  opacity: 0.88;
-}
-/* Every story after the first is a tile. */
-.fv-news ~ .fv-news {
-  grid-column: auto;
-  min-height: 92px;
-  padding: 9px;
-}
-.fv-news ~ .fv-news .fv-title {
-  font-size: 13.5px;
-  font-weight: 650;
-}
-.fv-news ~ .fv-news .fv-text {
-  display: none;
-}
-.fv-news ~ .fv-news .fv-photo {
-  width: 92px;
-  height: 74px;
-}
-.fv-news ~ .fv-news .fv-body {
-  gap: 5px;
-  padding: 0 0 0 3px;
-}
-.fv-news ~ .fv-news .fv-meta {
-  font-size: 10px;
-  padding: 1px 7px;
-}
-/* The last tile fills the row when it has no neighbour. */
-.fv-news:nth-child(even of .fv-news):not(:has(~ .fv-news)) {
-  grid-column: 1 / -1;
-}
-
-/* ---------- Fact: one big number, in a colour of its own ---------- */
-.fv-tile {
-  position: relative;
-  box-sizing: border-box;
-  min-width: 0;
-  border-radius: 14px;
-  box-shadow: var(--fv-float-shadow);
-}
-/* Nested cards inside a Card share the outer card's elevation instead of doubling dark shadows. */
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card .fv-card,
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card .fv-tile,
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card .oui3-metric,
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card .oui3-table-wrap {
-  box-shadow: var(--oui3-shadow);
-}
-/* Slim hero news photo when sitting inside a narrow corner widget window. */
-@media (max-width: 470px) {
-  .fv-news .fv-photo {
-    width: 126px;
-    height: 92px;
-  }
-  .fv-news .fv-title {
-    font-size: 16.5px;
-  }
-}
-.fv-fact {
-  --a: #2f7bff;
-  --b: #7a5cff;
-  padding: 14px 16px 13px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--a), var(--b));
-  overflow: hidden;
-}
-/* Exactly three fit in one row. */
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:has(> .fv-fact:nth-child(3 of .fv-fact)):not(:has(> .fv-fact:nth-child(4 of .fv-fact))) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-/* Otherwise an odd one at the end fills the row. */
-.fv-fact:nth-child(odd of .fv-fact):not(:nth-child(3 of .fv-fact)):not(:has(~ .fv-fact)) {
-  grid-column: 1 / -1;
-}
-.fv-fact:nth-child(4n + 2 of .fv-fact) { --a: #0b8f86; --b: #2473c8; }
-.fv-fact:nth-child(4n + 3 of .fv-fact) { --a: #c2410c; --b: #be2f6b; }
-.fv-fact:nth-child(4n + 4 of .fv-fact) { --a: #7c3aed; --b: #c02685; }
-.fv-fact::after { /* a soft round light in the corner */
-  content: "";
-  position: absolute;
-  right: -34px;
-  top: -44px;
-  width: 130px;
-  height: 130px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.13);
-}
-.fv-fact-label {
-  font-size: 12px;
-  font-weight: 600;
-  opacity: 0.92;
-}
-.fv-fact-value {
-  margin: 2px 0 1px;
-  font-size: 36px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.fv-fact-value.fv-long {
-  font-size: 23px;
-}
-.fv-fact-note {
-  font-size: 12px;
-  opacity: 0.88;
-}
-
-/* ---------- Day: one day of a trip, with a photo for every stop ---------- */
-.fv-trip-day {
-  --day: #e5484d;
-  flex: none;
-  padding: 12px;
-  border: 1px solid var(--fv-line);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--day) 13%, var(--fv-surface)), var(--fv-surface) 60%);
-  color: var(--oui3-ink);
-}
-.fv-trip-day[data-color="1"] { --day: #0b8f86; }
-.fv-trip-day[data-color="2"] { --day: #7c5cf0; }
-.fv-trip-day[data-color="3"] { --day: #d06a00; }
-.fv-trip-day[data-color="4"] { --day: #2f7bff; }
-.fv-day-head {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  margin-bottom: 10px;
-}
-.fv-day-badge {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  background: var(--day);
-  color: #fff;
-  font-size: 18px;
-  font-weight: 700;
-}
-.fv-day-title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-.fv-day-about {
-  margin: 1px 0 0;
-  font-size: 12px;
-  color: var(--oui3-ink-soft);
-}
-.fv-stops {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 9px;
-}
-.fv-stop {
-  border-radius: 11px;
-  outline: none;
-}
-.fv-stop[role="link"] {
-  cursor: pointer;
-  pointer-events: auto;
-}
-.fv-stop-picture {
-  position: relative;
-  height: 142px;
-  border-radius: 11px;
-  overflow: hidden;
-  color: #fff;
-  background: linear-gradient(150deg, color-mix(in srgb, var(--day) 78%, #fff), color-mix(in srgb, var(--day) 72%, #000));
-}
-.fv-stop:focus-visible .fv-stop-picture {
-  box-shadow: 0 0 0 2px var(--fv-blue);
-}
-.fv-stop svg {
-  stroke: #fff;
-}
-.fv-stop-art {
-  position: absolute;
-  left: 50%;
-  top: 42%;
-  transform: translate(-50%, -50%);
-  opacity: 0.5;
-}
-.fv-stop .fv-photo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 0;
-  transition: transform 260ms ease-out;
-}
-.fv-stop.has-photo .fv-photo {
-  display: block;
-}
-.fv-stop.has-photo:hover .fv-photo {
-  transform: scale(1.06);
-}
-.fv-stop-when,
-.fv-stop-pin {
-  position: absolute;
-  top: 7px;
-}
-.fv-stop-when {
-  left: 7px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px 2px 6px;
-  border-radius: 99px;
-  background: rgba(0, 0, 0, 0.5);
-  font-size: 10.5px;
-  font-weight: 600;
-}
-.fv-stop-pin {
-  right: 7px;
-  box-shadow: 0 0 0 1.5px #fff;
-}
-.fv-stop-name {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 26px 10px 8px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
-  font-size: 13.5px;
-  font-weight: 650;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-.fv-stop-tip {
-  padding: 5px 3px 0;
-  font-size: 11.5px;
-  line-height: 1.3;
-  color: var(--oui3-ink-soft);
-}
-.fv-trip-day .fv-credit {
-  display: none;
-  margin-top: 7px;
-}
-/* Once, under the last day. */
-.fv-trip-day:has(.has-photo):not(:has(~ .fv-trip-day)) .fv-credit {
-  display: block;
-}
-@media (prefers-reduced-motion: reduce) {
-  .fv-news .fv-photo,
-  .fv-stop .fv-photo {
-    transition: none;
-  }
-}
-
+@media(prefers-reduced-motion:reduce) {.fv-card{transition:none}}
 .mitra-ink {
   position: fixed; inset: 0; width: 100%; height: 100%; z-index: 99990;
   pointer-events: none; fill: none; stroke: #ffac63; stroke-width: 3px;

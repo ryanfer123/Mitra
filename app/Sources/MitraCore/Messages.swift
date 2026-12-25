@@ -420,6 +420,7 @@ public enum HelperMessage: Equatable, Sendable {
   case voiceSample(id: String, pcm: Data)
   /// No more sound for that sample. message: what went wrong, if it didn't work.
   case voiceSampleEnd(id: String, message: String? = nil)
+  case turnVoiceGuide(turnId: String)
   case turnLocalScreen(turnId: String, text: String)
   case turnCaption(turnId: String, text: String)
   case turnTranscribed(turnId: String)
@@ -480,6 +481,7 @@ extension HelperMessage: Codable {
     case keyChecked = "key.checked"
     case voiceSample = "voice.sample"
     case voiceSampleEnd = "voice.sampleEnd"
+    case turnVoiceGuide = "turn.voiceGuide"
     case turnLocalScreen = "turn.localScreen"
     case turnCaption = "turn.caption"
     case turnTranscribed = "turn.transcribed"
@@ -585,6 +587,7 @@ extension HelperMessage: Codable {
     case .appDo:
       self = .appDo(
         id: try box.decode(String.self, forKey: .id), turnId: turnId, action: try box.decode(AppAction.self, forKey: .action))
+    case .turnVoiceGuide: self = .turnVoiceGuide(turnId: turnId)
     case .turnLocalScreen: self = .turnLocalScreen(turnId: turnId, text: try box.decode(String.self, forKey: .text))
     case .turnCaption: self = .turnCaption(turnId: turnId, text: try box.decode(String.self, forKey: .text))
     case .turnTranscribed: self = .turnTranscribed(turnId: turnId)
@@ -648,6 +651,7 @@ extension HelperMessage: Codable {
     case .notice(let message):
       try start(.notice, nil)
       try box.encode(message, forKey: .message)
+    case .turnVoiceGuide(let id): try start(.turnVoiceGuide, id)
     case .turnLocalScreen(let turnId, let text):
       try start(.turnLocalScreen, turnId)
       try box.encode(text, forKey: .text)

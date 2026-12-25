@@ -33,6 +33,7 @@ final class LocalCommands: NSObject, ObservableObject {
     var meter: @MainActor @Sendable (Float) -> Void = { _ in }
     private let voice = Voice()
     let answers = AnswerSession()
+    var onVoiceGuide: () -> Void = {}
     var onWindowRead: () -> Void = {}
     var onLocalScreen: (LocalScreen) -> Void = { _ in }
     @Published private(set) var hasCapture = false
@@ -327,6 +328,14 @@ final class LocalCommands: NSObject, ObservableObject {
     func run(_ input: String, spoken: Bool = false) {
         guard !busy else { return }
         stop()
+        if input.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+            .range(of: #"^(?:please )?(?:(?:how (?:do|can) i|help me) (?:change|switch|choose) (?:your|mitra['’]s|the) voice|(?:show|open)(?: me)? (?:the )?(?:mitra['’]s? )?voice settings)$"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            answers.close()
+            query = ""
+            finish("")
+            onVoiceGuide()
+            return
+        }
         if let intent = LocalScreen(input) {
             answers.close()
             query = ""

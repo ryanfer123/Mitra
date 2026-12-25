@@ -294,6 +294,14 @@ describe("Pacer with the saved real replies", () => {
 });
 
 describe("early visuals", () => {
+  it.each(['RainCycle("en")', 'Phrase("Hi","नमस्ते","Hindi","hi-IN")', 'Pathway("Flow",[])'])("opens %s before slow narration", (component) => {
+    const t = setup();
+    t.pacer.draw(0,"root = Stack([panel])");
+    t.pacer.draw(0,"panel = "+component);
+    expect(t.pacer.preview()).toBe(true);
+    t.pacer.lineStarted(0, 4);
+    expect(t.shown).toHaveLength(1);
+  });
   it("previews a table only when its data arrives, without replay on speech", () => {
     const t = setup();
     t.pacer.draw(0, "root = Stack([data])");

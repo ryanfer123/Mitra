@@ -127,6 +127,7 @@ final class AppController {
       guard let self, self.state == .idle else { return }
       self.micLevel = value
     }
+    commands.onVoiceGuide = { [weak self] in self?.showVoiceGuide() }
     commands.onLocalScreen = { [weak self] request in
       self?.handle(.escape)
       self?.readLocally(request)
@@ -422,7 +423,18 @@ final class AppController {
         learn: settings.learnsAboutMe, fast: settings.fast))
   }
 
+  private func showVoiceGuide() {
+    if settingsModel.pane != .voice { settingsModel.left(settingsModel.pane) }
+    settingsModel.voiceSearch = "Social"
+    settingsModel.pane = .voice
+    dock.actions.openSettings()
+  }
+
   private func received(_ message: HelperMessage) {
+    if case .turnVoiceGuide(let id) = message {
+      if machine.liveTurnId == id && state == .thinking { showVoiceGuide() }
+      return
+    }
     if case .turnLocalScreen(let id, let command) = message {
       if machine.liveTurnId == id, state == .thinking, let request = LocalScreen(command) { readLocally(request) }
       return

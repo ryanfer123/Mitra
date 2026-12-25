@@ -16,6 +16,8 @@
 // Why buttons as well: Mitra's windows float above the app you are working in and never become the
 // active one. macOS doesn't promise to deliver a pinch to such a window, but clicks always arrive.
 
+import { labelIcon } from "./icons.ts";
+
 /** 1 is the size the figure is first shown at. */
 export const MIN_ZOOM = 0.4;
 /**
@@ -66,7 +68,11 @@ function zoomBy(viewport: Element, factor: number): boolean {
   if (!event.defaultPrevented) return false;
   zooms.set(viewport, after);
   const reset = viewport.parentElement?.querySelector(".zoom-reset");
-  if (reset) reset.textContent = Math.round(after * 100) + "%";
+  if (reset) {
+    const value = Math.round(after * 100) + "%";
+    if (reset.textContent !== value) reset.textContent = value;
+    reset.setAttribute("aria-description", value);
+  }
   return true;
 }
 
@@ -75,6 +81,8 @@ function addButtons(viewport: Element): void {
   const figure = viewport.parentElement;
   if (!figure || figure.querySelector(".fv-zoom")) return;
   const box = document.createElement("div");
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "3D view controls");
   box.className = "fv-zoom"; // looks and place: style.css
   for (const [sign, label, factor] of [
     ["\u2212", "Zoom out", 1 / BUTTON_STEP],
@@ -97,6 +105,36 @@ function addButtons(viewport: Element): void {
   figure.append(box);
 }
 
+/** A per-figure toggle, offered only when the scene includes callouts. Keeping
+ * labels mounted avoids losing their 3D anchor during a rotation or a voice edit. */
+function syncLabels(figure: Element): void {
+  const controls = figure.querySelector(".fv-zoom");
+  if (!controls) return;
+  const existing = controls.querySelector(".fv-labels");
+  if (!figure.querySelector(".oui3-label-tag")) {
+    existing?.remove();
+    figure.classList.remove("labels-off");
+    return;
+  }
+  if (existing) return;
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "fv-labels";
+  toggle.append(labelIcon());
+  toggle.setAttribute("aria-label", "Part labels");
+  const sync = () => {
+    const hidden = figure.classList.contains("labels-off");
+    toggle.setAttribute("aria-pressed", String(!hidden));
+    toggle.title = hidden ? "Show labels" : "Hide labels";
+  };
+  toggle.addEventListener("click", () => {
+    figure.classList.toggle("labels-off");
+    sync();
+  });
+  sync();
+  controls.prepend(toggle);
+}
+
 /** Make every 3D figure in `stage` zoom well, also ones drawn later. Call the result to stop. */
 export function watchZoom(stage: HTMLElement): () => void {
   const onWheel = (event: WheelEvent) => {
@@ -114,10 +152,16 @@ export function watchZoom(stage: HTMLElement): () => void {
   // Figures appear while the answer streams in, so look again whenever something is added.
   const addMissing = () => {
     stage.querySelectorAll(".oui3-figure-viewport").forEach(addButtons);
+    stage.querySelectorAll(".oui3-figure").forEach(syncLabels);
     // A clamped title still exposes its full wording on hover as the scene streams.
     stage.querySelectorAll<HTMLElement>(".oui3-figure-title").forEach(title => {
       const full = title.textContent?.trim() ?? "";
       if (title.title !== full) title.title = full;
+      const figure = title.closest(".oui3-figure");
+      if (figure && figure.getAttribute("aria-label") !== full) {
+        figure.setAttribute("aria-label", full);
+        figure.classList.toggle("space-scene", /\b(?:planet|orbit|moon|saturn|solar system)\b|शनि|चाँद|चंद्र|ग्रह|कक्षा/i.test(full));
+      }
     });
   };
   const added = new MutationObserver(addMissing);

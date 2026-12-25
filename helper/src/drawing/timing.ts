@@ -20,10 +20,10 @@ export interface Placed {
 }
 
 /** A statement that is a card of its own on the panel. */
-const CARD = /^\s*\$?\w+\s*=\s*(Show|Map|Card|Day|Fact|Table|Metric|Paper|Tabs)\(/;
+const CARD = /^\s*\$?\w+\s*=\s*(Show|Map|Card|Day|Fact|Table|Pathway|RainCycle|Phrase|Metric|Paper|Tabs)\(/;
 const ROOT = /^\s*root\s*=/;
 /** root may also hold its cards directly: root = Stack([Show(1), Show(2)]). */
-const CARD_INSIDE = /\b(Show|Map|Card|Day|Fact|Table|Metric|Paper|Tabs)\(/;
+const CARD_INSIDE = /\b(Show|Map|Card|Day|Fact|Table|Pathway|RainCycle|Phrase|Metric|Paper|Tabs)\(/;
 
 export class CardTiming {
   /** The first sentence since the answer began, or since the last lookup. */

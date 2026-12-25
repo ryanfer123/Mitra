@@ -185,3 +185,38 @@ it("exposes a long streamed figure title in full, including Indic clusters", asy
   expect(title.title).toBe(title.textContent);
   expect(figure.querySelectorAll(".fv-zoom")).toHaveLength(1);
 });
+
+it("offers a local label toggle only for figures with callouts", async () => {
+  const first = addFigure();
+  const second = addFigure();
+  const tag = document.createElement("span");
+  tag.className = "oui3-label-tag";
+  first.viewport.append(tag);
+  await Promise.resolve();
+  const toggle = first.figure.querySelector<HTMLButtonElement>(".fv-labels")!;
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  expect(second.figure.querySelector(".fv-labels")).toBeNull();
+  toggle.click();
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  expect(first.figure.classList.contains("labels-off")).toBe(true);
+  expect(second.figure.classList.contains("labels-off")).toBe(false);
+  expect(first.viewport.contains(tag)).toBe(true);
+  tag.remove();
+  await Promise.resolve();
+  expect(first.figure.classList.contains("labels-off")).toBe(false);
+  expect(toggle.isConnected).toBe(false);
+});
+
+it("reserves astronomical backgrounds for space lessons", async () => {
+  const { figure } = addFigure();
+  const title = document.createElement("figcaption");
+  title.className = "oui3-figure-title";
+  title.textContent = "Earth and Moon";
+  figure.append(title);
+  await Promise.resolve();
+  expect(figure.classList.contains("space-scene")).toBe(true);
+  expect(figure.getAttribute("aria-label")).toBe(title.textContent);
+  title.textContent = "Electric motor";
+  await Promise.resolve();
+  expect(figure.classList.contains("space-scene")).toBe(false);
+});

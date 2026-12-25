@@ -272,6 +272,7 @@ export const HelperMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("voice.sample"), id: z.string(), pcm }),
   /** No more sound. message: what went wrong, if it didn't work. */
   z.object({ type: z.literal("voice.sampleEnd"), id: z.string(), message: z.string().optional() }),
+  z.object({ type: z.literal("turn.voiceGuide"), turnId }),
   z.object({ type: z.literal("turn.localScreen"), turnId, text: z.string().max(120) }),
   z.object({ type: z.literal("turn.caption"), turnId, text: z.string() }),
   z.object({ type: z.literal("turn.transcribed"), turnId }),

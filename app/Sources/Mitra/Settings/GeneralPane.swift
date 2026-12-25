@@ -16,7 +16,7 @@ struct GeneralPane: View {
     let choice = model.chosenModel
     Form {
       Section { StatusCard(model: model) }
-      Section("Model and response speed") {
+      Section("Answers") {
         Picker(selection: Bindable(model.store).model) {
           ForEach([KeyService.sarvam, .openai, .anthropic], id: \.self) { service in
             Section(service.name) {
@@ -32,6 +32,16 @@ struct GeneralPane: View {
           MissingKeyNotice(model: model, service: choice.service, who: choice.label)
         }
         speedPicker(choice)
+        LabeledContent {
+          Button("Change Voice…") {
+            model.left(.general)
+            model.pane = .voice
+          }
+          .accessibilityHint("Preview voices and choose a different style")
+        } label: {
+          Text("Voice")
+          Text(model.voice.fullName)
+        }
       }
       Section {
         TextField("City", text: $city, prompt: Text("Optional"))
@@ -55,17 +65,20 @@ struct GeneralPane: View {
 
   private func saveCity() { model.store.city = cleanCity(city) }
 
-  /// Normal or Fast. A model without a fast mode shows Normal, greyed out, and says why. The user's
-  /// choice is kept, so it is back when they pick another model.
-  private func speedPicker(_ choice: ModelChoice) -> some View {
-    Picker(selection: Binding(get: { choice.hasFast && model.store.fast }, set: { model.store.fast = $0 })) {
-      Text("Normal").tag(false)
-      Text("Fast").tag(true)
-    } label: {
-      Text("Speed")
-      Text(choice.hasFast ? "Fast mode costs twice as much per request." : "\(choice.label) uses standard speed.")
+  /// Preserve the user's fast preference when switching to a fixed-speed model.
+  @ViewBuilder private func speedPicker(_ choice: ModelChoice) -> some View {
+    if choice.hasFast {
+      Picker(selection: Bindable(model.store).fast) {
+        Text("Standard").tag(false)
+        Text("Fast").tag(true)
+      } label: {
+        Text("Response speed")
+        Text("Fast mode costs twice as much per request.")
+      }
+      .pickerStyle(.segmented)
+    } else {
+      LabeledContent("Response speed", value: "Standard")
+        .help("This model has one response speed.")
     }
-    .pickerStyle(.segmented)
-    .disabled(!choice.hasFast)
   }
 }

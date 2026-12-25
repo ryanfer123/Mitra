@@ -1,5 +1,5 @@
 // A cutaway permanent-magnet motor. Display units are schematic. Coaxial
-// bearings, shaft and rotor share the X axis. The armature alone rotates.
+// bearings, shaft and rotor share the X axis. The shaft turns with the rotor.
 const request = /^(?:draw|show|render|build|make|explain) (?:me )?(?:(?:a|an|the) )?(?:(?:3[ -]?d|three[ -]?d|three dimensional) )?(?:cutaway (?:of (?:an? )?)?)?(?:model of (?:an? )?)?(?:electric|brushless) motor(?: with (?:labels|labelled parts|labeled parts))?(?: in (?:3d|hindi|english))?[.!?]*$/i;
 export function motorScene(input:string) {
   if (!request.test(input.trim())) return;
@@ -8,7 +8,10 @@ export function motorScene(input:string) {
   const parts = new Map<string,string>();
   const cylinder=(id:string,r:number,len:number,x:number,mat:string,extra="")=>
     parts.set(id, 'Cyl('+r+', '+len+', ['+x+',0,0], "'+mat+'", {axis:"x"'+extra+'})');
-  cylinder("shaft",.14,5.8,.18,"steel");
+  // Give the exposed output shaft a distinct label anchor. Its hidden
+  // extension meets it inside the bearing rather than under the rotor tag.
+  cylinder("spindle",.14,4.35,-.545,"steel");
+  cylinder("shaft",.14,1.45,2.355,"steel");
   cylinder("rotor",.66,2.6,0,"paint:#355783",", inner:0.14");
   const moving=["rotor"];
   for (let i=0;i<6;i++) {
@@ -18,6 +21,10 @@ export function motorScene(input:string) {
     parts.set(id,'Box([2.42,0.12,0.43], '+JSON.stringify(position)+', "paint:'+(i%2?"#F67555":"#45BEE4")+'", {rotate:['+(60*i)+',0,0],bevel:0.03})');
     moving.push(id);
   }
+  // A drive key on the output end makes shaft rotation visible, including
+  // when the user reverses or slows the motor.
+  parts.set("driveKey",'Box([0.73,0.06,0.085], [2.57,0.145,0], "paint:#F2AE55", {bevel:0.012})');
+  moving.push("spindle", "shaft", "driveKey");
   parts.set("rotating",'Group(['+moving.join(", ") + '], [0,0,0], {spin:2.5,spinAxis:"x"})');
   cylinder("statorShell",1.52,3,0,"paint:#557E95",", inner:1.35,arc:195");
   // Attach the leader at a rib of the split housing, away from the rotor axis.
@@ -27,14 +34,19 @@ export function motorScene(input:string) {
     const z=i===1?-1.1:0;
     const axis=i===1?"z":"y";
     const loc=JSON.stringify([0,y,z]);
-    parts.set("pole"+i,'Box('+(i===1?'[0.42,0.42,0.53]':'[0.42,0.53,0.42]')+', '+loc+', "steel")');
-    parts.set(i===0?"winding":"winding"+i,'Helix(0.32, 0.47, 7, 0.033, '+loc+', "paint:#ED9448", {axis:"'+axis+'"})');
+    parts.set("pole"+i,'Box('+(i===1?'[0.5,0.5,0.53]':'[0.5,0.53,0.5]')+', '+loc+', "steel")');
+    parts.set(i===0?"winding":"winding"+i,'Helix(0.39, 0.44, 6, 0.036, '+loc+', "paint:#DD742C", {axis:"'+axis+'"})');
+  }
+  // Lightweight annular cooling fins respect the same cutaway as the shell.
+  for (const x of [-1.15,-0.75,0.75,1.15]) {
+    cylinder("fin"+parts.size,1.59,.075,x,"paint:#6F98A9",", inner:1.51,arc:195,segments:32");
   }
   for (const sign of [-1,1]) {
     const side=sign<0?"Left":"Right";
     cylinder("cap"+side,1.47,.16,sign*1.61,"paint:#385675",", inner:0.43,arc:260");
     cylinder("bearing"+side,.43,.36,sign*1.63,"steel",", inner:0.14");
     cylinder("seal"+side,.31,.07,sign*1.83,"paint:#ED9448",", inner:0.14");
+    cylinder("race"+side,.44,.04,sign*1.82,"paint:#24374A",", inner:0.335");
   }
   const labels=["shaft","rotor","winding","stator","bearingRight"];
   labels.forEach((name,i)=>parts.set("tag"+i,'Label('+name+', "'+names[i]+'", {side:"'+["right","left","above","left","right"][i]+'",tone:"'+["sky","peach","lemon","mint","sky"][i]+'"})'));

@@ -6,7 +6,7 @@
  * is stuck.
  *
  *   line 1 ──▶ Sarvam ──▶ sound
- *   line 2 ──▶ Sarvam ──✗ fails or stays silent for 12 seconds
+ *   line 2 ──▶ Sarvam ──✗ fails or stays silent for 5 seconds
  *                       └─▶ Mac voice: line 2 again from its start ──▶ sound
  *   line 3 ──────────────▶ Mac voice, at once
  *   (a minute later, or new settings: Sarvam gets another try)
@@ -21,8 +21,8 @@ import type { MacVoice } from "./macVoice.ts";
 import type { TextToSpeech } from "./types.ts";
 
 /** After this long without sound, the Mac's voice takes over. Leaves room for slower free voices while staying under turn.ts's 15 s cap. */
-export const SILENCE_MS = 12_000;
-/** How long the backup stays before the chosen voice is tried again. Each try can cost 12 seconds. */
+export const SILENCE_MS = 5_000;
+/** How long the backup stays before the chosen voice is tried again. Each try can cost 5 seconds. */
 export const STAY_MS = 60_000;
 /** A short breath between half a line and the same line again: 0.3 s of silence at 24 kHz, 16 bits. */
 const BREATH = new Uint8Array(24_000 * 2 * 0.3);
@@ -51,10 +51,10 @@ export class VoiceBackup {
 
   /** The chosen voice, with the Mac's voice behind it. */
   behind(chosen: TextToSpeech): TextToSpeech {
-    return { service: chosen.service, speak: (text, signal) => this.speak(chosen, text, signal) };
+    return { service: chosen.service, speak: (text, signal, language) => this.speak(chosen, text, signal, language) };
   }
 
-  private async *speak(chosen: TextToSpeech, text: string, signal: AbortSignal): AsyncGenerator<Uint8Array> {
+  private async *speak(chosen: TextToSpeech, text: string, signal: AbortSignal, language?:string): AsyncGenerator<Uint8Array> {
     if (this.now() < this.until) {
       yield* this.mac.speak(text, signal);
       return;
@@ -63,10 +63,10 @@ export class VoiceBackup {
     let problem: unknown;
     try {
       const sound = withTimeLimit({
-        open: (stop) => chosen.speak(text, stop),
+        open: (stop) => chosen.speak(text, stop, language),
         signal,
         firstMs: SILENCE_MS,
-        gapMs: SILENCE_MS,
+        gapMs: 12_000,
         tooLate: new ServiceError(chosen.service, "unavailable"),
       });
       for await (const piece of sound) {

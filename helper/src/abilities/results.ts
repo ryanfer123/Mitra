@@ -221,7 +221,7 @@ function cardCall(n: number, item: Item): string {
     case "place":
       return `Place(${n}, ${str(item.title)}, ${str(item.address)}, ${item.metres === undefined ? "null" : str(distance(item.metres))}, ${num(item.walkMinutes)}, ${num(item.carMinutes)}, ${num(item.pin)})`;
     case "map":
-      return `Map(${n})`; // No title: the names are on the picture.
+      return `Map(${n}, ${str(item.title)})`; // Keep verified stop names visible if the snapshot is delayed.
     case "weather": {
       // Days are objects with bare keys, the way the drawing language writes objects.
       const days = item.days
