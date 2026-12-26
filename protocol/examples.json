@@ -22,6 +22,7 @@
     { "type": "turn.end", "turnId": "t1" },
     { "type": "turn.text", "turnId": "t3", "text": "27 inch" },
     { "type": "turn.card", "turnId": "t4" },
+    { "type": "history.local", "id": "pair-1", "turnId": "layout-2", "summary": "Swap sides", "text": "Moved Clock to the left." },
     { "type": "history.clear" },
     {
       "type": "turn.screen",

@@ -56,7 +56,7 @@ public enum Command: Equatable, Sendable {
              "read text from my copied image", "read text from my clipboard image", "read text from copied screenshot":
             self = .readImage
         default:
-            if text.hasPrefix("open ") { self = .open(String(text.dropFirst(5))) }
+            if let name = AppRequest.singleName(text) { self = .open(name.lowercased()) }
             else if text.hasSuffix(" kholo") { self = .open(String(text.dropLast(6))) }
             else { self = .unknown }
         }

@@ -10,7 +10,99 @@ import MitraCore
 
 @MainActor
 enum WindowMover {
-  static func arrange(_ moves: [WindowMove]) async -> ActionResult {
+  /// Capture both original frames before touching either window. A failed
+  /// split must not leave one app covering the other or start the timer.
+  static func arrangePair(_ urls: [URL], hiddenApps: () -> Set<String>) async -> ActionResult {
+    guard AXIsProcessTrusted() else { return ActionResult(.notAllowed, "Allow Accessibility for Mitra to move windows.") }
+    guard urls.count == 2, let screen = NSScreen.main else { return ActionResult(.failed, "Choose two apps.") }
+    let area = accessibilityRect(screen.visibleFrame, mainHeight: NSScreen.screens.first?.frame.height ?? screen.frame.height)
+    guard var targets = workspaceFrames(in: area) else { return ActionResult(.failed, "Couldn’t measure the screen.") }
+
+    var windows: [AXUIElement] = []
+    var originals: [CGRect] = []
+    var minimized: [Bool] = []
+    var names: [String] = []
+    for url in urls {
+      guard !Task.isCancelled else { return ActionResult(.refused) }
+      guard AppCatalog.permits(Bundle(url:url)?.bundleIdentifier, excluding:hiddenApps()),
+            let app = try? await NSWorkspace.shared.openApplication(at: url, configuration: .init()),
+            app.bundleURL?.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path,
+            let window = await frontWindow(of: app), let rect = bounds(window),
+            let hidden: Bool = value(window, kAXMinimizedAttribute) else {
+        return ActionResult(.failed, "Couldn’t access a window for \(url.deletingPathExtension().lastPathComponent).")
+      }
+      windows.append(window)
+      originals.append(rect)
+      minimized.append(hidden)
+      names.append(app.localizedName ?? url.deletingPathExtension().lastPathComponent)
+    }
+    guard !Task.isCancelled else { return ActionResult(.refused) }
+    guard urls.allSatisfy({ AppCatalog.permits(Bundle(url:$0)?.bundleIdentifier, excluding:hiddenApps()) }) else {
+      return ActionResult(.refused)
+    }
+    var placed = false
+    defer {
+      if !placed {
+        for i in windows.indices {
+          apply(originals[i], to: windows[i])
+          if minimized[i] { AXUIElementSetAttributeValue(windows[i], kAXMinimizedAttribute as CFString, kCFBooleanTrue) }
+        }
+      }
+    }
+    for window in windows {
+      AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+    }
+    for pass in 0..<2 {
+      for attempt in 0..<5 {
+        guard !Task.isCancelled else { return ActionResult(.refused) }
+        if attempt == 0 || attempt == 3 {
+          for i in windows.indices { apply(targets[i], to: windows[i]) }
+        }
+        try? await Task.sleep(for: .milliseconds(85))
+        guard !Task.isCancelled else { return ActionResult(.refused) }
+        let frames = windows.compactMap { bounds($0) }
+        guard frames.count == 2 else { continue }
+        if frames[0].maxX <= frames[1].minX + 1 && windows.indices.allSatisfy({ i in
+          let hidden: Bool? = value(windows[i], kAXMinimizedAttribute)
+          return hidden == false && windowFits(frames[i], target: targets[i])
+        }) {
+          // Show the real title areas only after both frames have settled,
+          // including any adjustment for an app's minimum window size.
+          for rect in frames {
+            await MitraPointer.shared.showWindow(rect)
+            guard !Task.isCancelled else { return ActionResult(.refused) }
+          }
+          guard windows.indices.allSatisfy({ i in
+            let hidden: Bool? = value(windows[i], kAXMinimizedAttribute)
+            return hidden == false && bounds(windows[i]) == frames[i]
+          }) else {
+            // Respect a manual move during the indication instead of fighting it.
+            placed = true
+            return ActionResult(.failed, "The windows changed during placement.")
+          }
+          placed = true
+          return ActionResult(.done, "Moved \(names[0]) to the left, \(names[1]) to the right.")
+        }
+      }
+      guard pass == 0, let adjusted = workspaceFrames(in: area, measured: windows.compactMap({ size(of: $0) })),
+            adjusted != targets else { break }
+      targets = adjusted
+    }
+    return ActionResult(.failed, "\(names[0]) and \(names[1]) couldn’t fit side by side on this display.")
+  }
+
+  private static func bounds(_ window: AXUIElement) -> CGRect? {
+    guard let point = point(of: window), let size = size(of: window) else { return nil }
+    return CGRect(origin: point, size: size)
+  }
+
+  private static func apply(_ rect: CGRect, to window: AXUIElement) {
+    set(window, position: rect.origin)
+    set(window, size: rect.size)
+    set(window, position: rect.origin)
+  }
+
+  static func arrange(_ moves: [WindowMove], hiddenApps: () -> Set<String>) async -> ActionResult {
     guard AXIsProcessTrusted() else {
       return ActionResult(
         .notAllowed, "Mitra isn't allowed to move windows yet. The user can allow it in System Settings, Privacy & Security, Accessibility.")
@@ -18,44 +110,62 @@ enum WindowMover {
     var done: [String] = []
     var problems: [String] = []
     for move in moves.prefix(4) {
-      guard let app = await runningOrOpened(move.app) else {
+      guard !Task.isCancelled else { return ActionResult(.refused) }
+      guard let app = await runningOrOpened(move.app, hiddenApps:hiddenApps) else {
         problems.append("\(move.app.prefix(60)) wasn't found")
         continue
       }
+      guard AppCatalog.permits(app.bundleIdentifier, excluding:hiddenApps()) else { return ActionResult(.refused) }
       let name = app.localizedName ?? move.app
       guard let window = await frontWindow(of: app) else {
         problems.append("\(name) has no window to move")
         continue
       }
+      guard !Task.isCancelled, !app.isTerminated else { return ActionResult(.refused) }
       if move.spot == .minimize {
         AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
-        done.append("\(name) minimised")
+        if let minimized: Bool = value(window, kAXMinimizedAttribute), minimized {
+          done.append("\(name) minimised")
+        } else { problems.append("Couldn’t minimize \(name)") }
         continue
       }
-      guard let screen = screen(of: window), let target = frame(for: move.spot, in: screen.visibleFrame) else { continue }
+      guard let screen = screen(of: window),
+            let target = frame(for: move.spot, in: screen.visibleFrame) else {
+        problems.append("Couldn’t find a display for \(name)"); continue
+      }
       let mainHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
       let wanted = accessibilityRect(target, mainHeight: mainHeight)
       AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
-      // Position, then size, then position again: a window that can't shrink yet first has to move
-      // somewhere it fits.
-      set(window, position: wanted.origin)
-      set(window, size: wanted.size)
-      set(window, position: wanted.origin)
-      if let now = size(of: window), now.width > wanted.width + 2 || now.height > wanted.height + 2 {
-        problems.append("\(name) can't be made that small, so it kept a larger size")
+      var verified = false
+      for attempt in 0..<5 {
+        guard !Task.isCancelled else { return ActionResult(.refused) }
+        if attempt == 0 || attempt == 3 {
+          apply(wanted, to: window)
+        }
+        try? await Task.sleep(for: .milliseconds(85))
+        if let point = point(of: window), let size = size(of: window),
+           let minimized: Bool = value(window, kAXMinimizedAttribute), !minimized,
+           windowFits(CGRect(origin: point, size: size), target: wanted) {
+          verified = true; break
+        }
       }
+      guard verified else {
+        problems.append("\(name) didn’t fit the requested area"); continue
+      }
+      if let rect = bounds(window) { await MitraPointer.shared.showWindow(rect) }
       done.append("\(name) \(words(for: move.spot))")
     }
-    if done.isEmpty { return ActionResult(.notFound, problems.joined(separator: ". ") + ".") }
-    let extra = problems.isEmpty ? "" : " But \(problems.joined(separator: ", "))."
-    return ActionResult(.done, "Moved \(done.joined(separator: ", ")).\(extra)")
+    let moved = done.isEmpty ? "" : "Moved " + done.joined(separator: ", ") + "."
+    if problems.isEmpty { return ActionResult(.done, moved) }
+    return ActionResult(.failed, ([moved] + problems).filter { !$0.isEmpty }.joined(separator: " "))
   }
 
-  private static func runningOrOpened(_ spoken: String) async -> NSRunningApplication? {
+  private static func runningOrOpened(_ spoken: String, hiddenApps: () -> Set<String>) async -> NSRunningApplication? {
     if case .found(let app) = AppControl.findRunning(spoken) { return app }
-    guard case .found(let url) = AppControl.findInstalled(spoken) else { return nil }
-    _ = await AppControl.open(url)
+    guard case .found(let url) = AppControl.findInstalled(spoken, in:await AppControl.installed()) else { return nil }
+    guard await AppControl.open(url, excluding:hiddenApps()).status == .done else { return nil }
     for _ in 0..<25 {
+      if Task.isCancelled { return nil }
       if case .found(let app) = AppControl.findRunning(spoken) { return app }
       try? await Task.sleep(for: .milliseconds(200))
     }
@@ -66,6 +176,7 @@ enum WindowMover {
   private static func frontWindow(of app: NSRunningApplication) async -> AXUIElement? {
     let element = AXUIElementCreateApplication(app.processIdentifier)
     for _ in 0..<25 {
+      if Task.isCancelled { return nil }
       if let window: AXUIElement = value(element, kAXFocusedWindowAttribute) { return window }
       if let window: AXUIElement = value(element, kAXMainWindowAttribute) { return window }
       if let windows: [AXUIElement] = value(element, kAXWindowsAttribute), let first = windows.first { return first }

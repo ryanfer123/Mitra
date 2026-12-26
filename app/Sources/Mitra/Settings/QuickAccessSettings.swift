@@ -7,7 +7,6 @@ extension QuickAction {
         case .folder: ("Scan folder", "folder", "Compare sizes and reveal files in Finder")
         case .capture: ("Capture text", "text.viewfinder", "Drag to select text. Recognition stays on your Mac.")
         case .clipboard: ("Read clipboard", "list.clipboard", "Read copied text aloud and review it on this Mac")
-        case .mac: ("Cowork", "square.grid.2x2", "Choose a task")
         case .document: ("Read a document", "doc.viewfinder", "Choose a document for Sarvam to read")
         case .timer: ("Focus timer", "timer", "Choose a duration or manage your timer")
         case .downloads: ("Scan Downloads", "arrow.down.circle", "Compare file sizes in Downloads")
@@ -76,18 +75,24 @@ struct QuickAccessPreview: View {
         HStack(spacing: 0) {
             ForEach(shortcuts.actions, id: \.self) { action in
                 QuickAccessLabel(action: action)
-                if action == .timer || action == .mac {
+                if action == .timer {
                     Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.white.opacity(0.8))
                 }
                 Spacer(minLength: 2)
             }
-            HStack(spacing: 4) {
-                Label("More", systemImage: "ellipsis.circle")
-                Image(systemName: "chevron.down").font(.caption2)
-            }
-            .font(.system(size: 12, weight: .semibold)).foregroundStyle(MitraMark.accent)
+            CoworkLabel()
         }
         .padding(.horizontal, 1).frame(width: 560, height: 36)
         .accessibilityHidden(true)
+    }
+}
+
+struct CoworkLabel: View {
+    var highlighted = false
+    var body: some View {
+        Label("Cowork", systemImage: "waveform.and.mic")
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(highlighted ? .white : MitraMark.accent)
+            .frame(height: 32).contentShape(Rectangle())
     }
 }

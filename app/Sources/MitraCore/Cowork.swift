@@ -1,33 +1,36 @@
-/// Cowork drafts normal requests. Only submitting the draft starts the existing approval flow.
-public enum CoworkTask: String, CaseIterable, Sendable {
-  case mac, reminder, trip, visual, explain
+import Foundation
 
-  public var prompt: String {
-    switch self {
-    case .mac: "Use my Mac to "
-    case .reminder: "Remind me to review my notes tomorrow at 9 am."
-    case .trip: "Plan two days in Mumbai. Show me the stops on a map."
-    case .visual: "Draw a 3D electric motor"
-    case .explain: "Explain visually how a rainbow forms"
-    }
+/// Only a direct request can reach Accessibility. Ordinary questions and tasks
+/// continue through Mitra's regular tools, even when addressed to Cowork.
+public enum Cowork {
+  public static func task(_ raw: String) -> String {
+    let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard text.count <= 500, let prefix = text.range(
+      of: #"^(?:please\s+)?co[ -]?work(?:\s+mode)?[,:.?!]?\s+"#,
+      options: [.regularExpression, .caseInsensitive]) else { return text }
+    return String(text[prefix.upperBound...])
   }
 
-  public static let key = "Mitra.coworkTasks"
-  public static var defaults: String { allCases.map(\.rawValue).joined(separator: ",") }
-
-  public static func enabled(in selection: String) -> [Self] {
-    let names = Set(selection.split(separator: ",").map(String.init))
-    let result = allCases.filter { names.contains($0.rawValue) }
-    return result.isEmpty ? allCases : result
-  }
-
-  public static func toggling(_ task: Self, in selection: String) -> String {
-    var active = Set(enabled(in: selection))
-    if active.contains(task) {
-      if active.count > 1 { active.remove(task) }
-    } else {
-      active.insert(task)
+  // Keep these direct voice intents aligned with isMacUtility in the helper.
+  // Recheck on the Mac before granting access to any controls.
+  static func macGoal(_ text: String, addressed: Bool) -> String? {
+    let words = text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+      .trimmingCharacters(in: CharacterSet(charactersIn: ".!?"))
+      .replacingOccurrences(of: #"^(?:(?:can|could|would) you (?:please )?|please )| please$"#, with: "", options: .regularExpression)
+    if words.wholeMatch(of: /(?:open|show|bring up|switch to)(?: me)? (?:the )?stop ?watch(?: (?:in|on) (?:the )?clock(?: app)?)?/) != nil {
+      return "Open Clock and show the stopwatch."
     }
-    return allCases.filter(active.contains).map(\.rawValue).joined(separator: ",")
+    if let (app, task) = AppRequest.destination(text), MacPlan.apps[app] != nil,
+       words.firstMatch(of: /\b(?:don't|don’t|do not|never|instead of|without)\b/) == nil,
+       (words.contains(" my ") || !words.contains(" " + app.lowercased() + " ")) {
+      return "Open " + app + " and " + task
+    }
+    // A plain app launch already has a fast path that needs no screen controls.
+    if !addressed, words.wholeMatch(of: /open (?:calculator|clock|maps|notes|reminders|calendar|textedit)/) != nil {
+      return nil
+    }
+    guard words.firstMatch(of: /^(?:open|launch|switch to|go to|bring up) (?:the )?(?:calculator|clock|maps|notes|reminders|calendar|textedit)(?: app)?(?:$|,? (?:and|then|to|in|on|at) .+)/) != nil,
+          words.firstMatch(of: /\b(?:don't|don’t|do not|never|instead of|without)\b/) == nil else { return nil }
+    return text
   }
 }

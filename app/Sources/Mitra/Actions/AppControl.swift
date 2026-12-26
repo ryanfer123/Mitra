@@ -17,26 +17,54 @@ enum Found<Thing> {
 enum AppControl {
   // ---- apps ----
 
-  /// An installed app by its spoken name: exact first, then "starts with", then "contains".
-  /// Two equally good matches give both names, so the AI can ask which.
-  static func findInstalled(_ spoken: String) -> Found<URL> {
-    let wanted = simplified(spoken)
-    guard !wanted.isEmpty else { return .missing(ActionResult(.notFound, "Say which app.")) }
-    let apps = installedApps()
-    for rule in rules(wanted) {
-      let found = apps.filter { rule(simplified($0.deletingPathExtension().lastPathComponent)) }
-      if found.count == 1 { return .found(found[0]) }
-      if found.count > 1 {
-        let names = found.prefix(4).map { $0.deletingPathExtension().lastPathComponent }
-        return .missing(ActionResult(.notFound, "Several apps match: \(names.joined(separator: ", ")). Ask which one."))
-      }
+  /// Resolve the whole request before launching any app. Scan away from the UI
+  /// thread so a sleeping external disk cannot freeze the notch.
+  static func installed() async -> [URL] {
+    let running = NSWorkspace.shared.runningApplications.compactMap { $0.activationPolicy == .regular ? $0.bundleURL : nil }
+    let found = await scan()
+    return found + running.filter { !found.contains($0) && $0.pathExtension == "app" }
+  }
+
+  @concurrent private static func scan() async -> [URL] {
+    let fm = FileManager.default
+    var roots = ["/System/Applications","/Applications","/System/Library/CoreServices/Applications","/System/Cryptexes/App/System/Applications"].map { URL(filePath:$0) }
+    roots.append(fm.homeDirectoryForCurrentUser.appending(path:"Applications"))
+    let mounts = fm.mountedVolumeURLs(includingResourceValuesForKeys:[.volumeIsLocalKey,.volumeIsReadOnlyKey],options:.skipHiddenVolumes) ?? []
+    for volume in mounts where volume.path.hasPrefix("/Volumes/") {
+      guard let flags = try? volume.resourceValues(forKeys:[.volumeIsLocalKey,.volumeIsReadOnlyKey]),
+            flags.volumeIsLocal == true, flags.volumeIsReadOnly == false else { continue }
+      roots.append(volume.appending(path:"Applications"))
     }
-    return .missing(ActionResult(.notFound, "No app called \"\(spoken.prefix(60))\" is installed."))
+    return AppCatalog.bundles(in:roots)
+  }
+
+  static func findInstalled(_ spoken: String, in urls:[URL]) -> Found<URL> {
+    let wanted = AppCatalog.canonical(spoken)
+    let known = MacPlan.apps.merging(["Mail":"com.apple.mail", "Finder":"com.apple.finder", "Safari":"com.apple.Safari"]) { a,_ in a }
+    if let id = known.first(where:{ AppCatalog.key($0.key) == wanted })?.value,
+       let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier:id),
+       url.path.hasPrefix("/System/") || url.path.hasPrefix("/Applications/") { return .found(url) }
+    let candidates = AppCatalog.candidates(spoken,among:urls)
+    let matches = Set(candidates.map { $0.resolvingSymlinksInPath().path }).compactMap { path -> URL? in
+      let url = URL(filePath:path)
+      guard let bundle = Bundle(url:url), bundle.executableURL != nil, bundle.bundleIdentifier != nil else { return nil }
+      return url
+    }
+    if matches.count == 1 { return .found(matches[0]) }
+    if matches.count > 1 {
+      let ids = Set(matches.compactMap { Bundle(url:$0)?.bundleIdentifier })
+      if ids.count == 1, let id = ids.first,
+         let preferred = NSWorkspace.shared.urlForApplication(withBundleIdentifier:id)?.resolvingSymlinksInPath(),
+         matches.contains(where:{ $0.path == preferred.path }) { return .found(preferred) }
+      return .missing(ActionResult(.notFound,"Multiple copies found. Open the one you want in Finder."))
+    }
+    return .missing(ActionResult(.notFound,"I couldn’t find that app. Try its name in Finder."))
   }
 
   /// A running app with a window in the Dock, by its spoken name.
   static func findRunning(_ spoken: String) -> Found<NSRunningApplication> {
-    let wanted = simplified(spoken)
+    let wanted = AppCatalog.canonical(spoken)
+    guard !wanted.isEmpty else { return .missing(ActionResult(.notFound)) }
     let running = NSWorkspace.shared.runningApplications.filter {
       $0.activationPolicy == .regular && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
     }
@@ -51,7 +79,10 @@ enum AppControl {
     return .missing(ActionResult(.notFound, "\(spoken.prefix(60)) isn't open."))
   }
 
-  static func open(_ app: URL) async -> ActionResult {
+  static func open(_ app: URL, excluding hidden: Set<String>) async -> ActionResult {
+    guard AppCatalog.permits(Bundle(url:app)?.bundleIdentifier, excluding:hidden) else {
+      return ActionResult(.refused, "Check your hidden apps in Settings.")
+    }
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.activates = true
     do {
@@ -134,19 +165,6 @@ enum AppControl {
   }
 
   // ---- finding apps ----
-
-  private static func installedApps() -> [URL] {
-    let files = FileManager.default
-    let folders = [
-      "/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
-      files.homeDirectoryForCurrentUser.appending(path: "Applications").path,
-    ]
-    var seen = Set<String>()
-    return folders.flatMap { folder -> [URL] in
-      let names = (try? files.contentsOfDirectory(atPath: folder)) ?? []
-      return names.filter { $0.hasSuffix(".app") }.map { URL(filePath: folder).appending(path: $0) }
-    }.filter { seen.insert($0.lastPathComponent.lowercased()).inserted }
-  }
 
   /// Exact first, then "starts with", then "contains". A name too short to mean much only matches exactly.
   private static func rules(_ wanted: String) -> [(String) -> Bool] {

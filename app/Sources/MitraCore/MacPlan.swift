@@ -39,9 +39,25 @@ public struct MacPlan: Sendable {
       value.unicodeScalars.allSatisfy { !$0.properties.isBidiControl && !CharacterSet.controlCharacters.contains($0) }
   }
   public let goal: String
+  /// Only constrain an exact navigation request. Never start a timer as a side
+  /// effect of asking to see its tab.
+  public var clockTab: String? {
+    let words = goal.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+      .trimmingCharacters(in: CharacterSet(charactersIn: ".!?"))
+    guard let match = words.wholeMatch(of: /(?:please )?(?:open|launch|go to|switch to) (?:the )?clock(?: app)?,? (?:and |then |and then )?(?:show|select|open|go to|switch to)(?: me)? (?:the )?(stop ?watch|alarms|timers|world clock)(?: tab)?/) else { return nil }
+    return match.1 == "stop watch" ? "Stopwatch" : String(match.1).capitalized
+  }
   public private(set) var completed: [Step] = []
   public init(goal: String) { self.goal = goal }
   public mutating func record(_ step: Step) { completed.append(step) }
+
+  /// Continuation of an already approved Clock launch. No additional
+  /// action can be inferred from a general request or a different view.
+  public func approvedClockSelection(choices: [Choice]) -> Step? {
+    guard completed.map(\.choice) == [.init(.open,"Clock")], let tab = clockTab,
+          ClockNavigation(rawValue:tab) != nil, choices == [.init(.press,tab)] else { return nil }
+    return Step(app:"Clock",choice:choices[0],text:nil)
+  }
 
   private struct Input: Encodable {
     let goal: String
@@ -100,6 +116,13 @@ public struct MacPlan: Sendable {
     } else if pick.text != nil { throw Issue.invalid }
     let action = Step(app:app,choice:choice,text:pick.text)
     guard completed.last != action else { throw Issue.repeated }
+    if let tab = clockTab {
+      // Only this exact pair of actions can share one approval.
+      let opened = Choice(.open,"Clock")
+      guard completed.isEmpty || (completed.map(\.choice) == [opened] && app == "Clock") else { throw Issue.invalid }
+      let expected = app == "Clock" ? Choice(.press,tab) : opened
+      guard choice == expected else { throw Issue.invalid }
+    }
     return .perform(pick.index,action)
   }
 }

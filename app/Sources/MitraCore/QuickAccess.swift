@@ -1,5 +1,5 @@
 public enum QuickAction: String, CaseIterable, Sendable {
-    case folder, capture, clipboard, mac, document, timer, downloads, image, window, screen, translate, guide, weather
+    case folder, capture, clipboard, document, timer, downloads, image, window, screen, translate, guide, weather
 }
 
 /// Persist all three positions together so the launcher never observes a half-finished swap.
@@ -10,7 +10,12 @@ public struct QuickAccess: RawRepresentable, Equatable, Sendable {
     public init() {}
 
     public init?(rawValue: String) {
-        let ids = rawValue.components(separatedBy: ",")
+        var ids = rawValue.components(separatedBy: ",")
+        // Older layouts could pin Cowork. Keep the other slots in their original order.
+        if let slot = ids.firstIndex(of: "mac"),
+           let replacement = actions.first(where: { !ids.contains($0.rawValue) }) {
+            ids[slot] = replacement.rawValue
+        }
         let parsed = ids.compactMap(QuickAction.init(rawValue:))
         guard ids.count == actions.count, Set(parsed).count == actions.count else { return nil }
         actions = parsed

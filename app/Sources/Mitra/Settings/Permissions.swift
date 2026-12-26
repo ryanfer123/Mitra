@@ -23,7 +23,8 @@ final class Permissions {
     let mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     // Set only what changed, so the window isn't drawn again every second.
     if microphone != mic { microphone = mic }
-    if accessibility != AXIsProcessTrusted() { accessibility.toggle() }
+    let trusted = AXIsProcessTrusted()
+    if accessibility != trusted { accessibility = trusted }
     let preflight = ScreenCapturer.isAllowed
     if screenRecording != preflight {
       screenRecording = preflight
@@ -55,7 +56,20 @@ final class Permissions {
     }
   }
 
-  func openAccessibility() { open("Privacy_Accessibility") }
+  func openAccessibility() {
+    Self.requestAccessibility()
+    refresh()
+  }
+
+  /// Have the running app identify itself to macOS before opening the permission list.
+  static func requestAccessibility() {
+    guard !AXIsProcessTrusted() else { return }
+    let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+    _ = AXIsProcessTrustedWithOptions(options)
+    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+      NSWorkspace.shared.open(url)
+    }
+  }
   func openScreenRecording() { open("Privacy_ScreenCapture") }
 
   private func open(_ pane: String) {

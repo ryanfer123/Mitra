@@ -15,6 +15,7 @@ import MitraCore
 @MainActor
 final class ActionRunner {
   let typer = TextTyper()
+  var hiddenApps: () -> Set<String> = { [] }
   /// What became of a card: a short summary such as "Quit Docker", how it ended, and what it printed.
   var onOutcome: (String, CardOutcome, String?) -> Void = { _, _, _ in }
 
@@ -32,6 +33,7 @@ final class ActionRunner {
   func escape() { cards.dismiss() }
 
   /// A card is on screen.
+  var review: MacTaskView? { cards.review }
   var hasCard: Bool { cards.isShowing }
   /// A card appeared or went.
   var onCardsChanged: @MainActor () -> Void {
@@ -50,17 +52,20 @@ final class ActionRunner {
     switch action {
     case .type(let text): return await type(text)
     case .openApp(let name):
-      switch AppControl.findInstalled(name) {
-      case .found(let app): return await AppControl.open(app)
+      let catalog = await AppControl.installed()
+      guard cancelled.remove(id) == nil, !Task.isCancelled else { return ActionResult(.refused) }
+      switch AppControl.findInstalled(name, in:catalog) {
+      case .found(let app): return await AppControl.open(app, excluding:hiddenApps())
       case .missing(let why): return why
       }
     case .quitApp(let name):
       switch AppControl.findRunning(name) {
       case .missing(let why): return why
       case .found(let app):
+        guard AppCatalog.permits(app.bundleIdentifier, excluding:hiddenApps()) else { return ActionResult(.refused) }
         let shown = app.localizedName ?? name
         return askFirst(id: id, .quitApp(name: shown), summary: "Quit \(shown)") {
-          AppControl.quit(app) ? .done : .failed
+          AppCatalog.permits(app.bundleIdentifier, excluding:self.hiddenApps()) && AppControl.quit(app) ? .done : .failed
         }
       }
     case .openSite(let raw, _):
@@ -72,13 +77,13 @@ final class ActionRunner {
     case .playTrack(let trackId, let title): return await AppControl.play(trackId: trackId, title: title)
     case .music(let command): return await AppControl.music(command)
     case .volume(let percent): return await AppControl.setVolume(percent)
-    case .windows(let moves): return await WindowMover.arrange(moves)
+    case .windows(let moves): return await WindowMover.arrange(moves, hiddenApps:hiddenApps)
     case .widgets(let change): return changeWidgets(change)
     case .reminder, .event, .meeting, .note, .mailDraft:
       switch PlannerReview.prepare(action) {
       case .failure(let issue): return ActionResult(.refused, issue.reason)
       case .success(let review):
-        return askFirst(id: id, review.approval, summary: review.summary) { [weak self] in
+        return askFirst(id: id, review.approval, summary: review.summary, inNotch:true) { [weak self] in
           guard let self else { return (.cancelled, nil) }
           switch await self.planner.apply(review) {
           case .failure(let problem): return (.failed, problem.result.text)
@@ -175,12 +180,12 @@ final class ActionRunner {
   }
 
   /// Show this card, and do `work` only after the user's click. What it printed goes with the outcome.
-  private func askFirst(id: String, _ ask: Ask, summary: String, work: @escaping @MainActor () async -> (CardOutcome, String?)) -> ActionResult {
+  private func askFirst(id: String, _ ask: Ask, summary: String, inNotch: Bool = false, work: @escaping @MainActor () async -> (CardOutcome, String?)) -> ActionResult {
     // Preparing (compiling a script, reading every tab) can take a while. If the helper cancelled
     // the action meanwhile (the user pressed Esc or spoke again), no card may appear for it.
     if cancelled.remove(id) != nil { return ActionResult(.refused, "It was cancelled.") }
     guard !cards.isBusy else { return ActionResult(.refused, "Something else is waiting for a click.") }
-    cards.ask(ask) { [weak self] answer in
+    cards.ask(ask,inNotch:inNotch) { [weak self] answer in
       switch answer {
       case true?:
         Task { @MainActor in

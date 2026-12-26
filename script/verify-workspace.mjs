@@ -1,0 +1,88 @@
+// Exercise the shipping helper in a temporary profile. No Mac actions or model calls.
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+
+const home = mkdtempSync(join(tmpdir(), "mitra-workspace-"));
+const app = join(process.argv[2], "Contents");
+const prompts = [
+  "Open IINA and VS Code",
+  "Put them side by side",
+  "Swap sides",
+  "Replace the left app with Clock",
+  "Open VS Code and Clock side by side and start a 25-minute focus timer.",
+  "Open VS Code and show About",
+  "Open IINA and show About",
+  "Put PDFgear and VS Code side by side",
+  "Arrange Clock and VS Code side-by-side and focus for 25 minutes",
+  "Pause focus",
+  "Resume focus",
+  "Stop focus",
+];
+
+async function check(restart) {
+  const child = spawn(join(app, "Helpers/node"), [join(app, "Resources/helper/src/main.mjs")], {
+    cwd: home,
+    env: {
+      HOME: home, PATH: "/usr/bin:/bin", MITRA_HISTORY_DIR: join(home, "history"),
+      MITRA_MEMORY_DIR: join(home, "memory"), MITRA_JOBS_DIR: join(home, "jobs"),
+    },
+  });
+  const closed = once(child, "close");
+  child.stderr.resume();
+  const send = message => child.stdin.write(JSON.stringify(message) + "\n");
+  const timeout = setTimeout(() => child.kill(), 20000);
+  let n = 0, initialized = false, routed = false;
+  const ask = () => send({ type: "turn.text", turnId: String(n), text: prompts[n] });
+  try {
+    for await (const line of createInterface({ input: child.stdout })) {
+      const msg = JSON.parse(line);
+      if (msg.type === "ready") {
+        send({ type: "configure", keys: {}, model: "sarvam-105b-conversations", voiceId: "", region: "IN", learn: false });
+        if (!restart) {
+          for (const [i, summary] of prompts.slice(0, 4).entries()) {
+            send({ type: "history.local", turnId: "w" + i, id: "pair", summary, text: "Fixture " + i });
+          }
+        }
+      }
+      if (msg.type === "history" && msg.entries.length === 4 && !initialized) {
+        assert.deepEqual(msg.entries.map(v => v.threadId), Array(4).fill("pair"));
+        assert.deepEqual(msg.entries.map(v => v.question), prompts.slice(0, 4).reverse());
+        initialized = true;
+        if (restart) break;
+        ask();
+      }
+      if (msg.type === "turn.localTool") {
+        assert.equal(msg.turnId, String(n));
+        assert.equal(msg.text, prompts[n]);
+        assert.equal(routed, false);
+        routed = true;
+      }
+      if (msg.type === "turn.done") {
+        assert.ok(routed);
+        routed = false;
+        if (++n === prompts.length) break;
+        ask();
+      }
+      if (msg.type === "turn.failed") throw new Error("Local routing failed for " + prompts[n]);
+    }
+    assert.ok(initialized, "History missing");
+    if (!restart) assert.equal(n, prompts.length);
+  } finally {
+    clearTimeout(timeout);
+    child.kill();
+    await closed;
+  }
+}
+
+try {
+  await check(false);
+  await check(true);
+  console.log("Verified packaged command routing and history grouping across restarts.");
+} finally {
+  rmSync(home, { recursive: true, force: true });
+}

@@ -7,14 +7,14 @@
 </p>
 <p align="center">
   <a href="https://mitra-mac.vercel.app/#demo"><strong>Watch the demo</strong></a>
-  <a href="https://github.com/ryanfer123/Mitra/releases/tag/v0.5.3"><strong>Download 0.5.3 for Apple silicon</strong></a>
-  <a href="docs/releases/0.5.3.md">Release notes</a>
+  <a href="https://github.com/ryanfer123/Mitra/releases/tag/v0.6.0"><strong>Download 0.6.0 for Apple silicon</strong></a>
+  <a href="docs/releases/0.6.0.md">Release notes</a>
   <a href="#mitra-cloud">Mitra Cloud</a>
   <a href="#development">Build from source</a>
 </p>
 
 <p align="center">
-  <img src="docs/images/mitra-home.png" width="760" alt="Mitra launcher with a question field, microphone, folder scan, text capture, clipboard and More menu">
+  <img src="docs/images/mitra-home.png" width="760" alt="Mitra launcher with a question field, microphone, folder scan, text capture, clipboard and Cowork">
 </p>
 
 ## Try Mitra
@@ -25,9 +25,9 @@ Mitra is an **Open Initiative** project for the Sarvam Year-End Hackathon. It br
 
 **Apple silicon with macOS 26 or later**
 
-1. [**Download the 0.5.3 DMG**](https://github.com/ryanfer123/Mitra/releases/download/v0.5.3/Mitra-0.5.3-macOS-arm64.dmg), drag Mitra into Applications and open it. The installer includes Node.
+1. [**Download the 0.6.0 DMG**](https://github.com/ryanfer123/Mitra/releases/download/v0.6.0/Mitra-0.6.0-macOS-arm64.dmg), drag Mitra into Applications and open it. The installer includes Node.
 2. Practice **Option + Space**, then hold **Control + Option** and release. Practice leaves the microphone off. Choose an offline lesson in English or Hindi, type a question, scan a folder or capture text. To repeat the tour, open **Settings → Practice shortcuts**.
-3. For online questions, voice conversations and follow-up edits, [connect Sarvam](#direct-sarvam-and-privacy). [Mitra Cloud](#mitra-cloud) also offers text answers for approved accounts.
+3. For online questions, voice conversations and draft revisions, [connect Sarvam](#direct-sarvam-and-privacy). [Mitra Cloud](#mitra-cloud) also offers text answers for approved accounts.
 
 <p align="center">
   <img src="docs/images/mitra-welcome.png" width="47%" alt="Practice pressing Option and Space on the first launch">
@@ -60,9 +60,9 @@ With [direct Sarvam](#direct-sarvam-and-privacy), hold **Control + Option** for 
 
 **Which stage of the water cycle forms clouds?** [Try it in English](https://mitra-mac.vercel.app/?example=cycle#examples) or [open the Hindi lesson](https://mitra-mac.vercel.app/?example=cycle&lesson=hi#examples). The website and Mac app use the [same quiz](panel/src/waterCycle.ts). The first three steps below work on the Mac without an account.
 
-1. Press **⌥ Space** and choose **Water cycle**. Select a stage or click its number on the diagram.
+1. Press **⌥ Space** and ask “Show the water cycle”. Select a stage or click its number on the diagram.
 2. Click **Test yourself**. Try **Evaporation**, then **Condensation**. The first answer gives a hint and the second explains why clouds form. Choose **Next question** to continue the four-question quiz.
-3. Open **More → Language and lessons → जल चक्र हिन्दी में** to hear and read the same lesson in Hindi. Offline speech uses a voice installed on your Mac.
+3. Ask “Show the water cycle in Hindi” to hear and read the same lesson in Hindi. Offline speech uses a voice installed on your Mac.
 4. With [direct Sarvam](#direct-sarvam-and-privacy) enabled, ask **“Translate Water vapour cools into Hindi.”** Choose **Hide translation**, say the phrase, then reveal it to check your recall.
 
 | Explore a stage | Check your understanding in Hindi |
@@ -119,7 +119,7 @@ Try these prompts in a direct Sarvam session.
 
 ### Practice a translation
 
-Choose **More → Language and lessons → Translate a phrase…**, edit the example and press **Return**. The phrase card lets you hide the answer and check your pronunciation against the spoken translation.
+Type “Translate Where is the nearest metro station? into Hindi” and press **Return**. The phrase card lets you hide the answer and check your pronunciation against the spoken translation.
 
 <p align="center"><img src="docs/images/translation.png" width="460" alt="English and Hindi versions of a question about the nearest station, with a recall control"></p>
 
@@ -131,7 +131,7 @@ Open **Settings → Voice**. Search for a speaker or style. Click the play butto
 
 ## Explore in 3D
 
-Choose **More → 3D models → Earth and Moon**. Drag to rotate, scroll to zoom and choose **हिन्दी** to switch the explanation. Select a label to highlight it and use the arrow keys to move between parts. The six built-in 3D lessons cover Saturn, Earth and Moon, an electric motor, water, methane and carbon dioxide. They work offline with the voices installed on your Mac.
+Ask “Show the Moon orbiting Earth in 3D”. Drag to rotate, scroll to zoom and choose **हिन्दी** to switch the explanation. Select a label to highlight it and use the arrow keys to move between parts. The six built-in 3D lessons cover Saturn, Earth and Moon, an electric motor, water, methane and carbon dioxide. They work offline with the voices installed on your Mac.
 
 | Electric motor | Water in Hindi | Earth and Moon |
 | :---: | :---: | :---: |
@@ -144,30 +144,70 @@ Double-click a handle to arrange related visuals, or use the split rectangle to 
 
 Open **Settings → Dashboard**. Drag the preview to move the open dashboard, or set its horizontal position and distance from the top. **Reset position** restores the fit reported by macOS. The opening area stays at the camera or the top edge of an external display.
 
-Choose three shortcuts under **Quick access**. Picking a shortcut twice swaps its position. Tools you replace stay in **More**.
+Choose three shortcuts under **Quick access**. Picking a shortcut twice swaps its position.
 
-**More → Cowork** starts an editable request for a Mac action, reminder, trip, visual or explanation. Choose visible tasks in **Settings → Cowork**. Hiding a shortcut changes the menu only. Press Return to submit a request.
+Click **Cowork**, say what you want, then click **Stop**. You can also type the request or hold **Control + Option** and speak. Mitra routes the request automatically. [Explore examples on the website](https://mitra-mac.vercel.app/#examples).
+
+| Try saying | What to expect |
+| --- | --- |
+| “Open Calculator and Clock side by side.” | Mitra checks both apps before opening the windows. Some apps have a minimum width. |
+| “Open Calendar and schedule a design review on January 5 at 3 pm in Studio B. Remind me 25 minutes before.” | Review one Calendar event and one reminder together. Choose Cancel to test without saving. |
+| “Open Notes and write a packing list for a two-day hike in the rain.” | Review the title and text before creating the note. |
+| “Open Mail and draft a thank-you email. Leave the recipient blank.” | Review the draft. You decide whether to send it in Mail. |
+| “Show me the stopwatch.” | Open the Stopwatch tab in Clock and leave the timer untouched. |
+
+### Arrange two apps
+
+1. Ask “Open VS Code and Clock side by side and start a 25-minute focus timer.” You can substitute two installed apps. Mitra starts the timer after checking both window positions.
+2. Say “Swap sides” or “Replace the right app with Calculator.” Mitra leaves the replaced app open.
+3. Say “Stop focus” to end the timer. Expand the original request in **Recent conversations** to review the changes.
+
+The window pair expires after five minutes without a layout change. **New chat** clears it immediately. If one window needs more than half the screen, Mitra tries an uneven split. When both windows cannot fit, it attempts to restore their original positions and skips the timer. [Try the browser preview](https://mitra-mac.vercel.app/?example=workspace#examples).
+
+<p align="center">
+  <img src="docs/images/mitra-focus.png" width="640" alt="Paused focus timer with Resume and End focus in the notch dashboard">
+</p>
+
+### Follow up on a request
+
+Long requests wrap as you type. Press **Shift + Return** for a new line and **Return** to ask. The field grows to six lines, then scrolls.
+
+To try a correction, cancel the design review preview and say “Actually move it to 4:30 pm and keep the same reminder.” Check for Studio B and a 4:05 pm reminder. Expand the original question under **Recent conversations** to see both turns. **New chat** resets the context. Corrections prepare a fresh preview and leave saved events unchanged.
+
+App lookup checks standard Applications folders, local drives and running apps. Try a full app name if a shortcut fails. In-app control depends on the menus and controls each app exposes to macOS. Standard menu requests such as “Open Calculator and show About” can work without sending a screenshot. The general control planner supports Calendar, Calculator, Clock, Maps, Notes, Reminders and TextEdit.
 
 <p align="center">
   <img src="docs/images/mitra-dashboard.png" width="49%" alt="Drag the dashboard preview or change the three quick access buttons">
-  <img src="docs/images/mitra-cowork.png" width="49%" alt="Choose which tasks appear in Cowork">
+  <img src="docs/images/mitra-cowork.png" width="49%" alt="Choose how Mitra asks for approval before controlling Mac apps">
 </p>
+
+**Cowork** is Mitra’s task shortcut. Typed window layouts and supported menu commands run locally using macOS Accessibility. For guided tasks in supported system apps, Mitra asks Sarvam to plan the next step.
 
 ## Mac controls
 
-Mac controls are experimental. Start with the default permission level and check the result after each step.
+Mac controls are experimental. Review the action in the same panel that opens when you hover over the notch. The panel stays open when you move the pointer away. A blue pointer labelled Mitra marks supported buttons, menu items and fields before selection. After placing a pair, it points to each window in turn. Your own pointer stays under your control. If an app supplies no position, Mitra skips the marker.
 
-1. In **Settings → Permissions**, leave **Ask for approval** selected. Enable Accessibility for the copy of Mitra you are running and connect Sarvam under **Accounts**.
-2. Choose **More → Cowork → Use my Mac** and complete the request, or say **“Use my Mac to open Clock and show the stopwatch.”**
-3. Review what will be shared. After approval, [Sarvam proposes one action](app/Sources/MitraCore/MacPlan.swift) from the available controls. Mitra [rechecks the app and control](app/Sources/Mitra/Local/MacControls.swift) before acting. Watch the notch and press **Esc** or **Stop** to cancel future steps.
+<p align="center">
+  <img src="docs/images/mitra-cowork-approval.png" width="640" alt="Mitra asks for one approval to open Clock and select Stopwatch">
+</p>
+
+If your Sarvam key is already in a local file, open **Settings → Accounts**. With no key saved, choose **Import from .env** in the Sarvam key field. Mitra reads only the SARVAM_API_KEY assignment, checks it and saves it to macOS Keychain. Never share or commit the file. After installing a new ad hoc build, macOS may require you to enable the installed copy of Mitra again in Accessibility.
+
+1. In **Settings → Cowork**, leave **Ask for approval** selected. Enable Accessibility under **Permissions** for the installed copy of Mitra and connect Sarvam under **Accounts**.
+2. Hold **Control + Option** and say **“Use my Mac to open Clock and show the stopwatch.”**
+3. Choose **Show Stopwatch**. One approval covers opening Clock and selecting that tab. Mitra checks which tab is selected before reporting success. The stopwatch stays stopped if it was stopped.
+
+For other requests, review what will be shared. After approval, [Sarvam proposes one action](app/Sources/MitraCore/MacPlan.swift) from the available controls. Mitra [rechecks the app and control](app/Sources/Mitra/Local/MacControls.swift) before acting. Press **Esc** or **Stop** in the notch to cancel future steps.
+
+For a named Clock tab, Mitra sends only the request and the relevant app or tab choices to Sarvam. Once Sarvam selects **Open Clock**, Mitra reads the new window locally and selects the approved tab without a second model request. It can use Clock’s **View** menu if the toolbar control is unavailable. This task needs no screen recording permission.
 
 | Setting | What happens |
 | --- | --- |
-| Ask for approval | Check the request, then approve each step. This is the default. |
+| Ask for approval | Review each step. For Clock navigation, one approval covers opening Clock and selecting the named tab. This is the default. |
 | Approve for me | Check the request once. Mitra can open the named apps and navigate recognized views. It asks before edits. |
 | Full access | Explicit opt-in. Each task sends the request and controls to Sarvam immediately. Mitra can also type in supported empty fields and operate [recognized controls](app/Sources/MitraCore/MacApproval.swift) without another prompt. |
 
-<p align="center"><img src="docs/images/mitra-permissions.png" width="610" alt="Permissions with three levels for Use my Mac and macOS access settings"></p>
+<p align="center"><img src="docs/images/mitra-permissions.png" width="610" alt="Permissions for Accessibility, microphone and screen access"></p>
 <p align="center"><img src="docs/images/mitra-mac-step.png" width="420" alt="Step 2 asks to type Gateway of India, Mumbai into Maps search"></p>
 
 Name the apps in your request. Supported system apps are Calculator, Calendar, Clock, Maps, Notes, Reminders and TextEdit. Each task is limited to eight actions. Available buttons vary by app, language and window. Unknown actions need review or are refused. Changing the permission level stops the task. These preferences stay on this Mac and do not authorize other tools, scripts or shell commands.
@@ -176,11 +216,11 @@ Sarvam receives the goal, supported app names, eligible control labels and compl
 
 ### Other Mac tools
 
-- **Focus.** Ask “Focus for 25 minutes.” Click the countdown to pause, resume or end. It persists across launches and defers Mitra job notices. System notifications are unchanged.
+- **Focus.** Ask “Focus for 25 minutes.” Hover over the countdown or click the notch to pause, resume or end the timer inside Mitra. It persists across launches and defers Mitra job notices. System notifications are unchanged.
 - **Coding apps.** Enable **Settings → General → Show running coding apps** to switch to recognized editors from the notch. The icons indicate running apps. Only Mitra jobs report progress or questions.
 - **Calendar and Reminders.** Ask “Schedule a design review tomorrow at 3 pm and remind me 15 minutes before.” Review both together. **Undo** removes the items created by that action.
 - **Mail.** Ask for an email draft. Review the recipient and text before opening the draft in Mail. Sending remains manual.
-- **Document AI.** Choose **More → Read a document**, select a language and a PDF of up to 20 pages, PNG or JPEG up to 10 MB. **Send to Sarvam** uploads that file. Stopping ends local polling, while the [remote job](app/Sources/MitraCore/DocumentParse.swift) may continue.
+- **Document AI.** Ask “Read a document”, then select a language and a PDF of up to 20 pages, PNG or JPEG up to 10 MB. **Send to Sarvam** uploads that file. Stopping ends local polling, while the [remote job](app/Sources/MitraCore/DocumentParse.swift) may continue.
 - **Token Factory.** Select **Gemma 4 31B** under **Settings → General → Model** for text and tools with Sarvam. The Mac task planner uses this choice or defaults to Sarvam 105B Conversations.
 
 ## Dictate into another app
@@ -230,10 +270,10 @@ Press **⌥ Space** to open the launcher. These tools run locally without a Sarv
 
 | Choose in the launcher | What to try |
 | --- | --- |
-| **Scan folder** or **More → Files and screen → Scan Downloads** | See how much space each file type uses. Pick a type, sort by name or size, then click a file to reveal it in Finder. ⌘R rescans. Only visible top-level files count. Mitra skips hidden files, subfolders, aliases and symbolic links. |
+| **Scan folder** or “Scan Downloads” | See how much space each file type uses. Pick a type, sort by name or size, then click a file to reveal it in Finder. ⌘R rescans. Only visible top-level files count. Mitra skips hidden files, subfolders, aliases and symbolic links. |
 | **Capture text** | Drag over text or press **Esc** to cancel. Search with ⌘F, select a passage, copy everything or listen. The image is processed in memory on your Mac. Screen exclusions apply. |
 | **Read clipboard** | Hear copied text aloud and choose Stop to end playback. Refresh after copying something else. Mitra skips clipboard content marked as concealed. |
-| **More → Files and screen → Read text in copied image** | Copy a screenshot, then extract and search the words in it without sharing your display. |
+| “Read copied image” | Copy a screenshot, then extract and search the words in it without sharing your display. |
 
 Choose **Done** or close the launcher to clear the result. Reopening the launcher starts with a fresh view. The tools keep file lists, images and recognized text out of chat. A spoken request can use your configured transcription provider. **Explain on Mac** uses Apple Intelligence for the first 3,600 characters of a selection or clipboard result.
 
@@ -261,7 +301,7 @@ For live Sarvam transcription, speech and conversational visual edits, select Sa
 
 **Settings → Memory → Learn from conversations** is on by default. When configured, Sarvam 105B can review conversation content for details to remember even if another model answers. Memory files are plain text on this Mac. Turning learning off leaves existing notes in place.
 
-For local dictation, grant Microphone and Speech Recognition. Accessibility enables broader keyboard handling. Without it, global Escape may be unavailable. Right-click the launcher microphone for a spoken test. For **Capture text** and full-display reading, allow Screen Recording. For a single window, choose **More → Files and screen → Explain a window…** when macOS offers a picker. Review excluded apps in **Settings → Screen**. Mitra keeps screen summaries on the Mac. A spoken command can still go through the configured transcription provider.
+For local dictation, grant Microphone and Speech Recognition. Accessibility enables broader keyboard handling. Without it, global Escape may be unavailable. Right-click the launcher microphone for a spoken test. For **Capture text** and full-display reading, allow Screen Recording. For a single window, type “Explain a window” in Mitra when macOS offers a picker. Review excluded apps in **Settings → Screen**. Mitra keeps screen summaries on the Mac. A spoken command can still go through the configured transcription provider.
 
 If macOS shows Mitra enabled but Capture Text fails, choose **Settings → Screen → Check Access**. This asks macOS for a list of displays without taking a screenshot. If macOS declines, use **Show this copy of Mitra in Finder** to identify the running app. Remove the old Mitra entry from Screen & System Audio Recording and add this copy, then reopen it. You can also press **⇧⌃⌘4**, drag over text and choose **Read copied image**.
 

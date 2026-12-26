@@ -38,62 +38,43 @@ import MitraCore
 struct FocusIndicator: View {
   let session: FocusSession
   let date: Date
+  var compact = true
   var body: some View {
     let left = session.seconds(at: date)
     HStack(spacing: 5) {
       if session == .finished {
-        Text("Done")
+        Text(compact ? "Done" : "Focus complete")
       } else {
-        if case .paused = session { Image(systemName: "pause.fill").imageScale(.small) }
+        if compact, case .paused = session { Image(systemName:"pause.fill").imageScale(.small) }
         Text(String(format:"%d:%02d",left / 60,left % 60)).monospacedDigit()
       }
     }
-    .font(.system(size:13,weight:.medium))
+    .font(.system(size:compact ? 13 : 21, weight:.medium))
     .foregroundStyle(.white)
-    .frame(maxWidth:.infinity,maxHeight:.infinity)
-    .background(.black)
-    .accessibilityLabel(session == .finished ? "Focus complete" : "Focus timer, \(left) seconds remaining")
+    .accessibilityLabel(session == .finished ? "Focus complete" : "\(left / 60) minutes, \(left % 60) seconds remaining")
   }
 }
 
-@MainActor final class FocusPanel: NSPanel {
-  private let timer: FocusTimer
-  init(timer: FocusTimer) {
-    self.timer = timer
-    super.init(contentRect:.zero,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
-    isReleasedWhenClosed = false
-    isOpaque = false
-    backgroundColor = .clear
-    hidesOnDeactivate = false
-    hasShadow = false
-    level = NSWindow.Level(rawValue:NSWindow.Level.mainMenu.rawValue + 3)
-    collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary,.ignoresCycle]
-    contentView = FirstClickHostingView(rootView:
-      Button { [weak self] in self?.menuForTimer() } label: {
-        TimelineView(.periodic(from: Date(), by: 1)) { tick in
-          FocusIndicator(session:timer.session,date:tick.date)
-        }
-      }.buttonStyle(.plain).clipShape(UnevenRoundedRectangle(bottomLeadingRadius:8,bottomTrailingRadius:10))
-        .help("Focus timer controls"))
-  }
-  override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
-  func refresh(place: CGRect, visible: Bool, hasNotch: Bool) {
-    guard visible, timer.session != .idle else { orderOut(nil); return }
-    let x = hasNotch ? place.maxX - 4 : place.midX - 40
-    let y = hasNotch ? place.minY : place.minY - 29
-    let frame = CGRect(x:x,y:y,width:80,height:hasNotch ? place.height : 29)
-    if self.frame != frame { setFrame(frame,display:true) }
-    if !isVisible { orderFrontRegardless() }
-  }
-  private func menuForTimer() {
-    let menu = NSMenu()
-    if timer.session != .finished {
-      menu.addItem(withTitle:timer.session.concentrating ? "Pause focus" : "Resume focus",
-                   action:#selector(toggle),keyEquivalent:"").target = self
+struct FocusControls: View {
+  let timer: FocusTimer
+  var body: some View {
+    let running = timer.session.concentrating
+    HStack(spacing: 12) {
+      TimelineView(.periodic(from: Date(), by: 1)) { tick in
+        FocusIndicator(session: timer.session, date: tick.date, compact: false)
+      }
+      if timer.session != .finished {
+        Text(running ? "Focus" : "Focus paused").foregroundStyle(.white.opacity(0.75))
+      }
+      Spacer()
+      if timer.session != .finished {
+        Button(running ? "Pause" : "Resume") { timer.apply(running ? .pause : .resume) }
+          .foregroundStyle(MitraMark.accent).frame(minWidth: 70, minHeight: 32)
+      }
+      Button(timer.session == .finished ? "Dismiss" : "End focus") { timer.apply(.stop) }
+        .foregroundStyle(.white).frame(minWidth: 70, minHeight: 32)
     }
-    menu.addItem(withTitle:timer.session == .finished ? "Dismiss" : "End focus",action:#selector(stopTimer),keyEquivalent:"").target = self
-    menu.popUp(positioning:nil,at:NSPoint(x:0,y:0),in:contentView)
+    .padding(.horizontal, 3)
+    .font(.system(size: 14, weight: .medium)).buttonStyle(.plain)
   }
-  @objc private func toggle() { timer.apply(timer.session.concentrating ? .pause : .resume) }
-  @objc private func stopTimer() { timer.apply(.stop) }
 }

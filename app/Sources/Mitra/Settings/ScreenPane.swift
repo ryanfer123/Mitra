@@ -22,7 +22,7 @@ struct ScreenPane: View {
     switch model.permissions.screenCheck {
     case .allowed: "Mitra checked access without taking a screenshot."
     case .denied: "If Mitra is already enabled in Screen & System Audio Recording, remove the old entry and add this copy again."
-    case .unavailable: "Try again or choose More → Files and screen → Explain a window."
+    case .unavailable: "Try again or type “Explain a window” in Mitra."
     case nil: "This check doesn’t capture your screen."
     }
   }

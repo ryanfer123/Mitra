@@ -41,3 +41,27 @@ public func accessibilityRect(_ rect: CGRect, mainHeight: CGFloat) -> CGRect {
 public func appKitRect(_ rect: CGRect, mainHeight: CGFloat) -> CGRect {
   CGRect(x: rect.minX, y: mainHeight - rect.maxY, width: rect.width, height: rect.height)
 }
+
+/// Fixed-size utility windows are fine if they actually fit on the requested side.
+public func windowFits(_ frame: CGRect, target: CGRect) -> Bool {
+  !frame.isEmpty && abs(frame.minX - target.minX) <= 3 && abs(frame.minY - target.minY) <= 3 &&
+    frame.maxX <= target.maxX + 3 && frame.maxY <= target.maxY + 3
+}
+
+/// Rebalance only when a window refuses half the display. The other window
+/// still has to accept the remaining width before the layout is committed.
+public func workspaceFrames(in area: CGRect, measured: [CGSize] = []) -> [CGRect]? {
+  guard area.width >= 2, area.height > 0, measured.isEmpty || measured.count == 2 else { return nil }
+  let half = floor(area.width / 2)
+  var split = half
+  if !measured.isEmpty {
+    guard measured.allSatisfy({ $0.width > 0 && $0.width < area.width && $0.height > 0 && $0.height <= area.height + 3 }) else { return nil }
+    if measured[0].width > half { split = ceil(measured[0].width) }
+    else if measured[1].width > area.width - half { split = area.width - ceil(measured[1].width) }
+  }
+  guard split > 0, split < area.width else { return nil }
+  return [
+    CGRect(x: area.minX, y: area.minY, width: split, height: area.height),
+    CGRect(x: area.minX + split, y: area.minY, width: area.width - split, height: area.height)
+  ]
+}

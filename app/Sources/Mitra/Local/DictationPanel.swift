@@ -29,6 +29,7 @@ struct DictationStrip: View {
     var body: some View {
         CaptionStrip(words: model.query.isEmpty ? model.prompt : model.query,
                      listening: true, waiting: false, level: model.inputLevel,
-                     stopLabel: "Stop and review command", stop: model.finishDictation, resize: resize)
+                     stopLabel: model.recordingTask ? "Stop and run task" : "Stop and review command",
+                     stop: model.stopFromCaption, resize: resize)
     }
 }

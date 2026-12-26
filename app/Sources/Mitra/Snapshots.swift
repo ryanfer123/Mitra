@@ -12,8 +12,21 @@ enum Snapshots {
   static func render(to folder: URL) {
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let controller = AppController(settings: SettingsStore(defaults: UserDefaults(suiteName: "app.mitra.snapshots")!, sampleKeys: ApiKeys()))
-    save(MacTaskView(title:"Step 2\nType into “Search” in Maps",detail:"Gateway of India, Mumbai",button:"Type text"),"mac-approval",in:folder)
-    save(MacTaskView(title:"Open Clock and show the stopwatch",detail:"Share this request and visible control labels from Clock with Sarvam? Review each action before it runs.",button:"Share and plan",width:320),"mac-consent",in:folder)
+    func taskShot(_ task: MacTaskView, _ name: String) {
+      let model = DockModel()
+      model.stage = .home
+      model.macTask = task
+      saveNative(Desktop {
+        StageView(model:model, actions:DockActions(), still:true).environment(\.isStill,true).frame(width:640)
+      },name,in:folder)
+    }
+    taskShot(MacTaskView(title:"Type into “Search” in Maps",detail:"Gateway of India, Mumbai",button:"Type text"),"mac-approval")
+    taskShot(MacTaskView(title:"Open Clock and select Stopwatch",detail:"Sarvam will receive this request and the tab name.",
+      button:"Show Stopwatch"),"mac-consent")
+    taskShot(MacTaskView(title:"New calendar event",detail:"New Year Celebration\n31 Dec 2026, 11:00 PM to 1 Jan 2027, 12:00 AM",button:"Create event"),"calendar-review")
+    taskShot(MacTaskView(title:"Calendar and Reminders",detail:"Design review\n5 Jan 2027, 3:00 PM to 4:00 PM\nStudio B\n\nReview slides\nRemind me on 5 Jan 2027, 2:35 PM",button:"Create event and reminder"),"meeting-review")
+    taskShot(MacTaskView(title:"Checking the next step…"),"mac-checking")
+    taskShot(MacTaskView(title:"Stopwatch is open in Clock.", closing:true),"mac-verified")
     save(FocusIndicator(session:.paused(723),date:Date()).frame(width:80,height:30),"focus",in:folder)
     let example = "Could we move the design review to Friday at 3?"
     save(DraftView(phase: .review(example, "Notes", false)), "draft-review", in: folder)
@@ -42,6 +55,30 @@ enum Snapshots {
     saveNative(Desktop {
       StageView(model: home, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 640)
     }, "mitra-home", in: folder)
+    save(HStack { PointerMark(); PointerMark(left:true,above:true) }.padding().background(Color.gray), "pointer", in:folder)
+    let timer = FocusTimer()
+    timer.apply(.focus(25))
+    timer.apply(.pause)
+    local.focusTimer = timer
+    saveNative(Desktop {
+      StageView(model: home, actions: DockActions(), still: true).environment(\.isStill, true).frame(width:640)
+    }, "focus-dashboard", in:folder)
+    local.focusTimer = nil
+    local.query = "Open Calendar and schedule a design review on January 5 at 3 pm in Studio B and remind me 25 minutes before in Reminders"
+    saveNative(Desktop {
+      StageView(model: home, actions: DockActions(), still: true).environment(\.isStill, true).frame(width:640)
+    }, "multiline", in:folder)
+    home.entries = ConversationEntry.grouped([
+      .init(id:"edit",at:"",question:"Actually, make it 10:30 pm instead",reply:"Review the new time in Calendar.",threadId:"event"),
+      .init(id:"event",at:"",question:"Add New Year Celebration at 11 pm on 31 December",reply:"Review the event before saving.")
+    ])
+    home.openEntry = "event"
+    local.query = ""
+    saveNative(Desktop {
+      StageView(model: home, actions: DockActions(), still: true).environment(\.isStill, true).frame(width:640)
+    }, "conversation", in:folder)
+    home.openEntry = nil
+    home.entries = []
     if ProcessInfo.processInfo.environment["MITRA_TOOL_MATRIX"] == "1" {
       renderTools(to: folder)
     }

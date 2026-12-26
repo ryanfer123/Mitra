@@ -28,6 +28,7 @@ const posted: unknown[] = [];
 beforeAll(async () => {
   document.body.innerHTML = '<div id="stage"></div><div id="guide"></div>';
   (window as unknown as { webkit: unknown }).webkit = { messageHandlers: { mitra: { postMessage: (m: unknown) => posted.push(m) } } };
+  document.body.insertAdjacentHTML("beforeend", '<section id="lesson" hidden><div id="caption"></div><button id="playback"></button><button id="lesson-language"></button></section>');
   await import("../src/main.ts");
 });
 
@@ -112,16 +113,49 @@ describe("the page's API", () => {
 });
 
 it("keeps lesson actions and captions scoped to the local scene", () => {
-  document.body.insertAdjacentHTML("beforeend", '<section id="lesson" hidden><div id="caption"></div><button id="playback"></button><button id="english"></button><button id="hindi"></button></section>');
   const api = window.mitra!;
   api.lesson("शनि", true);
   expect(document.getElementById("caption")?.textContent).toBe("शनि");
   document.getElementById("playback")!.click();
   api.lesson("", true);
   document.getElementById("playback")!.click();
-  document.getElementById("english")!.click();
+  expect(document.getElementById("caption")!.hidden).toBe(true);
+  expect(document.getElementById("caption")!.textContent).toBe("");
+  expect(document.getElementById("playback")!.textContent).toBe("फिर सुनें");
+  const language = document.getElementById("lesson-language")!;
+  expect(language.lang).toBe("en");
+  language.click();
   expect(posted.slice(-3)).toEqual(["stop", "hi", "en"].map(lessonAction => ({ lessonAction })));
+  api.lesson("Saturn", false);
+  expect(document.getElementById("caption")!.hidden).toBe(false);
+  expect(document.getElementById("playback")!.textContent).toBe("Stop");
+  expect(language.lang).toBe("hi");
+  language.click();
+  api.lesson("   ", false);
+  expect(document.getElementById("caption")!.hidden).toBe(true);
+  expect(document.getElementById("playback")!.textContent).toBe("Replay");
+  document.getElementById("playback")!.click();
+  expect(posted.slice(-2)).toEqual([{ lessonAction: "hi" }, { lessonAction: "en" }]);
   api.start();
   expect(document.getElementById("lesson")!.hidden).toBe(true);
   expect(document.body.classList.contains("planet")).toBe(false);
+});
+
+
+it("keeps narration inside a study card through redraws and restores the overlay for other lessons", () => {
+  const api = window.mitra!;
+  api.start();
+  api.lesson("", false);
+  api.draw(0, "root = Stack([a])");
+  api.draw(0, 'a = RainCycle("en")');
+  api.lineStarted(0, 0);
+  api.finish();
+  const controls = document.querySelector<HTMLElement>(".study #lesson")!;
+  expect(controls.hidden).toBe(false);
+  expect(controls.querySelector("#caption")!.textContent).toBe("");
+  document.dispatchEvent(new Event("webglcontextrestored"));
+  expect(document.querySelector(".study #lesson")).toBe(controls);
+  api.start();
+  expect(controls.parentElement).toBe(document.body);
+  expect(controls.hidden).toBe(true);
 });

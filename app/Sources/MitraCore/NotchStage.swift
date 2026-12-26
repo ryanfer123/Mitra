@@ -39,7 +39,29 @@ public struct ConversationEntry: Codable, Equatable, Sendable, Identifiable {
   /// What Mitra really spoke. Empty when the user stopped it before the first word.
   public var reply: String
 
-  public init(id: String, at: String, question: String, reply: String) {
+  public var threadId: String?
+  public var updates: [ConversationEntry]?
+  public var latest: ConversationEntry { updates?.last ?? self }
+
+  /// The helper retains individual turn IDs for interruption and clips.
+  /// Collapse only linked turns, preserving the original title and chronology.
+  public static func grouped(_ newest:[Self]) -> [Self] {
+    var groups = [String:Self]()
+    var order = [String]()
+    for item in newest.reversed() {
+      let key = item.threadId ?? item.id
+      if var root = groups[key] {
+        root.updates = (root.updates ?? []) + [item]
+        groups[key] = root
+        order.removeAll { $0 == key }
+      } else { groups[key] = item }
+      order.append(key)
+    }
+    return order.reversed().compactMap { groups[$0] }
+  }
+
+  public init(id: String, at: String, question: String, reply: String, threadId:String? = nil) {
+    self.threadId = threadId
     self.id = id
     self.at = at
     self.question = question

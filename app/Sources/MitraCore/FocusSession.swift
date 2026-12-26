@@ -1,14 +1,41 @@
 import Foundation
 
 public enum DesktopRequest: Equatable, Sendable {
-  case focus(Int), pause, resume, stop, document, operate(String)
+  case focus(Int), pause, resume, stop, document, operate(String), launchApps([String]), tile([String]), navigate(String,AppNavigation)
+
+  case editPair(PairEdit), workSession([String], Int)
 
   public init?(_ text: String) {
-    let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let raw = Cowork.task(text)
     guard raw.count <= 500 else { return nil }
-    if let range = raw.range(of: #"^(?:please )?(?:use (?:my|this) mac to |control my mac[:,]? )"#, options: [.regularExpression,.caseInsensitive]) {
+    if AppRequest.needsPlanner(raw) { return nil }
+    let normalized = AppRequest.command(raw)
+    if let edit = PairEdit.parse(normalized) { self = .editPair(edit); return }
+    // Only treat placement verbs as launches in an explicit two-window layout.
+    let layout = normalized
+      .replacingOccurrences(of: #"(?i)^(?:put|place|arrange|tile|show) "#, with: "open ", options: .regularExpression)
+      .replacingOccurrences(of: #"(?i)\bside-by-side\b"#, with: "side by side", options: .regularExpression)
+    if let session = layout.wholeMatch(of: /(?i)(.+) side by side,? (?:and then |then |and )?(?:start (?:a )?([0-9]{1,3})[- ](?:minutes?|mins?) focus (?:timer|session)|(?:focus for|start (?:a )?focus timer for) ([0-9]{1,3}) (?:minutes?|mins?))/),
+       let names = AppRequest.launches(String(session.1)), names.count == 2,
+       let duration = session.2 ?? session.3, let minutes = Int(duration), (1...180).contains(minutes) {
+      self = .workSession(names, minutes); return
+    }
+    if let pair = layout.wholeMatch(of: /(?i)(.+) side by side/),
+       let names = AppRequest.launches(String(pair.1)), names.count == 2 {
+      self = .tile(names); return
+    }
+    if let (app, command) = AppNavigation.parse(raw),
+       !(AppCatalog.canonical(app) == "maps" && (command == .zoomIn || command == .zoomOut)) {
+      self = .navigate(app,command); return
+    }
+    if let names = AppRequest.launches(raw) { self = .launchApps(names); return }
+    if let range = raw.range(of: #"^(?:please\s+)?(?:use\s+(?:my|this)\s+mac\s+to|control\s+my\s+mac)[,:.?!]?\s+"#, options: [.regularExpression,.caseInsensitive]) {
       let goal = raw[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
       guard !goal.isEmpty else { return nil }
+      self = .operate(goal)
+      return
+    }
+    if let goal = Cowork.macGoal(raw, addressed: raw != text.trimmingCharacters(in: .whitespacesAndNewlines)) {
       self = .operate(goal)
       return
     }

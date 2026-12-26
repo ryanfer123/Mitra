@@ -44,13 +44,13 @@ enum SettingsSnapshots {
     refused[.brave] = .unsure
     let basic = [
       ("permissions", model(keys, fine) { $0.showForSnapshot(pane: .permissions) }),
-      ("permissions-auto", model(keys, fine) {
-        $0.showForSnapshot(pane: .permissions)
+      ("cowork-auto", model(keys, fine) {
+        $0.showForSnapshot(pane: .cowork)
         $0.store.macApproval = .assisted
         $0.permissions.showForSnapshot(microphone:false,accessibility:false)
       }),
-      ("permissions-full", model(keys, fine) {
-        $0.showForSnapshot(pane: .permissions)
+      ("cowork-full", model(keys, fine) {
+        $0.showForSnapshot(pane: .cowork)
         $0.store.macApproval = .full
       }),
       ("dashboard", model(keys, fine) { $0.showForSnapshot(pane: .dashboard) }),

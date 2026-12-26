@@ -3,11 +3,13 @@ import Testing
 
 @Test func quickActionsSwapAndPersist() {
   var buttons = QuickAccess()
-  buttons.assign(.mac, to: 0)
+  buttons.assign(.document, to: 0)
   buttons.assign(.clipboard, to: 1)
-  #expect(buttons.actions == [.mac, .clipboard, .capture])
+  #expect(buttons.actions == [.document, .clipboard, .capture])
   #expect(QuickAccess(rawValue: buttons.rawValue) == buttons)
   #expect(QuickAccess(rawValue: "mac,mac,capture") == nil)
+  #expect(QuickAccess(rawValue: "document,mac,screen")?.actions == [.document, .folder, .screen])
+  #expect(QuickAccess(rawValue: "folder,capture,mac")?.actions == [.folder, .capture, .clipboard])
   #expect(QuickAccess(rawValue: "timer,screen") == nil)
   #expect(QuickAccess(rawValue: "folder,screen,missing") == nil)
 }

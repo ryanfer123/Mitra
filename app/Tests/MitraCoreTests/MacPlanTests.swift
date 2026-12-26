@@ -151,3 +151,66 @@ import Testing
     }
   }
 }
+
+extension MacPlanTests {
+  @Test func cannotReopenClockAfterTheApprovedNavigation() throws {
+    var plan = MacPlan(goal:"Open Clock and show the stopwatch.")
+    let choices = [MacPlan.Choice(.open,"Clock")]
+    guard case .perform(_,let step) = try plan.decide(response:reply(0),app:"Other",choices:choices)
+    else { Issue.record("Expected Clock"); return }
+    plan.record(step)
+    #expect(throws:MacPlan.Issue.repeated) { try plan.decide(response:reply(0),app:"Other",choices:choices) }
+  }
+
+  @Test func navigationNeverStartsAClockOrChoosesADifferentTab() throws {
+    let plan = MacPlan(goal:"Open Clock and show the stopwatch.")
+    #expect(plan.clockTab == "Stopwatch")
+    for title in ["Start","Lap","Alarms","Timers","Stop"] {
+      #expect(throws:MacPlan.Issue.invalid) {
+        try plan.decide(response:reply(0),app:"Clock",choices:[.init(.press,title)])
+      }
+    }
+    #expect(MacPlan(goal:"Open Clock, then show World Clock").clockTab == "World Clock")
+    #expect(MacPlan(goal:"Open Clock and select the Alarms tab").clockTab == "Alarms")
+    #expect(MacPlan(goal:"Launch Clock and switch to Timers").clockTab == "Timers")
+    #expect(MacPlan(goal:"Open Clock and start a timer").clockTab == nil)
+  }
+}
+
+@Suite struct ClockNavigationTests {
+  @Test func exactCommandIdentifiers() {
+    #expect(ClockNavigation.allCases.map(\.command) == ["stopwatch","alarms","timers","world_clock"])
+    for tab in ClockNavigation.allCases {
+      #expect(MacPlan(goal:"Open Clock and show " + tab.rawValue).clockTab == tab.rawValue)
+      #expect(tab.matchesRadio(description:tab.rawValue,title:nil))
+      #expect(tab.matchesRadio(description:"",title:tab.rawValue))
+    }
+    #expect(!ClockNavigation.stopwatch.matchesRadio(description:"Start",title:"Stopwatch"))
+    #expect(!ClockNavigation.stopwatch.matchesRadio(description:"View Digital Stopwatch",title:nil))
+    #expect(ClockNavigation(rawValue:"Start") == nil)
+  }
+  @Test func onlyExplicitSelectionCounts() {
+    for yes: Any in [true,1,"1","true"] { #expect(ClockNavigation.selected(yes) == true) }
+    for no: Any in [false,0,"0","false"] { #expect(ClockNavigation.selected(no) == false) }
+    #expect(ClockNavigation.selected(nil) == nil)
+    #expect(ClockNavigation.selected("Stopwatch") == nil)
+    #expect(ClockNavigation.selected(2) == nil)
+  }
+}
+
+@Test func onlyOneClockContinuationAfterOpening() throws {
+  for view in ClockNavigation.allCases {
+    let tab = MacPlan.Choice(.press,view.rawValue)
+    var plan = MacPlan(goal:"Open Clock and show " + view.rawValue)
+    #expect(plan.approvedClockSelection(choices:[tab]) == nil)
+    plan.record(.init(app:"Other",choice:.init(.open,"Clock"),text:nil))
+    #expect(plan.approvedClockSelection(choices:[]) == nil)
+    #expect(plan.approvedClockSelection(choices:[.init(.press,"Start")]) == nil)
+    #expect(plan.approvedClockSelection(choices:[tab,tab]) == nil)
+    #expect(plan.approvedClockSelection(choices:[.init(.type,view.rawValue)]) == nil)
+    let press = try #require(plan.approvedClockSelection(choices:[tab]))
+    #expect(press.choice == tab && press.app == "Clock" && press.text == nil)
+    plan.record(press)
+    #expect(plan.approvedClockSelection(choices:[tab]) == nil)
+  }
+}

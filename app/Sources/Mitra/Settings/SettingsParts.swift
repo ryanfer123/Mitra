@@ -53,7 +53,7 @@ struct StatusCard: View {
     case .addKey(let service): "Add your \(service.name) key"
     case .fixKey(let service): "\(service.name) didn't accept your key"
     case .allowMicrophone: "Allow the microphone"
-    case .allowAccessibility: "Optional Accessibility access"
+    case .allowAccessibility: "Allow Mac controls"
     case .ready: "Ready for voice questions"
     }
   }
@@ -64,7 +64,7 @@ struct StatusCard: View {
     case .addKey(let service): "\(model.chosenModel.label) answers through your own \(service.name) account."
     case .fixKey: "Check the key or replace it with a new one."
     case .allowMicrophone: "Use your microphone for dictation and hold to talk."
-    case .allowAccessibility: "Hold to talk already works. Allow Mac actions and cancel with Esc or another shortcut in any app."
+    case .allowAccessibility: "Enable Mitra in Accessibility to control apps and stop tasks with Esc."
     case .ready: "Hold Control and Option while you speak. Release to send."
     }
   }

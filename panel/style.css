@@ -162,24 +162,24 @@ body.planet .fv-zoom { bottom: 17px; right: 20px; }
   color: #f3f5fb;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 6px;
+  gap: 6px 4px;
   pointer-events: none;
 }
 #caption { flex-basis: 100%; font: 500 14px/1.4 system-ui; }
 #lesson button {
   pointer-events: auto;
-  color: #bbc3d3;
+  color: inherit;
   border: 0;
-  border-radius: 9px;
+  border-radius: 7px;
   background: transparent;
-  font: 600 12px system-ui;
-  height: 28px;
-  padding: 0 10px;
+  font: 500 13px/1.4 system-ui;
+  min-height: 32px;
+  padding: 4px 10px;
   cursor: pointer;
 }
-#lesson button[aria-pressed=true] { color: white; background: #ffffff16; }
-#lesson #playback { color: #112142; background: #adc5ff; min-width: 80px; margin-right: 6px; }
-#lesson button:hover { background: #ffffff25; filter: brightness(1.12); }
+#lesson #playback { background: #ffffff17; min-width: 72px; }
+#lesson button:hover, #lesson #playback:hover { background: #ffffff26; }
+#lesson button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
 /* A small, quiet title instead of a ruled grid-paper bar. */
 body .oui3-figure-title {
@@ -378,7 +378,7 @@ body #stage .oui3-label-dot {
 .fv-i-label { stroke: currentColor; }
 .fv-zoom .fv-labels[aria-pressed=true] { color: #87dcff; background: #80baff22; }
 .fv-labels[aria-pressed=true] .label-off { display: none; }
-body #stage .fv-zoom button:focus-visible, #lesson button:focus-visible {
+body #stage .fv-zoom button:focus-visible {
   outline: 2px solid #88ddff;
   outline-offset: -2px;
 }
@@ -398,7 +398,7 @@ body.planet #stage .fv-zoom { background: #161f30; }
   #lesson:not([hidden]) { left: 32px; right: 32px; bottom: 35px; gap: 5px 3px; }
   #lesson #caption { font-size: 12px; }
   #lesson button { padding-inline: 7px; }
-  #lesson #playback { min-width: 65px; margin-right: 0; }
+  #lesson #playback { min-width: 65px; }
   body.planet #stage .fv-zoom { bottom: 10px; right: 12px; }
   body.planet .fv-zoom button { width: 27px; }
   body.planet .fv-zoom .zoom-reset { width: 36px; }

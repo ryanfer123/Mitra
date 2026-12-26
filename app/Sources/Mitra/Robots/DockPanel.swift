@@ -22,6 +22,10 @@ import SwiftUI
 final class DockModel {
   var local: LocalCommands?
   var stage: NotchStage = .hidden
+  // These take the place of the composer inside the same nonactivating window.
+  var macTask: MacTaskView?
+  var dictation: DraftView?
+  var showingTask: Bool { macTask != nil || dictation != nil }
   /// When this stage began, for the docking animation.
   var since = Date()
   /// Set when an arrived robot leaves its card and moves up into the notch.
@@ -158,7 +162,7 @@ final class DockPanel: NSPanel {
   }
 
   /// Only so a text field can take typing, once the user clicks it.
-  override var canBecomeKey: Bool { true }
+  override var canBecomeKey: Bool { !model.showingTask }
   override var canBecomeMain: Bool { false }
   override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
@@ -180,6 +184,8 @@ final class DockPanel: NSPanel {
 
   /// Is this spot on the card itself, and not on the see-through part of the window around it?
   func cardContains(_ point: CGPoint) -> Bool { isVisible && cardFrame.contains(point) }
+
+  func updateFocus(_ session: FocusSession) { hotspot.updateFocus(session) }
 
   func update(_ ordered: [JobView]) {
     // The helper sends the list up to four times a second, often unchanged. Setting it anyway would
@@ -232,6 +238,8 @@ final class DockPanel: NSPanel {
   // ---- the home ----
 
   private func notchClicked() {
+    if let task = model.macTask { task.stop(); return }
+    if let draft = model.dictation { draft.cancel(); return }
     // A click on a home that opened by pointing keeps it open. Another click closes it.
     if homeIsOpen, !pinned { return pin() }
     homeIsOpen ? closeHome() : openHome()
@@ -400,6 +408,11 @@ final class NotchHotspot: NSPanel {
     place(heads: heads.jobs)
   }
 
+  func updateFocus(_ session: FocusSession) {
+    heads.session = session
+    place(heads: heads.jobs)
+  }
+
   func updateApps(_ apps: [CodingApp]) {
     heads.apps = apps
     place(heads: heads.jobs)
@@ -415,12 +428,21 @@ final class NotchHotspot: NSPanel {
     let showsApps = notch.hasNotch && !heads.hidden && jobs.isEmpty && !heads.apps.isEmpty
     if heads.showsApps != showsApps { heads.showsApps = showsApps }
     let showsJobs = !jobs.isEmpty && !heads.hidden
-    if !notch.hasNotch, !showsJobs { spot = CGRect(x: spot.minX, y: spot.maxY - 4, width: spot.width, height: 4) }
+    let showsTimer = heads.session != .idle && !heads.hidden
+    heads.notched = notch.hasNotch
+    if !notch.hasNotch, !showsJobs, !showsTimer { spot = CGRect(x: spot.minX, y: spot.maxY - 4, width: spot.width, height: 4) }
     let strip = showsJobs ? Self.strip : showsApps ? CGFloat(min(3, heads.apps.count) * 22 + 14) : 0
-    let spotFrame = CGRect(x: spot.minX - strip, y: spot.minY, width: spot.width + strip, height: spot.height)
+    if showsTimer && !notch.hasNotch {
+      // The external display's menu bar has no physical camera gap.
+      spot = CGRect(x: spot.midX - 40, y: screen.visibleFrame.maxY - spot.height,
+                    width: 80, height: spot.height)
+    }
+    let extra: CGFloat = showsTimer && notch.hasNotch ? 76 : 0
+    let spotFrame = CGRect(x: spot.minX - strip, y: spot.minY, width: spot.width + strip + extra, height: spot.height)
     if frame != spotFrame { setFrame(spotFrame, display: true) }
     let hint = showsApps ? "Running apps: " + heads.apps.map(\.name).joined(separator: ", ") : CodingStatus.summary(jobs)
-    contentView?.setAccessibilityLabel(hint.isEmpty ? "Open Mitra" : "Open Mitra. " + hint)
+    let timerHint = showsTimer ? (heads.session == .finished ? "Focus complete" : "Focus timer controls") : ""
+    contentView?.setAccessibilityLabel(["Open Mitra", timerHint, hint].filter { !$0.isEmpty }.joined(separator: ". "))
     orderFrontRegardless()
   }
 }
@@ -466,6 +488,8 @@ private final class HotspotView: NSView {
 
 @MainActor @Observable
 private final class HeadsModel {
+  var session = FocusSession.idle
+  var notched = false
   var jobs: [JobView] = []
   var apps: [CodingApp] = []
   var showsApps = false
@@ -504,6 +528,13 @@ private struct Heads: View {
         .animation(.easeOut(duration: 0.2), value: model.hidden)
       }
       Spacer(minLength: 0)
+      if model.session != .idle && !model.hidden {
+        TimelineView(.periodic(from: Date(), by: 1)) { tick in
+          FocusIndicator(session: model.session, date: tick.date)
+        }
+        .frame(width: 80).frame(maxHeight: .infinity)
+        .background(.black, in: UnevenRoundedRectangle(bottomLeadingRadius: model.notched ? 0 : 12, bottomTrailingRadius: 12))
+      }
     }
   }
 }

@@ -55,3 +55,15 @@ describe("a question's ready answers", () => {
     expect(closingQuestion([])).toBeUndefined();
   });
 });
+
+it("retains conversation links across restarts and interrupted answers", () => {
+  const where = mkdtempSync(join(tmpdir(), "threads-"));
+  const store = new ConversationStore(where);
+  store.add({ turnId: "a", threadId: "a", question: "Draw water", lines: ["Here."] });
+  store.add({ turnId: "b", threadId: "a", question: "Make the oxygen blue", lines: ["Blue.", "Done."] });
+  store.add({ turnId: "b", question: "Make the oxygen blue", lines: ["Blue."] });
+  store.add({ turnId: "c", threadId: "c", question: "Change the time", lines: [] });
+  expect(new ConversationStore(where).newest()).toMatchObject([
+    { id: "c", threadId: "c" }, { id: "b", threadId: "a", reply: "Blue." }, { id: "a", threadId: "a" },
+  ]);
+});

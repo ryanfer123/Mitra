@@ -1,6 +1,6 @@
 // Settings > Accounts: the API keys, each with a mark that says whether it works, and Gmail.
 //
-//   Sarvam                          ••••3f9a  ✓  ⋯      saved: change or remove it from the menu
+//   Sarvam                                    ✓  ⋯      saved: change or remove it from the menu
 //   Hears you, and speaks
 //   ─────────────────────────────────────────────
 //   OpenAI                                              open: paste, and it is checked and saved
@@ -94,13 +94,8 @@ private struct KeyRow: View {
       Button("Add Key…") { model.editing = service }.accessibilityLabel("Add \(service.name) key")
     } else {
       HStack(spacing: 8) {
-        if result == .refused {
-          EmptyView()  // which key it was matters less than the way to change it
-        } else if model.keys.isFromEnvFile(service) {
+        if result != .refused && model.keys.isFromEnvFile(service) {
           Text("From your .env file").foregroundStyle(.secondary)
-        } else if let ending = saved.flatMap(keyEnding) {
-          Text("••••\(ending)").font(.callout.monospaced()).foregroundStyle(.secondary)
-            .accessibilityLabel("Key ending in \(ending)")
         }
         mark(result)
         if result == .refused { Button("Change Key…") { model.editing = service } }
@@ -185,18 +180,49 @@ private struct KeyBox: View {
       HStack(spacing: 4) {
         if let problem {
           Text(problem).foregroundStyle(.orange)
-        } else {
-          Text(isChecking ? "Asking \(service.name)…" : "Need one?").foregroundStyle(.secondary)
+        } else if isChecking {
+          Text("Checking…").foregroundStyle(.secondary)
         }
-        if !isChecking { Link("Get a key from \(service.name)", destination: service.keyPage) }
+        if !isChecking {
+          Link("Get a key from \(service.name)", destination: service.keyPage)
+          if service == .sarvam && model.store.keys.sarvam == nil {
+            Spacer()
+            Button("Import from .env…", action: importSarvam)
+              .buttonStyle(.link)
+              .help("Save the Sarvam key from a local file to this Mac’s Keychain.")
+          }
+        }
       }
       .font(.callout)
     }
     .onAppear { isFocused = true }
   }
 
+  private func importSarvam() {
+    let picker = NSOpenPanel()
+    picker.title = "Choose your Sarvam .env file"
+    picker.prompt = "Import key"
+    picker.showsHiddenFiles = true
+    picker.allowsMultipleSelection = false
+    picker.canChooseDirectories = false
+    guard picker.runModal() == .OK, let url = picker.url else { return }
+    guard let attrs = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+      attrs.isRegularFile == true, let size = attrs.fileSize, size <= 131072,
+      let source = try? String(contentsOf: url, encoding: .utf8), let key = sarvamValue(in: source)
+    else {
+      problem = "Choose a file with one SARVAM_API_KEY entry."
+      return
+    }
+    save(key)
+  }
+
   private func submit() {
-    guard !isChecking, let key = cleanKey(text) else { return }
+    guard let key = cleanKey(text) else { return }
+    save(key)
+  }
+
+  private func save(_ key: String) {
+    guard !isChecking else { return }
     isChecking = true
     problem = nil
     Task {

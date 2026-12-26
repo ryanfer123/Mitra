@@ -12,7 +12,7 @@ final class NotchDictation {
   private let target = TextTyper()
   private var phase = Phase.idle
   private var samples = Data()
-  private var window: DraftPanel?
+  private(set) var presentation: DraftView?
   private var task: Task<Void, Never>?
   private var timeout: Task<Void, Never>?
   private var source: NSRunningApplication?
@@ -32,8 +32,7 @@ final class NotchDictation {
     source = nil
     samples = Data()
     phase = .idle
-    window?.orderOut(nil)
-    window = nil
+    presentation = nil
     changed()
   }
 
@@ -168,42 +167,12 @@ final class NotchDictation {
   }
 
   private func present(_ value: Phase) {
-    let first = !active
     phase = value
-    if first { changed() }
-    let panel = window ?? DraftPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-    window = panel
-    panel.showAtNotch(title:"Mitra dictation") { width in
-      DraftView(phase: value, width: width,
+    presentation = DraftView(phase: value, width: DashboardPlacement.width,
       started: started, insert: { [weak self] in self?.insert() }, copy: { [weak self] in self?.copy() },
       cancel: { [weak self] in self?.cancel() })
-    }
+    changed()
   }
-}
-
-final class DraftPanel: NSPanel {
-  func showAtNotch<V:View>(title: String, content make: (CGFloat) -> V) {
-    guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
-    let panel = self
-    panel.hidesOnDeactivate = false
-    panel.isReleasedWhenClosed = false
-    panel.isOpaque = false
-    panel.backgroundColor = .clear
-    panel.hasShadow = false
-    panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 6)
-    panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-    panel.title = title
-    let notch = notchPlace(frame:screen.frame,safeTop:screen.safeAreaInsets.top,left:screen.auxiliaryTopLeftArea,right:screen.auxiliaryTopRightArea)
-    let content = FirstClickHostingView(rootView: make(min(490,screen.frame.width-24)))
-    panel.contentView = content
-    let size = content.fittingSize
-    let top = notch.hasNotch ? notch.rect.minY : screen.visibleFrame.maxY
-    panel.setFrame(CGRect(x: notch.rect.midX-size.width/2, y:top-size.height, width:size.width,height:size.height), display:true)
-    panel.orderFrontRegardless()
-  }
-  override var canBecomeKey: Bool { false }
-  override var canBecomeMain: Bool { false }
-  override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
 final class NoMitraRedirect: NSObject, URLSessionTaskDelegate {
@@ -261,7 +230,7 @@ struct DraftView: View {
     .padding(.horizontal, 20).padding(.vertical, 16)
     .frame(width:width, alignment:.leading)
     .foregroundStyle(.white)
-    .background(.black, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+    .background(MitraMark.surface)
     .preferredColorScheme(.dark)
   }
   private func draft(_ text: String) -> some View {

@@ -13,6 +13,7 @@
  */
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { followsUp } from "./followUp.ts";
 import type { HelperMessage } from "../protocol.ts";
 
 export type Entry = Extract<HelperMessage, { type: "history" }>["entries"][number];
@@ -37,6 +38,16 @@ export class ConversationStore {
       const saved: unknown = JSON.parse(readFileSync(this.file, "utf8"));
       if (Array.isArray(saved)) {
         this.entries = saved.filter((e): e is Entry => ["id", "at", "question", "reply"].every((key) => typeof (e as Record<string, unknown> | null)?.[key] === "string"));
+        // Pre-thread history has no IDs for grouping. Only join clear edits
+        // made in quick succession. Never load saved text into model context.
+        for (const [i,item] of this.entries.entries()) {
+          const previous = this.entries[i-1];
+          if (typeof item.threadId === "string") continue;
+          delete item.threadId;
+          if (!previous) continue;
+          const gap = Date.parse(item.at) - Date.parse(previous.at);
+          if (gap >= 0 && gap < 300000 && followsUp(item.question)) item.threadId = previous.threadId ?? previous.id;
+        }
       }
     } catch {
       // No file yet, or a damaged one: start with an empty list.
@@ -44,10 +55,11 @@ export class ConversationStore {
   }
 
   /** Save one exchange. The same turn again replaces its entry, because less of it was heard. */
-  add(exchange: { turnId: string; question: string; lines: string[] }): void {
+  add(exchange: { turnId: string; threadId?: string; question: string; lines: string[] }): void {
     const known = this.entries.find((e) => e.id === exchange.turnId);
     const entry: Entry = {
       id: exchange.turnId,
+      ...(known?.threadId || exchange.threadId ? { threadId:known?.threadId ?? exchange.threadId } : {}),
       at: known?.at ?? this.now().toISOString(),
       question: exchange.question.slice(0, 2000),
       reply: exchange.lines.join(" ").slice(0, 4000),

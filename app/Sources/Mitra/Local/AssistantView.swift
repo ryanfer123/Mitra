@@ -4,13 +4,16 @@ import SwiftUI
 struct AssistantView: View {
     @ObservedObject var model: LocalCommands
     @ObservedObject private var answers: AnswerSession
-    init(model: LocalCommands) {
+    let newChat: () -> Void
+    init(model: LocalCommands, newChat: @escaping () -> Void) {
+        self.newChat = newChat
         self.model = model
         self.answers = model.answers
     }
     @Environment(\.isStill) private var isStill
     @AppStorage(QuickAccess.key) private var shortcuts = QuickAccess()
     @State private var hovered: String?
+    @State private var choosingDuration = false
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let accent = MitraMark.accent
@@ -24,16 +27,13 @@ struct AssistantView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             composer
-            if showTools && !active && !model.busy && !hasQuery {
-                examples.transition(.opacity)
-            }
             if answers.visible {
                 HStack(spacing: 10) {
                     Image(systemName: "bubble.left.and.bubble.right").foregroundStyle(accent)
                     Text(answers.card.title.isEmpty ? answers.card.question : answers.card.title)
                         .lineLimit(1).help(answers.card.question)
                     Spacer()
-                    Button("New chat") { answers.close(); model.query = ""; focused = true }
+                    Button("New chat", action: newChat)
                         .foregroundStyle(accent).frame(minHeight: 27)
                 }.font(.system(size: 13, weight: .medium))
             } else if !model.message.isEmpty {
@@ -54,37 +54,6 @@ struct AssistantView: View {
             guard !Task.isCancelled, NSApp.keyWindow is DockPanel, !model.busy else { return }
             focused = true
         }
-    }
-
-    private var examples: some View {
-        HStack(spacing: 8) {
-            ForEach(LessonPreview.allCases, id: \.self) { lesson in
-                let highlight = hovered == lesson.title
-                Button { model.run(lesson.prompt) } label: {
-                    HStack(spacing: 10) {
-                        lesson.illustration
-                            .scaleEffect(highlight && !reduceMotion ? 1.045 : 1)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(lesson.title).font(.system(size: 13, weight: .medium))
-                            Text(lesson.detail).font(.system(size: 12))
-                                .foregroundStyle(highlight ? accent : .white.opacity(0.68))
-                        }.lineLimit(1).minimumScaleFactor(0.9)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(6)
-                    .background(.white.opacity(highlight ? 0.085 : 0), in: RoundedRectangle(cornerRadius: 12))
-                    .contentShape(Rectangle())
-                }
-                .help(lesson.prompt)
-                .accessibilityLabel(lesson == .cycle ? "Water cycle quiz" : lesson.title)
-                .accessibilityHint(lesson.prompt)
-                .onHover { inside in
-                    if inside { hovered = lesson.title } else if highlight { hovered = nil }
-                }
-                .animation(reduceMotion || isStill ? nil : .easeOut(duration: 0.16), value: highlight)
-            }
-        }
-        .padding(.horizontal,-5)
     }
 
     private var voiceStatus: some View {
@@ -135,7 +104,21 @@ struct AssistantView: View {
             } else if model.startupDelayed && showTools && !active && model.cloud?.useHosted != true {
                 launchNotice("Sarvam is taking longer than usual. Lessons and Mac tools are available.")
             }
-            if showTools { tools }
+            if showTools {
+                if choosingDuration && model.focusTimer?.session == .idle {
+                    HStack(spacing: 10) {
+                        Text("Focus for")
+                        ForEach([15, 25, 45, 60], id: \.self) { minutes in
+                            Button("\(minutes) min") {
+                                choosingDuration = false
+                                model.run("Focus for \(minutes) minutes")
+                            }.frame(minWidth: 68, minHeight: 36).foregroundStyle(accent)
+                        }
+                        Spacer()
+                        Button("Cancel") { choosingDuration = false }.frame(minHeight: 36)
+                    }.font(.system(size: 13, weight: .medium))
+                } else { tools }
+            }
         }
         .animation(reduceMotion || isStill ? nil : .easeOut(duration: 0.16), value: focused)
         .disabled(model.busy)
@@ -152,22 +135,35 @@ struct AssistantView: View {
 
     private var inputRow: some View {
         let hint = answers.visible && !answers.card.hosted ? "Ask about this answer…" : "Ask anything…"
-        return HStack(spacing: 8) {
+        return HStack(alignment:.bottom,spacing: 8) {
             if isStill {
                 // ImageRenderer cannot paint the AppKit field editor.
                 Text(model.query.isEmpty ? hint : model.query)
                     .font(.system(size: 18))
                     .foregroundStyle(.white.opacity(model.query.isEmpty ? 0.68 : 1))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .lineLimit(1...6)
+                    .fixedSize(horizontal:false,vertical:true)
+                    .frame(maxWidth: .infinity, minHeight:38, alignment: .leading)
             } else {
-                TextField(hint, text: $model.query, prompt: Text(hint).foregroundColor(.white.opacity(0.68)))
+                TextField(hint, text: $model.query, prompt: Text(hint).foregroundColor(.white.opacity(0.68)), axis:.vertical)
                     .focused($focused).textFieldStyle(.plain).font(.system(size: 18))
+                    .lineLimit(1...6)
+                    .fixedSize(horizontal:false,vertical:true)
+                    .onKeyPress(.return, phases:.down) { key in
+                        if key.modifiers.contains(.shift), let editor = NSApp.keyWindow?.firstResponder as? NSTextView {
+                            editor.insertText("\n",replacementRange:editor.selectedRange())
+                            return .handled
+                        }
+                        guard key.modifiers.isDisjoint(with:[.control,.option,.shift]) else { return .ignored }
+                        submit()
+                        return .handled
+                    }
                     .onSubmit { submit() }
                     .frame(maxWidth: .infinity, minHeight: 38)
                     .contentShape(Rectangle())
                     .onTapGesture { focused = true }
             }
-            if !hasQuery && !model.busy { voiceStatus }
+            if !hasQuery && !model.busy { voiceStatus.frame(height:38) }
             if model.busy {
                 ProgressView().controlSize(.small).frame(width: 36)
                     .accessibilityLabel("Working")
@@ -175,7 +171,7 @@ struct AssistantView: View {
                 if !model.query.isEmpty && !model.listening {
                     Button { model.query = ""; focused = true } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.68))
-                            .frame(width: 26, height: 32).contentShape(Rectangle())
+                            .frame(width: 26, height: 38).contentShape(Rectangle())
                     }.accessibilityLabel("Clear command").help("Clear command")
                 }
                 if hasQuery && !model.listening {
@@ -198,7 +194,8 @@ struct AssistantView: View {
             }
         }
         .padding(.leading, 16).padding(.trailing, 9)
-        .frame(height: 60)
+        .padding(.vertical,11)
+        .frame(minHeight: 60)
     }
 
     private func actionIcon(_ symbol: String) -> some View {
@@ -213,81 +210,23 @@ struct AssistantView: View {
 
     private var tools: some View {
         HStack(spacing: 0) {
-            ForEach(shortcuts.actions, id: \.self) { action in
+            ForEach(shortcuts.actions.filter { $0 != .timer || model.focusTimer?.session == .idle }, id: \.self) { action in
                 shortcut(action)
                 Spacer(minLength: 2)
             }
-            Menu {
-                if !shortcuts.actions.contains(.mac) {
-                    Menu("Cowork", systemImage: "square.grid.2x2") { CoworkMenu(compose: compose) }
-                }
-                menuButton(.document, "Read a document…")
-                if !shortcuts.actions.contains(.timer), model.focusTimer != nil {
-                    Menu("Focus timer", systemImage: "timer") { timerChoices }
-                }
-                if shortcuts.actions.contains(where: { ![.mac, .document, .timer].contains($0) }) {
-                    Divider()
-                }
-                Menu("Files and screen", systemImage: "macwindow") {
-                    menuButton(.folder, "Scan folder…")
-                    menuButton(.capture)
-                    menuButton(.clipboard)
-                    menuButton(.downloads)
-                    menuButton(.image, "Read text in copied image")
-                    menuButton(.window, "Explain a window…")
-                    menuButton(.screen)
-                    Button("Point to text on screen…", systemImage: "text.viewfinder") { compose("Point to ") }
-                }
-                Menu("Language and lessons", systemImage: "book") {
-                    Button("Water cycle quiz", systemImage: "cloud.rain") { model.run("Show the water cycle") }
-                    Button("जल चक्र हिन्दी में", systemImage: "cloud.rain") { model.run("Show the water cycle in Hindi") }
-                    menuButton(.translate, "Translate a phrase…")
-                    menuButton(.guide, "Make a visual guide…")
-                    Button("How do rainbows form?", systemImage: "rainbow") { model.run("Explain visually how a rainbow forms") }
-                }
-                Menu("3D models", systemImage: "cube") {
-                    Button("Electric motor cutaway", systemImage: "bolt") { model.run("Draw a 3D electric motor") }
-                    Button("Earth and Moon", systemImage: "moon.stars") { model.run("Show the Moon orbiting Earth in 3D") }
-                    Button("Water molecule", systemImage: "atom") { model.run("Draw a 3D water molecule") }
-                    Button("Methane molecule", systemImage: "atom") { model.run("Draw a 3D methane molecule") }
-                    Button("Carbon dioxide molecule", systemImage: "atom") { model.run("Draw a 3D carbon dioxide molecule") }
-                    Button("Saturn in 3D", systemImage: "globe") { model.run("Saturn") }
-                }
-                if model.useCloud() && model.cloud?.useHosted != true {
-                    Menu("Quick tools", systemImage: "wrench.and.screwdriver") {
-                        Button("Convert units…", systemImage: "ruler") { compose("Convert 32 degrees Celsius to Fahrenheit") }
-                        Button("Compare local times…", systemImage: "clock") { compose("Compare times in Mumbai, London and New York") }
-                        Button("Identify a language…", systemImage: "character.magnify") { compose("What language is this: तुम्ही कसे आहात?") }
-                    }
-                }
-                Menu("Examples", systemImage: "text.bubble") {
-                    menuButton(.weather, "Weather forecast…")
-                    Button("Chart monthly sales…", systemImage: "chart.bar") { compose("Chart sales: Jan 32, Feb 48, Mar 41, Apr 67") }
-                    Button("Compare fruit in Hindi…", systemImage: "tablecells") {
-                        compose("Compare apples and oranges by taste and texture in a table. Explain in Hindi.")
-                    }
-                    Button("Plan a Tokyo trip…", systemImage: "map") { compose("Plan four days in Tokyo with a map and photos for each day.") }
-                    Button("Compare trains and flights", systemImage: "airplane") { model.run("Compare trains and flights for a weekend trip.") }
-                }
-                if let cloud = model.cloud, !cloud.examples.isEmpty {
-                    Menu("Shared library", systemImage: "books.vertical") {
-                        ForEach(cloud.examples.prefix(7)) { example in
-                            Button(example.title) { compose(example.prompt) }
-                        }
-                        if cloud.examples.count > 7 {
-                            Menu("Show more") {
-                                ForEach(cloud.examples.dropFirst(7)) { example in
-                                    Button(example.title) { compose(example.prompt) }
-                                }
-                            }
-                        }
-                    }
-                }
+            Button {
+                model.dictate(cowork: true)
             } label: {
-                Label("More", systemImage: "ellipsis.circle")
-                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(accent)
+                CoworkLabel(highlighted: hovered == "Cowork")
             }
-            .menuStyle(.borderlessButton).fixedSize().help("Browse tools and examples")
+            .disabled(hasQuery || model.listening)
+            .opacity(hasQuery || model.listening ? 0.55 : 1)
+            .onHover { inside in
+                if inside { hovered = "Cowork" } else if hovered == "Cowork" { hovered = nil }
+            }
+            .help(hasQuery ? "Press Return to run your task" : "Speak a task. Click Stop to run it.")
+            .accessibilityLabel("Cowork")
+            .accessibilityHint("Speak a task, then click Stop to run it.")
         }
         .padding(.horizontal, 1).frame(height: 36)
     }
@@ -303,43 +242,10 @@ struct AssistantView: View {
         model.run(model.query)
     }
 
-    @ViewBuilder private var timerChoices: some View {
-        if let clock = model.focusTimer {
-            switch clock.session {
-            case .idle, .finished:
-                ForEach([15, 25, 45, 60], id: \.self) { minutes in
-                    Button("Focus for \(minutes) minutes") { model.run("Focus for \(minutes) minutes") }
-                }
-            case .running, .paused:
-                Button(clock.session.concentrating ? "Pause focus" : "Resume focus") {
-                    model.run(clock.session.concentrating ? "Pause focus" : "Resume focus")
-                }
-                Button("End focus") { model.run("End focus") }
-            }
-        }
-    }
-
-    @ViewBuilder private func menuButton(_ action: QuickAction, _ title: String? = nil) -> some View {
-        if !shortcuts.actions.contains(action) {
-            Button(title ?? action.label.title, systemImage: action.label.symbol) { perform(action) }
-        }
-    }
-
     private func shortcut(_ action: QuickAction) -> some View {
         let title = action.label.title
         let label = QuickAccessLabel(action: action, highlighted: hovered == title)
-        return Group {
-            if action == .mac {
-                Menu { CoworkMenu(compose: compose) } label: { label }
-                    .menuStyle(.borderlessButton).fixedSize()
-            } else if action == .timer {
-                Menu { timerChoices } label: { label }
-                    .menuStyle(.borderlessButton).fixedSize()
-                    .disabled(model.focusTimer == nil)
-            } else {
-                Button { perform(action) } label: { label }
-            }
-        }
+        return Button { perform(action) } label: { label }
         .onHover { inside in
             if inside { hovered = title } else if hovered == title { hovered = nil }
         }
@@ -355,7 +261,7 @@ struct AssistantView: View {
         case .capture: model.startTool(.capture)
         case .clipboard: model.startTool(.clipboard)
         case .document: model.run("Read a document")
-        case .mac, .timer: break // These buttons open menus.
+        case .timer: choosingDuration = true
         case .downloads:
             model.startTool(.folder(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")))
         case .image: model.startTool(.clipboardImage)

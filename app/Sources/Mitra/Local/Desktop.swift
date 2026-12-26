@@ -2,20 +2,6 @@ import AppKit
 import MitraCore
 
 enum Desktop {
-    static func app(named name: String) -> URL? {
-        let folders = ["/Applications", "/System/Applications", "/System/Applications/Utilities",
-                       NSHomeDirectory() + "/Applications"]
-        for folder in folders {
-            let base = URL(fileURLWithPath: folder)
-            let apps = try? FileManager.default.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)
-            if let match = apps?.first(where: {
-                $0.pathExtension == "app" && $0.deletingPathExtension().lastPathComponent
-                    .localizedCaseInsensitiveCompare(name) == .orderedSame
-            }) { return match }
-        }
-        return nil
-    }
-
     /// Request only the selected area, in memory. No screenshot files, helper calls or pasteboard writes.
     @concurrent
     static func capture(excluding hidden: Set<String> = []) async throws -> CaptureOutcome {

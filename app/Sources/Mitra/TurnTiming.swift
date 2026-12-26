@@ -35,6 +35,10 @@ import Foundation
     record("0 startup helper_ready", since: launch)
   }
 
+  func cowork(_ step: Int, action: String, since start: ContinuousClock.Instant) {
+    record("\(step) cowork \(action)", since: start)
+  }
+
   private func record(_ label: String, since start: ContinuousClock.Instant) {
     let elapsed = start.duration(to: .now).components
     let ms = elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000

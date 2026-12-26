@@ -53,12 +53,6 @@ public func cleanKey(_ text: String) -> String? {
   return key.isEmpty ? nil : key
 }
 
-/// The last four characters, so a user with several keys can tell which one is here. Nil for a key
-/// so short that four characters would give away much of it.
-public func keyEnding(_ key: String) -> String? {
-  key.count >= 16 ? String(key.suffix(4)) : nil
-}
-
 /// A whole key arrived at once, so it was pasted, not typed. Settings then checks it right away.
 /// Only what is new counts, because a key can be pasted over another one of the same length.
 public func looksPasted(from old: String, to new: String) -> Bool {

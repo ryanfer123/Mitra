@@ -38,7 +38,8 @@
  *  - No promise may fail unnoticed, because Node would then stop the whole helper.
  */
 import { runAbility, toTool } from "./abilities/index.ts";
-import { plannerInstructions, plannerTool } from "./abilities/planner.ts";
+import { followsUp } from "./history/followUp.ts";
+import { appPlannerTool, eventPreview, type EventPreview, preserveSchedule, meetingLead, plannerCorrection, plannerInstructions, plannerTool } from "./abilities/planner.ts";
 import { ResultMemory } from "./abilities/results.ts";
 import { clockCard } from "./drawing/clock.ts";
 import { conversionCard } from "./drawing/conversion.ts";
@@ -138,7 +139,7 @@ export interface TurnDeps {
    * The same, but always with every line that was heard, for the saved conversation the user can look
    * back at. It stays on this Mac and is never given to an AI.
    */
-  said?(exchange: { turnId: string; question: string; lines: string[] }): void;
+  said?(exchange: { turnId: string; threadId?: string; question: string; lines: string[] }): void;
   /** A clicked card that ran and that the AI hasn't heard about: what it was, and whether it printed text. */
   cardNews?(): { summary: string; printed: boolean } | undefined;
   /**
@@ -157,6 +158,8 @@ export interface TurnDeps {
 
 /** One remembered question, the lines of its answer that the user heard, and whether it drew. */
 interface Exchange {
+  eventPreview?: EventPreview;
+  threadId?: string;
   turnId: string;
   question: string;
   lines: string[];
@@ -172,6 +175,7 @@ interface Exchange {
 }
 
 interface Turn {
+  eventPreview?: EventPreview;
   id: string;
   /** Set when these words answer a robot's question. The main agent never hears them. */
   jobId: string | undefined;
@@ -482,6 +486,7 @@ export class TurnRunner {
     // A walkthrough step is not a conversation: its goal and steps live in walk/guide.ts instead.
     if (turn.walk) return;
     this.remember({
+      eventPreview: turn.eventPreview,
       turnId: turn.id,
       question: turn.question,
       lines: turn.lines.slice(0, heard),
@@ -502,7 +507,10 @@ export class TurnRunner {
     if (exchange.question) {
       const { turnId, question, lines } = exchange;
       try {
-        this.deps.said?.({ turnId, question, lines });
+        const previous = this.history.findLast(item => !item.card);
+        const related = previous && (exchange.card || followsUp(question, previous.lines.at(-1)));
+        exchange.threadId ??= related ? previous.threadId ?? previous.turnId : turnId;
+        this.deps.said?.({ turnId, threadId:exchange.threadId, question, lines });
       } catch {
         // A full disk, say. The answer itself matters more than its record.
       }
@@ -527,7 +535,10 @@ export class TurnRunner {
     if (turn.earlyError) throw turn.earlyError;
     const { signal } = turn.stop;
 
-    const question = (await unlessAborted(turn.hearing!.finish(), signal)).trim();
+    const transcript = (await unlessAborted(turn.hearing!.finish(), signal)).trim();
+    const question = !turn.card && !turn.walk && !turn.jobId && transcript.length <= 500
+      ? transcript.replace(/^(?:please\s+)?co[ -]?work(?:\s+mode)?[,:.?!]?\s+/iu, "")
+      : transcript;
     this.logTime(turn, "stt");
     if (!question) return { type: "turn.empty", turnId: turn.id };
     if (turn.jobId) return this.answerRobot(turn, turn.jobId, question);
@@ -536,9 +547,11 @@ export class TurnRunner {
     if (!turn.card) this.send(turn, { type: "turn.transcribed", turnId: turn.id });
 
     // The native app rechecks this request. No folder names, pixels or clipboard content come back.
-    if (!turn.card && !turn.walk && question.length <= 500 && isMacUtility(question)) {
+    const explicitLaunch = question !== transcript &&
+      /^(?:please )?open (?:calculator|clock|maps|notes|reminders|calendar|textedit)[.!?]*$/iu.test(question);
+    if (!turn.card && !turn.walk && question.length <= 500 && !appPlannerTool(question) && (explicitLaunch || isMacUtility(question))) {
       turn.question = "";
-      this.send(turn, { type: "turn.localTool", turnId: turn.id, text: question });
+      this.send(turn, { type: "turn.localTool", turnId: turn.id, text: explicitLaunch ? transcript : question });
       return { type: "turn.done", turnId: turn.id };
     }
     // Only the direct transcript may request local OCR. No model output or tool can trigger it.
@@ -823,7 +836,12 @@ export class TurnRunner {
     }
 
     const { abilities } = this.deps;
-    const target = service === "Sarvam" && !turn.walk && !turn.card ? plannerTool(turn.question) : undefined;
+    const previous = past.findLast(item => !item.card);
+    const edits = previous && followsUp(turn.question,previous.lines.at(-1))
+      ? past.filter(item => !item.card && (item.threadId ?? item.turnId) === (previous.threadId ?? previous.turnId))
+      : [];
+    const correction = edits.length ? plannerCorrection(turn.question,edits.map(item=>item.question)) : undefined;
+    const target = service === "Sarvam" && !turn.walk && !turn.card ? correction ?? plannerTool(turn.question) : undefined;
     const planner = target && abilities.find(a => a.name === target);
     const days = !planner && service === "Sarvam" && !turn.walk && !turn.card && abilities.some(a => a.name === "find_places")
       ? tripDays(turn.question) : 0;
@@ -842,6 +860,12 @@ export class TurnRunner {
     const system = (planner ? plannerInstructions : brief ?? this.instructions) + (turn.layoutHint && !brief && !planner ? "\nVisual preference if appropriate for this request. " + turn.layoutHint : "") + (language && !(brief && directScene(turn.question))
       ? "\nUse " + language + " for speech, titles and labels. Keep tool names, drawing syntax and quoted text unchanged."
       : "");
+    // A preview needs the current date and the request, never an unrelated
+    // screenshot, clipboard, saved contacts or the rest of the conversation.
+    if (planner) {
+      const original = correction ? edits.map(item => "Previous request: " + item.question + "\n").join("") : "";
+      messages.splice(0, messages.length, { role:"user", content:this.deps.noteAboutNow() + "\n" + original + turn.question });
+    }
     const tools = planner ? [toTool(planner)] : brief ? [] : this.toolList;
     if (brief) messages.splice(0, messages.length, { role: "user", content: turn.question });
     // Plain talk thinks less, so its first word comes sooner. See effort.ts.
@@ -873,6 +897,19 @@ export class TurnRunner {
       // execute multiple writes just because a model returned additional functions.
       if (planner && (asked.calls.length !== 1 || asked.calls[0]?.name !== planner.name)) {
         throw new ServiceError(service, "refused");
+      }
+      const call = asked.calls[0];
+      if (planner && planner.name === "prepare_meeting" && call?.input && typeof call.input === "object" && !Array.isArray(call.input)) {
+        const lead = meetingLead([...(correction ? edits.map(item => item.question) : []), turn.question]);
+        if (lead !== undefined) call.input = { ...call.input, minutesBefore: lead };
+      }
+      if (planner && call && (call.name === "prepare_meeting" || call.name === "add_event")) {
+        const draft = eventPreview(call.name, call.input);
+        if (draft) {
+          const prior = correction && edits.at(-1)?.eventPreview;
+          turn.eventPreview = prior ? preserveSchedule(draft, prior, turn.question) : draft;
+          call.input = turn.eventPreview;
+        }
       }
       messages.push({ role: "tools", asked, results: await this.runCalls(turn, asked) });
     };
@@ -1225,8 +1262,26 @@ export function mergeKeys(
 function isMacUtility(transcript: string): boolean {
   const words = transcript.toLowerCase().replace(/[.!?]+$/u, "").trim().replace(/\s+/gu, " ")
     .replace(/^please /u, "").replace(/ please$/u, "");
+  // Only direct commands reach the native control planner. Cowork.task and
+  // Cowork.macGoal validate these again before reading a window.
+  const goal = words.replace(/^(?:can|could|would) you (?:please )?/u, "");
+  const pair = goal.replace(/^(?:now |then |actually,? |please )+/u, "");
+  if (/^(?:swap sides|swap them|swap their positions|switch sides|swap the windows|swap the two windows|switch their positions|put them side by side|tile them|tile both|arrange them side by side|put both side by side|show them side by side)$/u.test(pair)) return true;
+  if (/^(?:replace|swap) (?:the )?(?:left|right)(?: app| window| one| side)? (?:with|for) [\p{L}\p{N} .+’-]{1,52}$/u.test(pair) && !/\b(?:and|then|do not|never|without|instead of|delete|send|run)\b/u.test(pair)) return true;
+  const layout = goal.replace(/^(?:put|place|arrange|tile|show) /u, "open ").replace(/\bside-by-side\b/gu, "side by side");
+  if (/^(?:open|launch|bring up) [\p{L}\p{N} .+’-]{1,52} and [\p{L}\p{N} .+’-]{1,52} side by side,? (?:and then |then |and )?(?:start (?:a )?\d{1,3}[- ](?:minutes?|mins?) focus (?:timer|session)|(?:focus for|start (?:a )?focus timer for) \d{1,3} (?:minutes?|mins?))$/u.test(layout)) return true;
+  if (/^(?:open|launch|bring up) [\p{L}\p{N} .+’-]{1,52} and [\p{L}\p{N} .+’-]{1,52}$/u.test(goal) && !/\b(?:show|add|prepare|write|put|switch|start|read|save|new|set|go|do|use|select|find|search|click|press|remind|take|play|send|compose|create|draft|zoom|close|delete|schedule|type|make|move|place|on|to|in|please|never|without|calculate|change|enter|turn|check|book|not)\b/u.test(goal)) return true;
+  if (/^(?:open|launch|bring up|switch to) .{1,64} (?:and|then|and then) (?:open |show |go to |select )?(?:its |the |me )?(?:settings|preferences|about|zoom in|zoom out|actual size)$/u.test(goal)) return true;
+  if (/^(?:open|launch|bring up) [\p{L}\p{N} .+’-]{1,55} and (?:open )?[\p{L}\p{N} .+’-]{1,55} side by side$/u.test(layout)) return true;
+  if (/^(?:open|launch|bring up) (?:my |the )?[\p{L}\p{N} .+’-]{1,59} app$/u.test(goal) && !/\b(?:instead|without|never|not|to|in|on|at)\b/u.test(goal)) return true;
+  if (/^(?:open|launch|bring up) (?:my |the )?(?:apple )?(?:calender|ical|text edit|clock|calculator|calendar|maps|notes|reminders|mail|textedit)(?: app)?(?:,? (?:and|then|and then|&) |, ).+/u.test(goal)
+      && !/\b(?:don't|don’t|do not|never|instead of|without)\b/u.test(goal)) return true;
+  if (/^open (?:calculator|clock|maps|notes|reminders|calendar|textedit)$/u.test(goal)) return false;
+  if (/^(?:open|show|bring up|switch to)(?: me)? (?:the )?stop ?watch(?: (?:in|on) (?:the )?clock(?: app)?)?$/u.test(goal)) return true;
+  if (/^(?:open|launch|switch to|go to|bring up) (?:the )?(?:calculator|clock|maps|notes|reminders|calendar|textedit)(?: app)?(?:$|,? (?:and|then|to|in|on|at) .+)/u.test(goal)
+    && !/\b(?:don't|don’t|do not|never|instead of|without)\b/u.test(goal)) return true;
   return [
-    /^(?:use (?:my|this) mac to |control my mac[:,]? ).+/u,
+    /^(?:use (?:my|this) mac to|control my mac)[,:.?!]? .+/u,
     /^(?:read a (?:document|pdf)|scan a document)$/u,
     /^(?:start (?:a )?focus(?: timer)?|(?:pause|resume|stop|cancel) focus(?: timer)?|end focus|(?:focus (?:for )?|start (?:a )?focus timer for )\d{1,3}[- ](?:minutes?|mins?)|start (?:a )?\d{1,3}[- ](?:minutes?|mins?) focus (?:timer|session))$/u,
     /^(?:scan (?:a |my )?folder|choose (?:a )?folder|analy[zs]e (?:a )?folder|folder scan)$/u,

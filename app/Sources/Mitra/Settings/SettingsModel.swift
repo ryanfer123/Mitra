@@ -30,7 +30,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     switch self {
     case .general: "gearshape"
     case .dashboard: "menubar.rectangle"
-    case .cowork: "square.grid.2x2"
+    case .cowork: "waveform.and.mic"
     case .voice: "speaker.wave.2"
     case .screen: "display"
     case .memory: "book"

@@ -123,17 +123,27 @@ function scheduleResize(): void {
   });
 }
 
+// Keep narration in the study card's flow even when the renderer replaces its children.
+// Only 3D scenes need an overlay above the zoom controls.
+const lessonBar = document.getElementById("lesson");
+function placeNarration(): void {
+  if (!lessonBar) return;
+  const card = lessonBar.hidden ? null : stage.querySelector<HTMLElement>(".study");
+  const target = card ?? document.body;
+  if (lessonBar.parentElement !== target) target.append(lessonBar);
+  if (card || lessonBar.hidden) stage.style.removeProperty("--lesson-inset");
+}
+
 if (typeof ResizeObserver !== "undefined") {
   new ResizeObserver(() => scheduleResize()).observe(stage);
   // Spoken lines wrap differently across languages. Reserve the actual caption
   // and replay row height so a small window never draws a moving model over text.
-  const lesson = document.getElementById("lesson");
-  if (lesson) new ResizeObserver(() => {
-    if (lesson.hidden) return;
-    const inset = Math.ceil(window.innerHeight - lesson.getBoundingClientRect().top - 14);
+  if (lessonBar) new ResizeObserver(() => {
+    if (lessonBar.hidden || lessonBar.parentElement !== document.body) return;
+    const inset = Math.ceil(window.innerHeight - lessonBar.getBoundingClientRect().top - 14);
     stage.style.setProperty("--lesson-inset", inset + "px");
     scheduleResize();
-  }).observe(lesson);
+  }).observe(lessonBar);
 }
 
 /** The newest program shown, so the scene can be drawn again after the GPU resets. */
@@ -159,6 +169,7 @@ function show(program: string, isStreaming: boolean): void {
     });
     renderer.update(attachLabels(program), isStreaming);
     if (!isStreaming) enhanceAnswers(stage);
+    if (lessonBar && !lessonBar.hidden) placeNarration();
     // Two animation frames give WebKit a paint opportunity after the first content.
     if (pendingFrame && stage.querySelector(".oui3-figure, .fv-card, .fv-tile, table, canvas, .oui3-table, .oui3-card")) {
       const frame = pendingFrame;
@@ -231,35 +242,35 @@ watchPixelDensity();
 
 window.mitra = {
   lesson(text, hindi) {
-    const bar = document.getElementById("lesson")!;
+    if (!lessonBar) return;
+    const bar = lessonBar;
+    bar.hidden = false;
+    placeNarration();
     const caption = document.getElementById("caption")!;
     const playback = document.getElementById("playback")!;
-    const english = document.getElementById("english")!;
-    const hindiButton = document.getElementById("hindi")!;
+    const language = document.getElementById("lesson-language")!;
     const send = (lessonAction: "stop" | "en" | "hi") =>
       window.webkit?.messageHandlers?.mitra?.postMessage({ lessonAction });
     document.body.classList.add("planet");
-    bar.hidden = false;
     bar.lang = hindi ? "hi" : "en";
     stage.lang = bar.lang;
-    caption.textContent = text || (stage.querySelector(".study")
-      ? (hindi ? "चरण चुनें या खुद को परखें" : "Choose a stage or try the quiz")
-      : hindi ? "घुमाने के लिए खींचें। ज़ूम करने के लिए स्क्रॉल करें" : "Drag to rotate. Scroll to zoom.");
-    playback.textContent = text
-      ? (hindi ? "■  रोकें" : "■  Stop")
-      : (hindi ? "▶  फिर सुनें" : "▶  Replay");
-    playback.onclick = () => send(text ? "stop" : hindi ? "hi" : "en");
-    english.setAttribute("aria-pressed", String(!hindi));
-    hindiButton.setAttribute("aria-pressed", String(hindi));
-    english.onclick = () => send("en");
-    hindiButton.onclick = () => send("hi");
+    bar.setAttribute("aria-label", hindi ? "पाठ का ऑडियो" : "Narration");
+    const speaking = text.trim().length > 0;
+    caption.hidden = !speaking;
+    caption.textContent = speaking ? text : "";
+    playback.textContent = speaking ? (hindi ? "रोकें" : "Stop") : (hindi ? "फिर सुनें" : "Replay");
+    playback.onclick = () => send(speaking ? "stop" : hindi ? "hi" : "en");
+    language.lang = hindi ? "en" : "hi";
+    language.textContent = hindi ? "Listen in English" : "हिन्दी में सुनें";
+    language.onclick = () => send(hindi ? "en" : "hi");
   },
   mark,
   start(frameID = 0) {
     pendingFrame = frameID;
     document.body.classList.remove("planet");
     stage.removeAttribute("lang");
-    document.getElementById("lesson")?.setAttribute("hidden", "");
+    if (lessonBar) lessonBar.hidden = true;
+    placeNarration();
     startAnswer(); // photos that arrive from now on belong to this answer
     pacer.start();
     guide.reset();

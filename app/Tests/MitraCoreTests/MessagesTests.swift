@@ -19,7 +19,7 @@ private func sameJSON(_ a: Data, _ b: Data) throws -> Bool {
 
 @Test func appMessagesMatchTheSharedExamples() throws {
   let all = try examples("app")
-  #expect(all.count == 35)
+  #expect(all.count == 36)
   for example in all {
     let message = try JSONDecoder().decode(AppMessage.self, from: example)
     #expect(try sameJSON(try JSONEncoder().encode(message), example))

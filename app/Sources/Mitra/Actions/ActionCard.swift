@@ -26,8 +26,9 @@ import SwiftUI
 final class ActionCards {
   /// Something waits for the user's click (or shows text to copy), so another card must wait. A
   /// "done, with Undo" card never blocks: it simply makes room.
-  var isBusy: Bool { panel != nil && !showingDone }
-  var isShowing: Bool { panel != nil }
+  var isBusy: Bool { isShowing && !showingDone }
+  var isShowing: Bool { panel != nil || review != nil }
+  private(set) var review: MacTaskView? { didSet { onChanged() } }
 
   private var showingDone = false
 
@@ -44,15 +45,26 @@ final class ActionCards {
 
   /// Ask for a click. `then` gets true for the button, false for Cancel or Esc, nil when nobody clicked
   /// in 2 minutes.
-  func ask(_ ask: Ask, then: @escaping @MainActor (Bool?) -> Void) {
+  func ask(_ ask: Ask, inNotch: Bool = false, then: @escaping @MainActor (Bool?) -> Void) {
     close(answer: false)
     let model = CardModel()
     decide = then
     let mine = shownCount + 1
-    show(ApprovalCard(ask: ask, model: model) { [weak self] yes in
+    let finish: @MainActor (Bool) -> Void = { [weak self] yes in
       guard !yes || model.armed else { return }
       self?.close(answer: yes, onlyCard: mine)
-    }, model: model)
+    }
+    if inNotch, ask.code == nil, ask.warning == nil {
+      shownCount = mine
+      review = MacTaskView(title:ask.title,detail:ask.details,button:ask.button,
+        stop:{ finish(false) }, approve:{ finish(true) }, enabled:{ model.armed })
+      Task { @MainActor in
+        try? await Task.sleep(for:.milliseconds(600))
+        model.armed = true
+      }
+    } else {
+      show(ApprovalCard(ask:ask,model:model,answer:finish),model:model)
+    }
     expiry = Task { [weak self] in
       try? await Task.sleep(for: .seconds(120))
       if !Task.isCancelled { self?.close(answer: nil) }
@@ -111,12 +123,13 @@ final class ActionCards {
 
   /// With `onlyCard`, closes only if that card is still the one showing.
   private func close(answer: Bool?, onlyCard: Int? = nil) {
-    if let onlyCard, onlyCard != shownCount || panel == nil { return }
+    if let onlyCard, onlyCard != shownCount || !isShowing { return }
     showingDone = false
     expiry?.cancel()
     expiry = nil
     let waiting = decide
     decide = nil
+    if review != nil { review = nil }
     panel?.vanish()
     panel = nil
     waiting?(answer)
@@ -280,10 +293,7 @@ private struct CopyCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack {
-        VStack(alignment: .leading, spacing: 2) {
-          Text("Text ready to copy").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-          Text("No editable field was selected.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.72))
-        }
+        Text("No text field selected").font(.system(size: 15, weight: .medium)).foregroundStyle(.white)
         Spacer()
         Button(action: close) {
           Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white.opacity(0.6))
@@ -299,11 +309,10 @@ private struct CopyCard: View {
           .foregroundStyle(.white.opacity(0.9))
           .textSelection(.enabled)
           .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(12)
+          .padding(.vertical, 6)
       }
       .frame(maxHeight: 180)
       .fixedSize(horizontal: false, vertical: true)
-      .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
       HStack {
         Spacer()
         let label = model.copied ? "Copied" : "Copy"

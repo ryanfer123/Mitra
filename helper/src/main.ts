@@ -388,9 +388,15 @@ function handle(message: AppMessage): void {
     case "turn.card":
       void runner.cardDone(message.turnId);
       break;
+    case "history.local":
+      // Display verified Mac actions locally without adding them to model prompts.
+      conversations.add({turnId: message.turnId, threadId: message.id, question: message.summary, lines: [message.text]});
+      sendHistory();
+      break;
     case "history.clear":
       forecasts = weatherService();
       speech = undefined;
+      runner.resetSession();
       conversations.clear();
       sendHistory();
       break;

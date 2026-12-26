@@ -21,11 +21,6 @@ import Testing
   #expect(cleanKey("") == nil)
 }
 
-@Test func onlyALongKeyShowsItsEnding() {
-  #expect(keyEnding("sk-1234567890-3f9a") == "3f9a")
-  #expect(keyEnding("short-key") == nil)
-}
-
 @Test func aPasteIsToldFromTyping() {
   #expect(looksPasted(from: "", to: "sk-1234567890abcdef"))
   #expect(!looksPasted(from: "sk-1234567890abcde", to: "sk-1234567890abcdef"))
@@ -59,4 +54,24 @@ import Testing
   let offline: [KeyService: KeyResult] = [.sarvam: .unsure, .openai: .unsure]
   #expect(SetupStep.next(modelService: .openai, keys: offline, microphone: true, accessibility: true) == .ready)
   #expect(SetupStep.next(modelService: .openai, keys: [:], microphone: true, accessibility: true) == .ready)
+}
+
+@Test func importOnlyExplicitSarvamAssignments() {
+  #expect(sarvamValue(in:"UNRELATED=value\nSARVAM_API_KEY='example' # note") == "example")
+  #expect(sarvamValue(in:"export SARVAM_API_KEY = example\r\n") == "example")
+  #expect(sarvamValue(in:"SARVAM_API_KEY=\"example\"") == "example")
+  for bad in ["SARVAM_API_KEY=", "OTHER_SARVAM_API_KEY=example", "# SARVAM_API_KEY=example",
+              "SARVAM_API_KEY=$OTHER", "SARVAM_API_KEY='unterminated", "SARVAM_API_KEY=$(command)",
+              "SARVAM_API_KEY=a\nSARVAM_API_KEY=b"] {
+    #expect(sarvamValue(in: bad) == nil)
+  }
+}
+
+@Test func spokenCoworkVariantsRequireAnExplicitCommand() {
+  for prefix in ["Cowork,", "Co-work:", "Co work.", "Cowork mode,", "Control my Mac.", "Please use my Mac to"] {
+    #expect(DesktopRequest(prefix + " open Clock") == .operate("open Clock"))
+  }
+  for phrase in ["Cowork", "Coworking in Mumbai", "What can Cowork do?", "Don't use my Mac to open Clock"] {
+    #expect(DesktopRequest(phrase) == nil)
+  }
 }

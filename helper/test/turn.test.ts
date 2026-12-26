@@ -751,8 +751,8 @@ describe("the saved conversation", () => {
     await t.converse("a", "First?", "One. Two. Three.");
     t.runner.cancel("a", 1);
     expect(said).toEqual([
-      { turnId: "a", question: "First?", lines: ["One.", "Two.", "Three."] },
-      { turnId: "a", question: "First?", lines: ["One."] },
+      { turnId: "a", threadId: "a", question: "First?", lines: ["One.", "Two.", "Three."] },
+      { turnId: "a", threadId: "a", question: "First?", lines: ["One."] },
     ]);
   });
 });
@@ -928,7 +928,7 @@ describe("the opening line of a 3D answer", () => {
     await over;
     expect(call.signal.aborted).toBe(true);
     expect(t.order().at(-1)).toBe("speechEnd 0");
-    expect(heard).toEqual([{ turnId: "a", question: ENGINE, lines: [OPENING] }]);
+    expect(heard).toEqual([{ turnId: "a", threadId: "a", question: ENGINE, lines: [OPENING] }]);
     // Interrupted before it was ready: the quick request stops too.
     const second = await t.ask("b", ENGINE);
     t.runner.cancel("b", 0);
@@ -1858,7 +1858,7 @@ describe("after the user clicks a card", () => {
     asked.reply.push("All 42 tests passed.").end();
     await over;
     expect(t.order()).toEqual(["speech 0", "speechEnd 0", "done"]); // no "transcribed": nobody spoke
-    expect(said).toEqual([{ turnId: "a", question: "Clicked the card: Run npm test", lines: ["All 42 tests passed."] }]);
+    expect(said).toEqual([{ turnId: "a", threadId: "a", question: "Clicked the card: Run npm test", lines: ["All 42 tests passed."] }]);
     expect(heard).toEqual([]); // nothing the user said, so nothing to learn from
   });
 
@@ -2249,6 +2249,8 @@ describe("direct Sarvam weather", () => {
 
 it.each([
   "Focus for 25 minutes", "Start a 15-minute focus timer", "Pause focus", "Resume focus", "End focus",
+  "Open Clock and show the stopwatch.", "Show me the stopwatch.", "Could you open Calculator and add two and two?", "Switch to Maps.",
+  "Please use my Mac to open Clock.", "Launch Reminders.", "Control my Mac. Open Calendar.",
   "Read a document", "Read a PDF", "Scan a document", "Use my Mac to open Notes", "Control my Mac: click Copy",
   "Start a 25-minute focus timer", "Focus for 15 minutes", "Stop focus", "Resume focus timer", "Pause focus",
   "Use my Mac to open Calculator", "Control my Mac: open Clock", "Read a document", "Read a PDF.", "Scan a document",
@@ -2372,12 +2374,43 @@ describe("Sarvam planner turns", () => {
     expect(call.tools?.map(tool => tool.name)).toEqual(["prepare_meeting"]);
     expect(call.system).toContain("review");
     const input = { title: "Demo", from: "2099-03-03T15:00", task: "Prepare slides", minutesBefore: 15 };
-    call.reply.push({ calls: [{ id: "one", name: "prepare_meeting", input }], replay: [] }).end();
+    call.reply.push({ calls: [{ id: "one", name: "prepare_meeting", input: { ...input, minutesBefore: 45 } }], replay: [] }).end();
     await t.until(() => t.modelCalls.length === 2);
     expect(t.modelCalls[1]?.toolsOff).toBe(true);
     t.modelCalls[1]!.reply.push("Review the event and reminder.").end();
     await over;
     expect(requests).toMatchObject([{ type: "app.do", action: { kind: "meeting", ...input } }]);
+  });
+
+  it("keeps the revised half-hour start when Sarvam rounds it down on the next edit", async () => {
+    const { plannerAbilities } = await import("../src/abilities/planner.ts");
+    const { AppActions } = await import("../src/actions/appActions.ts");
+    const previews: HelperMessage[] = [];
+    const actions = new AppActions(m => {
+      if (m.type !== "app.do") return;
+      previews.push(m);
+      actions.answer({ type: "app.did", id: m.id, status: "waiting" });
+    });
+    const t = setup();
+    t.script.modelService = "Sarvam";
+    t.abilities.push(...plannerAbilities(actions));
+    const cases = [
+      ["Schedule a review at 3 pm in Studio B and remind me 25 minutes before", "15:00", "16:00", "Studio B"],
+      ["Actually move it to 4:30 pm and keep the same reminder", "16:30", "17:30", "Studio B"],
+      ["Change the location to Studio C and make it 45 minutes long", "16:00", "16:45", "Studio C"],
+    ] as const;
+    for (const [i, [question, start, end, place]] of cases.entries()) {
+      const { call, over } = await t.ask(String(i), question);
+      const input = { title: "Review", task: "Prepare", place, from: "2099-01-05T" + start,
+        to: "2099-01-05T" + end, minutesBefore: i === 2 ? 45 : 25 };
+      call.reply.push({ calls: [{ id: "step" + i, name: "prepare_meeting", input }], replay: [] }).end();
+      await t.until(() => t.modelCalls.length === 2 * (i + 1));
+      t.modelCalls.at(-1)!.reply.push("Review the event and reminder.").end();
+      await over;
+    }
+    expect(previews).toHaveLength(3);
+    expect(previews.at(-1)).toMatchObject({ action: { kind: "meeting", place: "Studio C",
+      from: "2099-01-05T16:30", to: "2099-01-05T17:15", minutesBefore: 25 } });
   });
 
   it("rejects a second function in a single planner response", async () => {
@@ -2397,4 +2430,79 @@ describe("Sarvam planner turns", () => {
     expect(sent).not.toHaveBeenCalled();
     expect(t.order()).toContain("failed");
   });
+});
+
+
+it.each([
+  ["Open VS Code and IINA", "Open VS Code and IINA"],
+  ["Now swap sides", "Now swap sides"],
+  ["Put PDFgear and VS Code side by side", "Put PDFgear and VS Code side by side"],
+  ["Arrange Clock and VS Code side-by-side and focus for 25 minutes", "Arrange Clock and VS Code side-by-side and focus for 25 minutes"],
+  ["Put them side by side", "Put them side by side"],
+  ["Replace the left app with Clock", "Replace the left app with Clock"],
+  ["Open VS Code and Clock side by side and start a 25-minute focus timer.", "Open VS Code and Clock side by side and start a 25-minute focus timer."],
+  ["Cowork, open Clock and show the stopwatch.", "open Clock and show the stopwatch."],
+  ["Co-work: open Calculator", "Co-work: open Calculator"],
+  ["Co work. Open Maps.", "Co work. Open Maps."],
+  ["Cowork mode, open Reminders.", "Cowork mode, open Reminders."],
+  ["Cowork, read a PDF", "read a PDF"],
+  ["Cowork, scan my downloads", "scan my downloads"],
+  ["Cowork, focus for 25 minutes", "focus for 25 minutes"],
+])("routes a spoken task without prompting for a category: %s", async (text, goal) => {
+  const t = setup({});
+  t.script.transcript = async () => text;
+  t.runner.start("a");
+  await t.runner.end("a");
+  expect(t.sent).toContainEqual({type:"turn.localTool",turnId:"a",text:goal});
+  expect(t.modelCalls).toHaveLength(0);
+});
+
+it.each(["Cowork, plan two days in Mumbai", "Cowork, explain why a clock ticks", "Show me notes on solar power",
+  "Cowork, draw a 3D motor", "Do not open Clock", "Cowork, how do I open Calendar?", "Coworking in Mumbai",
+  "Cowork, translate open Clock into Hindi", "Could you explain the stopwatch?"])("keeps %s out of Mac controls", async text => {
+  const t = setup({});
+  await t.converse("a", text, "A short answer.");
+  expect(t.sent.some(message => message.type === "turn.localTool")).toBe(false);
+  expect(t.modelCalls.length).toBeGreaterThan(0);
+});
+
+it.each([
+  ["open my calender app and add new year celebration at 11 pm on 31 december", "add_event"],
+  ["Open Calendar and schedule an event tomorrow at 9 and remind me 30 minutes before", "prepare_meeting"],
+  ["Open Notes and write a checklist for the interview", "add_note"],
+  ["Open my Reminders app and add a team sync for next Tuesday", "add_reminder"],
+  ["Open Mail and draft a thank you email", "draft_email"],
+])("limits the tools for %s", async (q, tool) => {
+  const {plannerAbilities} = await import("../src/abilities/planner.ts");
+  const {AppActions} = await import("../src/actions/appActions.ts");
+  const t = setup();
+  t.script.modelService = "Sarvam";
+  t.abilities.push(...plannerAbilities(new AppActions(vi.fn())));
+  const {call, over} = await t.ask("a",q);
+  expect(call.tools?.map(entry => entry.name)).toEqual([tool]);
+  expect(call.messages).toHaveLength(1);
+  expect(t.sent.some(message => message.type === "turn.localTool")).toBe(false);
+  call.reply.push("What should I call it?").end();
+  await over;
+});
+
+it("keeps edits together until the user starts a new chat", async () => {
+  const threads: (string | undefined)[] = [];
+  const t = setup({ said: entry => threads.push(entry.threadId) });
+  await t.converse("a", "Schedule a review at 9 pm tomorrow", "Review the event.");
+  await t.converse("b", "Actually, make it 10:30 pm instead", "Review the change.");
+  await t.converse("c", "Add a reminder 25 minutes before", "Review the reminder.");
+  t.runner.resetSession();
+  await t.converse("d", "Make it 9 instead", "Which event?");
+  await t.converse("e", "Show the weather in Mumbai", "Sunny.");
+  await t.converse("f", "Add 2 and 2", "Four.");
+  expect(threads).toEqual(["a", "a", "a", "d", "e", "f"]);
+});
+
+it("links references inside a question, even without a correction prefix", async () => {
+  const threads: (string | undefined)[] = [];
+  const t = setup({ said: entry => threads.push(entry.threadId) });
+  await t.converse("a", "What is 17 percent of 850?", "144.5.");
+  await t.converse("b", "What would the total be if I added that amount to 850?", "994.5.");
+  expect(threads).toEqual(["a", "a"]);
 });

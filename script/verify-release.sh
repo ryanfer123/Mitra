@@ -45,6 +45,7 @@ for _ in range(5):
     assert json.loads(result.stdout.splitlines()[0])["type"] == "ready"
 print("Bundled helper, launch through exit (ms)", times, "median",statistics.median(times))
 PY
+"$app/Helpers/node" script/verify-workspace.mjs "$work/Mitra.app"
 MITRA_SNAPSHOTS="$work/previews" MITRA_LAUNCHER_ONLY=1 "$app/MacOS/Mitra" > "$work/render.log" 2>&1
 for screen in home dictation welcome; do test -s "$work/previews/mitra-$screen.png"; done
 echo "Verified $work/Mitra.app and rendered $work/previews"

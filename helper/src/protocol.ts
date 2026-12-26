@@ -128,6 +128,7 @@ export const AppMessage = z.discriminatedUnion("type", [
    */
   z.object({ type: z.literal("turn.card"), turnId }),
   /** The Clear button in the notch: delete the saved conversation. */
+  z.object({ type: z.literal("history.local"), id: z.string(), turnId: z.string(), summary: z.string(), text: z.string() }),
   z.object({ type: z.literal("history.clear") }),
   /** The New session button in the notch: drop active context while keeping memory files and Recent list. */
   z.object({ type: z.literal("session.reset") }),
@@ -501,7 +502,7 @@ export const HelperMessage = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("history"),
     entries: z
-      .array(z.object({ id: z.string(), at: z.string().max(40), question: z.string().max(2000), reply: z.string().max(4000) }))
+      .array(z.object({ id: z.string(), threadId: z.string().optional(), at: z.string().max(40), question: z.string().max(2000), reply: z.string().max(4000) }))
       .max(100),
   }),
   /**

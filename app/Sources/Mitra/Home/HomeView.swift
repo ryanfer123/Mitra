@@ -38,12 +38,30 @@ struct HomeView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       topRow.padding(.top, model.headerInset)
-      VStack(alignment: .leading, spacing: 18) {
+      if let task = model.macTask {
+        task
+      } else if let draft = model.dictation {
+        draft
+      } else {
+        dashboard
+      }
+    }
+    .frame(width: Self.width)
+    .fixedSize(horizontal: false, vertical: true)
+    .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.86), value: model.openEntry)
+    .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.86), value: model.jobs)
+  }
+
+  private var dashboard: some View {
+      VStack(alignment: .leading, spacing: 14) {
+        if let timer = model.local?.focusTimer, timer.session != .idle {
+          FocusControls(timer: timer)
+        }
         if let local = model.local, model.question == nil, model.focus == nil, !clipIsOpen {
           if let tool = local.tools.source {
             MacToolView(model: local, tool: tool)
           } else {
-            AssistantView(model: local)
+            AssistantView(model: local, newChat: actions.newSession)
           }
         } else {
           hello
@@ -60,11 +78,6 @@ struct HomeView: View {
       .padding(.horizontal, 20)
       .padding(.top, 12)
       .padding(.bottom, 15)
-    }
-    .frame(width: Self.width)
-    .fixedSize(horizontal: false, vertical: true)
-    .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.86), value: model.openEntry)
-    .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.86), value: model.jobs)
   }
 
   // ---- the top ----
@@ -75,7 +88,13 @@ struct HomeView: View {
       MitraMark(size: 23)
       Text("Mitra").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.94))
       Spacer()
-      DashboardControls(local: model.local, settings: actions.openSettings)
+      if let task = model.macTask {
+        Button(task.closing ? "Close" : task.button == nil ? "Stop" : "Cancel", action: task.stop)
+          .buttonStyle(.plain).font(.system(size: 13, weight: .medium))
+          .foregroundStyle(.white.opacity(0.84)).padding(.trailing, 6)
+      } else if model.dictation == nil {
+        DashboardControls(local: model.local, settings: actions.openSettings)
+      }
     }
     .padding(.leading, 20)
     .padding(.trailing, 14)
@@ -212,7 +231,7 @@ struct HomeView: View {
         } label: {
           HStack(spacing: 6) {
             Image(systemName: "clock.arrow.circlepath")
-            Text("Recent questions")
+            Text("Recent conversations")
             Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
               .rotationEffect(.degrees(recentCollapsed ? 0 : 90))
           }
@@ -225,14 +244,16 @@ struct HomeView: View {
         Spacer()
         if !model.entries.isEmpty {
           HStack(spacing: 10) {
-            MoreButton(startedFresh ? "Fresh session" : "New session") {
-              actions.newSession()
-              startedFresh = true
-            }
-            .task(id: startedFresh) {
-              guard startedFresh else { return }
-              try? await Task.sleep(for: .seconds(2))
-              startedFresh = false
+            if model.local?.answers.visible != true {
+              MoreButton(startedFresh ? "Chat started" : "New chat") {
+                actions.newSession()
+                startedFresh = true
+              }
+              .task(id: startedFresh) {
+                guard startedFresh else { return }
+                try? await Task.sleep(for: .seconds(2))
+                startedFresh = false
+              }
             }
             MoreButton(isClearing ? "Delete all for good?" : "Clear", danger: isClearing) {
               if isClearing { actions.clearHistory() }
@@ -279,7 +300,7 @@ struct HomeView: View {
     VStack(spacing: 1) {
       ForEach(entries) { entry in
         EntryRow(
-          entry: entry, isOpen: model.openEntry == entry.id, clip: model.clips?.items[entry.id], library: model.clips,
+          entry: entry, isOpen: model.openEntry == entry.id, clip: model.clips?.items[entry.latest.id] ?? model.clips?.items[entry.id], library: model.clips,
           hovering: model.pointedEntry == entry.id
         ) {
           model.openEntry = model.openEntry == entry.id ? nil : entry.id
@@ -381,7 +402,9 @@ private struct EntryRow: View {
         VStack(alignment: .leading, spacing: isOpen ? 8 : 3) {
           Text(entry.question).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.92))
             .lineLimit(isOpen ? nil : 1)
-          if isOpen || clip?.saved != nil {
+          if !isOpen, let last = entry.updates?.last {
+            Text(last.question).font(.system(size:12.5)).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+          } else if isOpen || clip?.saved != nil {
             if clip?.saved != nil, !isOpen {
               Text("Saved in Downloads").font(.system(size: 12.5)).foregroundStyle(Color(red: 0.36, green: 0.86, blue: 0.5))
             } else {
@@ -390,11 +413,21 @@ private struct EntryRow: View {
                 .lineLimit(isOpen ? nil : 1)
             }
           }
+          if isOpen {
+            ForEach(entry.updates ?? []) { update in
+              VStack(alignment:.leading,spacing:4) {
+                Text(update.question).font(.system(size:13,weight:.medium)).foregroundStyle(.white.opacity(0.92))
+                if !update.reply.isEmpty {
+                  Text(update.reply).font(.system(size:12.5)).foregroundStyle(.white.opacity(0.72))
+                }
+              }.padding(.top,5)
+            }
+          }
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
-        Text(Self.time(entry.date))
+        Text(Self.time(entry.latest.date))
           .font(.system(size: 12).monospacedDigit())
           .foregroundStyle(.white.opacity(0.64))
           .lineLimit(1).fixedSize().padding(.top, 1)
@@ -409,9 +442,14 @@ private struct EntryRow: View {
     .buttonStyle(.plain)
     .contextMenu {
       Button("Copy question") { copyEntry(entry.question) }
-      Button("Copy answer") { copyEntry(entry.reply) }.disabled(entry.reply.isEmpty)
+      Button("Copy answer") { copyEntry(entry.latest.reply) }.disabled(entry.latest.reply.isEmpty)
+      if entry.updates != nil { Button("Copy conversation") { copyEntry(transcript) } }
     }
-    .accessibilityLabel("You said: \(entry.question). Mitra said: \(entry.reply)")
+    .accessibilityLabel(isOpen ? transcript : entry.question)
+  }
+
+  private var transcript:String {
+    ([entry] + (entry.updates ?? [])).map { $0.question + "\n" + $0.reply }.joined(separator:"\n\n")
   }
 
   private func copyEntry(_ text: String) {

@@ -167,6 +167,7 @@ public enum AppMessage: Equatable, Sendable {
   case turnCard(turnId: String)
   /// Delete the saved conversation.
   case historyClear
+  case localHistory(id: String, turnId: String, summary: String, text: String)
   /// Start a fresh session: drop active context while keeping memory files and the Recent list.
   case sessionReset
   /// Sent once, a moment after turnEnd.
@@ -206,6 +207,7 @@ extension AppMessage: Codable {
     case turnEnd = "turn.end"
     case turnText = "turn.text"
     case turnCard = "turn.card"
+    case localHistory = "history.local"
     case historyClear = "history.clear"
     case sessionReset = "session.reset"
     case turnScreen = "turn.screen"
@@ -281,6 +283,11 @@ extension AppMessage: Codable {
       self = .turnText(turnId: try box.decode(String.self, forKey: .turnId), text: try box.decode(String.self, forKey: .text), focus: try box.decodeIfPresent(String.self, forKey: .focus))
     case .turnCard:
       self = .turnCard(turnId: try box.decode(String.self, forKey: .turnId))
+    case .localHistory:
+      self = .localHistory(id: try box.decode(String.self, forKey: .id),
+                           turnId: try box.decode(String.self, forKey: .turnId),
+                           summary: try box.decode(String.self, forKey: .summary),
+                           text: try box.decode(String.self, forKey: .text))
     case .historyClear:
       self = .historyClear
     case .sessionReset:
@@ -341,6 +348,12 @@ extension AppMessage: Codable {
     case .turnCard(let turnId):
       try box.encode(Kind.turnCard, forKey: .type)
       try box.encode(turnId, forKey: .turnId)
+    case .localHistory(let id, let turnId, let summary, let text):
+      try box.encode(Kind.localHistory, forKey: .type)
+      try box.encode(id, forKey: .id)
+      try box.encode(turnId, forKey: .turnId)
+      try box.encode(summary, forKey: .summary)
+      try box.encode(text, forKey: .text)
     case .historyClear:
       try box.encode(Kind.historyClear, forKey: .type)
     case .sessionReset:

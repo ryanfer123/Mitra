@@ -15,6 +15,7 @@ struct MacControls {
   let app: String
   let window: AXUIElement?
   let targets: [Target]
+  private(set) var clockSelection: Bool? = nil
   var choices: [MacPlan.Choice] { targets.map(\.choice) }
 
   static func snapshot(goal: String, blocked: Set<String>) -> Self? {
@@ -32,12 +33,25 @@ struct MacControls {
       return targets.isEmpty ? nil : Self(pid:pid,app:"Other",window:nil,targets:targets)
     }
     let root = AXUIElementCreateApplication(pid)
-    AXUIElementSetMessagingTimeout(root,0.2)
-    guard let raw = attr(root,"AXFocusedWindow"), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
+    AXUIElementSetMessagingTimeout(root,0.5)
+    let namedClock = current == "Clock" ? MacPlan(goal:goal).clockTab.flatMap(ClockNavigation.init(rawValue:)) : nil
+    var focused = attr(root,"AXFocusedWindow") ?? attr(root,"AXMainWindow")
+    if focused == nil, namedClock != nil,
+       let windows = attr(root,"AXWindows") as? [AXUIElement], windows.count == 1 {
+      focused = windows.first
+    }
+    guard let raw = focused, CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
     let window = raw as! AXUIElement
     guard let bounds = frame(window), attr(window,"AXMinimized") as? Bool != true,
       attr(window,"AXSubrole") as? String == "AXStandardWindow",
       ((attr(window,"AXSheets") as? [AXUIElement]) ?? []).isEmpty else { return nil }
+    if let tab = namedClock {
+      // Read only navigation state on this path. No alarm or timer contents.
+      let view = clockView(tab, window:window, bounds:bounds)
+      let element = view.element ?? clockCommand(tab, root:root)
+      let item = element.map { Target(choice:.init(.press,tab.rawValue), element:$0, frame:view.element == nil ? nil : frame($0)) }
+      return Self(pid:pid,app:current,window:window,targets:item.map { [$0] } ?? [], clockSelection:view.selected)
+    }
     var queue = [window]
     var index = 0
     let deadline = ContinuousClock.now + .milliseconds(650)
@@ -49,29 +63,80 @@ struct MacControls {
       switch role {
       case "AXButton", "AXRadioButton", "AXTextField", "AXTextArea":
         if let target = target(item,role:role,bounds:bounds) { targets.append(target) }
-      case "AXWindow","AXGroup","AXSplitGroup","AXToolbar","AXScrollArea","AXTabGroup","AXRadioGroup":
-        var children: CFArray?
-        if AXUIElementCopyAttributeValues(item,"AXChildren" as CFString,0,64,&children) == .success,
-           let items = children as? [AXUIElement] {
-          queue.append(contentsOf:items.prefix(max(0,220-queue.count)))
-        }
-      default: continue
+      case "AXStaticText","AXWebArea","AXMenu","AXMenuBar","AXImage","AXLink","AXSheet": continue
+      default:
+        // Containers can be unlabelled or vendor-specific. Only leaves from
+        // the explicit target list above can become planner choices.
+        guard attr(item,"AXSubrole") as? String != "AXSecureTextField" else { continue }
+        queue.append(contentsOf:children(item).prefix(max(0,220-queue.count)))
       }
     }
     return Self(pid:pid,app:current,window:window,targets:targets)
+  }
+
+  static func children(_ item: AXUIElement) -> [AXUIElement] {
+    if let values = attr(item,"AXChildren") as? [AXUIElement] { return Array(values.prefix(64)) }
+    var values: CFArray?
+    guard AXUIElementCopyAttributeValues(item,"AXChildren" as CFString,0,64,&values) == .success else { return [] }
+    return values as? [AXUIElement] ?? []
+  }
+
+  /// Read through the toolbar's nested groups. The immediate parent may be
+  /// a segmented control, and the system may omit the radio button's frame.
+  private static func clockView(_ tab: ClockNavigation, window: AXUIElement, bounds: CGRect)
+    -> (element: AXUIElement?, selected: Bool?) {
+    var queue = [(window,false)]
+    var index = 0
+    var match: AXUIElement?
+    var selected: Bool?
+    let deadline = ContinuousClock.now + .milliseconds(500)
+    while index < queue.count, ContinuousClock.now < deadline {
+      let (item,inside) = queue[index]
+      index += 1
+      let role = attr(item,"AXRole") as? String
+      if role == "AXRadioButton" || role == "AXTab" {
+        guard inside, attr(item,"AXHidden") as? Bool != true,
+              attr(item,"AXEnabled") as? Bool != false else { continue }
+        if let rect = frame(item), !bounds.intersects(rect) { continue }
+        let description = attr(item,"AXDescription") as? String
+        let title = attr(item,"AXTitle") as? String
+        guard tab.matchesRadio(description:description, title:title) else { continue }
+        guard match == nil else { return (nil,nil) }
+        match = item
+        selected = ClockNavigation.selected(attr(item,"AXValue")) ?? ClockNavigation.selected(attr(item,"AXSelected"))
+        continue
+      }
+      if ["AXStaticText","AXTextField","AXTextArea","AXWebArea","AXSheet","AXList","AXTable"].contains(role) { continue }
+      let toolbar = inside || role == "AXToolbar" || role == "AXTabGroup" || role == "AXRadioGroup"
+      queue.append(contentsOf:children(item).prefix(max(0,128-queue.count)).map { ($0,toolbar) })
+    }
+    return (match,selected)
+  }
+
+  /// Clock's View menu is a native alternative when the toolbar is collapsed.
+  /// Never send menu contents or arbitrary item identifiers to the planner.
+  private static func clockCommand(_ tab: ClockNavigation, root: AXUIElement) -> AXUIElement? {
+    guard let raw = attr(root,"AXMenuBar"), CFGetTypeID(raw) == AXUIElementGetTypeID(),
+          let view = children(raw as! AXUIElement).first(where: {
+            attr($0,"AXIdentifier") as? String == "com.apple.menu.view"
+          }), let menu = children(view).first, attr(menu,"AXRole") as? String == "AXMenu" else { return nil }
+    return children(menu).first {
+      attr($0,"AXRole") as? String == "AXMenuItem" &&
+      attr($0,"AXIdentifier") as? String == tab.command && attr($0,"AXEnabled") as? Bool != false
+    }
   }
 
   static func systemApp(_ url: URL?) -> Bool {
     url?.resolvingSymlinksInPath().path.hasPrefix("/System/Applications/") == true
   }
 
-  private static func attr(_ item: AXUIElement, _ key: String) -> CFTypeRef? {
+  static func attr(_ item: AXUIElement, _ key: String) -> CFTypeRef? {
     var value: CFTypeRef?
     guard AXUIElementCopyAttributeValue(item,key as CFString,&value) == .success else { return nil }
     return value
   }
 
-  private static func frame(_ item: AXUIElement) -> CGRect? {
+  static func frame(_ item: AXUIElement) -> CGRect? {
     guard let pos = attr(item,"AXPosition"), let size = attr(item,"AXSize"),
       CFGetTypeID(pos) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
     var p = CGPoint.zero, s = CGSize.zero
@@ -116,13 +181,40 @@ struct MacControls {
       guard let launched = try? await NSWorkspace.shared.openApplication(at:url,configuration:config) else { return false }
       for _ in 0..<15 {
         guard !Task.isCancelled else { return false }
-        if NSWorkspace.shared.frontmostApplication?.processIdentifier == launched.processIdentifier { return true }
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == launched.processIdentifier {
+          let root = AXUIElementCreateApplication(launched.processIdentifier)
+          if let raw = Self.attr(root, "AXMainWindow"), CFGetTypeID(raw) == AXUIElementGetTypeID(),
+             let rect = Self.frame(raw as! AXUIElement) {
+            await MitraPointer.shared.showWindow(rect)
+          }
+          return !Task.isCancelled && NSWorkspace.shared.frontmostApplication?.processIdentifier == launched.processIdentifier
+        }
         try? await Task.sleep(for:.milliseconds(80))
       }
       return false
     }
     guard !IsSecureEventInputEnabled(), let element = selected.element, element == targets[index].element,
           selected.frame == targets[index].frame else { return false }
+    if let rect = selected.frame, fresh.clockSelection != true {
+      await MitraPointer.shared.show(rect)
+      // A person may move the window, edit the field or switch apps during the cue.
+      guard !Task.isCancelled, !IsSecureEventInputEnabled(),
+            let again = Self.snapshot(goal: goal, blocked: blocked), again.pid == pid,
+            again.window == window, again.choices == choices,
+            again.targets[index].element == element, again.targets[index].frame == rect,
+            NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return false }
+      if again.clockSelection == true { return true }
+    }
+    if let tab = MacPlan(goal:goal).clockTab {
+      guard fresh.app == "Clock", step.choice == .init(.press,tab), step.text == nil else { return false }
+      if fresh.clockSelection == true { return true }
+      if AXUIElementPerformAction(element,"AXPress" as CFString) == .success { return true }
+      guard let named = ClockNavigation(rawValue:tab),
+            let menu = Self.clockCommand(named,root:AXUIElementCreateApplication(pid)),
+            !CFEqual(menu,element), !Task.isCancelled, !IsSecureEventInputEnabled(),
+            NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return false }
+      return AXUIElementPerformAction(menu,"AXPress" as CFString) == .success
+    }
     if let text = step.text {
       guard step.choice.kind == .type, Self.attr(element,"AXValue") as? String == "" else { return false }
       return AXUIElementSetAttributeValue(element,"AXValue" as CFString,text as CFString) == .success &&

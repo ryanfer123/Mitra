@@ -74,7 +74,7 @@ final class LocalCommands: NSObject, ObservableObject {
     @Published var listening = false
     @Published var inputLevel: Float = 0
     @Published var prompt = "Starting microphone…"
-    private enum InputMode { case button, held, released }
+    private enum InputMode { case button, cowork, held, released }
     private var inputMode: InputMode = .button
     private var inputID = UUID()
     private let testSpeaker = AVSpeechSynthesizer()
@@ -252,6 +252,17 @@ final class LocalCommands: NSObject, ObservableObject {
         }
     }
 
+    var recordingTask: Bool { inputMode == .cowork || inputMode == .released }
+
+    func stopFromCaption() {
+        if inputMode == .cowork {
+            inputMode = .held
+            releaseHold()
+        } else if inputMode != .released {
+            finishDictation()
+        }
+    }
+
     func finishDictation() {
         guard listening else { return }
         stop()
@@ -300,12 +311,12 @@ final class LocalCommands: NSObject, ObservableObject {
         }
     }
 
-    func dictate(hold: Bool = false, testing: Bool = false) {
+    func dictate(hold: Bool = false, testing: Bool = false, cowork: Bool = false) {
         guard !busy else { return }
         if listening && !hold { finishDictation(); return }
         stop()
         let id = inputID
-        inputMode = hold ? .held : .button
+        inputMode = hold ? .held : (cowork ? .cowork : .button)
         finalReceived = false
         ready = false
         prompt = "Starting microphone…"
@@ -401,8 +412,9 @@ final class LocalCommands: NSObject, ObservableObject {
         answers.ask("Explain this \(source)", read: true, screen: screen, screenText: String(text.prefix(3600)))
     }
 
-    func run(_ input: String, spoken: Bool = false) {
+    func run(_ raw: String, spoken: Bool = false) {
         guard !busy else { return }
+        let input = Cowork.task(raw)
         stop()
         if input.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
             .range(of: #"^(?:please )?(?:(?:how (?:do|can) i|help me) (?:change|switch|choose) (?:your|mitra['’]s|the) voice|(?:show|open)(?: me)? (?:the )?(?:mitra['’]s? )?voice settings)$"#, options: [.regularExpression, .caseInsensitive]) != nil {
@@ -412,7 +424,12 @@ final class LocalCommands: NSObject, ObservableObject {
             onVoiceGuide()
             return
         }
-        if let request = DesktopRequest(input) {
+        if input.range(of: #"^(?:please )?explain (?:a|this) window[.!?]?$"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            query = ""
+            explainWindow()
+            return
+        }
+        if let request = DesktopRequest(raw) {
             answers.close()
             query = ""
             finish("")
@@ -467,25 +484,26 @@ final class LocalCommands: NSObject, ObservableObject {
         answers.close()
         busy = true
         query = ""
+        let requestID = inputID
         Task {
-            do {
-                switch command {
+            switch command {
                 case .saturn(let hindi):
                     offlineLesson = nil
                     playLesson(hindi: hindi)
                 case .open(let name):
-                    guard let url = Desktop.app(named: name) else {
-                        finish("Couldn’t find “\(name)”. Use the app’s full name, like Open Safari.")
-                        return
+                    let catalog = await AppControl.installed()
+                    guard requestID == inputID else { busy = false; return }
+                    switch AppControl.findInstalled(name, in:catalog) {
+                    case .missing(let problem): finish(problem.text ?? "App not found.")
+                    case .found(let url):
+                        guard busy, !Task.isCancelled else { return }
+                        let result = await AppControl.open(url, excluding:screenExclusions())
+                        if result.status == .done { dock?.closeHome(); finish("") }
+                        else { finish(result.text ?? "Couldn’t open the app.") }
                     }
-                    let app = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
-                    dock?.closeHome()
-                    finish("")
-                    app.activate()
                 case .unknown, .folder, .downloads, .capture, .read, .readImage:
                     finish("")
-                }
-            } catch { finish(error.localizedDescription); show() }
+            }
         }
     }
 }

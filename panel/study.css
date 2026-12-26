@@ -20,7 +20,7 @@
 }
 .study button:focus-visible {outline:2px solid var(--fv-ink);outline-offset:1px}
 .study-detail {color:var(--fv-muted);margin-top:2px}
-.study-note {margin:12px 0 4px;min-height:4.4em;text-wrap:pretty}
+.study-note {margin:12px 0 0;min-height:3em;text-wrap:pretty}
 .study-note.correct {color:var(--fv-ink)}
 .study-note svg {vertical-align:text-bottom;margin-inline-end:6px}
 .study .study-quiz {color:var(--fv-accent);border:0;margin:-4px -8px -8px;font-size:14px}
@@ -60,8 +60,17 @@
 .study-kicker {font-size:13px;font-weight:540;color:var(--fv-muted);margin-bottom:4px}
 .study-translation {margin-top:14px;padding-top:14px;border-top:1px solid var(--fv-line)}
 .study-translation .study-title {line-height:1.55;letter-spacing:normal;font-size:23px}
-body.planet .study {padding-bottom:calc(var(--lesson-inset,100px) + 20px)}
-body.planet:has(.study) #lesson:not([hidden]) {background:#1b2636;bottom:24px;border-radius:12px;padding:9px 12px;left:29px;right:29px;gap:5px}
+/* The lesson has one primary action. Narration remains secondary and uses the card surface. */
+body.planet .study #lesson:not([hidden]) {
+  position:static; margin:8px 0 -4px -6px; gap:4px; color:var(--fv-accent);
+}
+.study #lesson #caption {color:var(--fv-ink);padding-inline:6px}
+.study #lesson #playback {background:transparent}
+.study #lesson button:hover,.study #lesson #playback:hover {background:var(--fv-line-soft)}
+/* Replaying or changing languages rebuilds the native lesson. Keep Stop during the quiz,
+   and wait until the learner returns before offering actions that discard their answers. */
+body.planet .study:has(.study-quiz.return) #lesson #lesson-language,
+body.planet .study:has(.study-quiz.return) #lesson:not([hidden]):has(#caption[hidden]) {display:none}
 @media (hover:hover){
   .study button:not([aria-disabled=true]):hover{text-decoration:underline;text-underline-offset:3px}
   .study .study-quiz:hover{background:var(--fv-line-soft)}
@@ -92,9 +101,9 @@ body.planet:has(.study) #lesson:not([hidden]) {background:#1b2636;bottom:24px;bo
 .study .study-action.secondary {background:none;color:var(--fv-ink)}
 .study-footer {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px;
-  border-top:1px solid var(--fv-line); margin-top:14px; padding-top:10px;
+  margin-top:12px;
 }
-.study-footer .study-quiz {margin:-2px 0 -2px -5px; padding-inline:5px;font-size:13px}
+.study-footer .study-quiz {margin:0 0 0 -5px;padding-inline:5px;font-size:13px}
 .study-slot {position:relative}
 .study-hint {
   position:absolute;inset:0;display:grid;align-items:center;color:var(--fv-muted);font-size:13px;

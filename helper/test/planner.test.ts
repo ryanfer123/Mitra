@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plannerAbilities, plannerTool } from "../src/abilities/planner.ts";
+import { preserveSchedule, meetingLead, plannerAbilities, plannerTool } from "../src/abilities/planner.ts";
 import { guardAfterReading } from "../src/abilities/outside.ts";
 import { runAbility, toTool } from "../src/abilities/index.ts";
 import { ResultMemory } from "../src/abilities/results.ts";
@@ -80,4 +80,53 @@ describe("preview workflow", () => {
     "blocks unsolicited %s after outside text", name => {
       expect(guardAfterReading(name, {}, "Read my mail")).toMatch(/^Not done/);
     });
+});
+
+describe("app-first plans", () => {
+  it.each([
+    ["open my calender app and add new year celebration at 11 pm on 31 december", "add_event"],
+    ["Open Calendar and add dinner on Friday at seven", "add_event"],
+    ["Could you open my Calendar app, then schedule a design review tomorrow at noon?", "add_event"],
+    ["Launch Apple Calendar and book Friday at 10 for research, remind me 20 minutes before", "prepare_meeting"],
+    ["Open calendar and add a meeting on Friday at noon and create a reminder 15 minutes before in Reminders", "prepare_meeting"],
+    ["Open Notes and write a packing list", "add_note"],
+    ["Open my Reminders app and add buy milk tomorrow at noon", "add_reminder"],
+    ["Use my Mac to open Apple Mail and compose an email about lunch", "draft_email"],
+    ["Open Mail and draft a message saying I am late", "draft_email"],
+    ["Please launch Notes and save my ideas", "add_note"],
+    ["Open Calendar and Notes", undefined],
+    ["Don't open Notes and write a note", undefined],
+    ["Open Clock and show the stopwatch", undefined],
+    ["Open Notes and do not write anything", undefined],
+  ])("routes %s", (q, tool) => expect(plannerTool(q)).toBe(tool));
+});
+
+describe("meeting duration and reminder lead time", () => {
+  const requests = ["Schedule a review and remind me 25 minutes before", "Move it to 4:30 pm and keep the same reminder"];
+  it.each([
+    ["Change the location to Studio C and make it 45 minutes long", 25],
+    ["Make the reminder 2 hours before", 120],
+    ["Move the alert to 10 mins prior", 10],
+    ["Alert me an hour before", undefined],
+    ["Remove the reminder", undefined],
+    ["Remind me 15 minutes before instead of 25 minutes before", undefined],
+  ] as const)("handles %s", (question, expected) => {
+    expect(meetingLead([...requests, question])).toBe(expected);
+  });
+});
+
+describe("meeting edits", () => {
+  const prior = { title: "Review", from: "2027-01-05T16:30", to: "2027-01-05T17:30", place: "Studio B" };
+  const drift = { ...prior, from: "2027-01-05T16:00", to: "2027-01-05T16:45", place: "Studio C" };
+  it("keeps the start and applies the requested duration", () => {
+    expect(preserveSchedule(drift, prior, "Change the location to Studio C and make it 45 minutes long"))
+      .toEqual({ ...prior, place: "Studio C", to: "2027-01-05T17:15" });
+  });
+  it("keeps an explicit reschedule", () => {
+    expect(preserveSchedule(drift, prior, "Change the room and start at 4 pm")).toEqual(drift);
+  });
+  it("handles a duration across midnight", () => {
+    expect(preserveSchedule(drift, { ...prior, from: "2027-01-05T23:45" }, "Make it 1 hour long").to)
+      .toBe("2027-01-06T00:45");
+  });
 });

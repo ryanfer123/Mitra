@@ -46,6 +46,8 @@ final class AppController {
   let focusTimer = FocusTimer()
   @ObservationIgnored private let documentReader = DocumentReader()
   @ObservationIgnored private let draft = NotchDictation()
+  @ObservationIgnored private var workspacePair: WorkspacePair?
+  @ObservationIgnored private var appLaunch: Task<Void,Never>?
   @ObservationIgnored private let macTask = MacTask()
   private(set) var operatingMac = false
   private(set) var dictating = false
@@ -134,6 +136,7 @@ final class AppController {
       self.micLevel = value
     }
     commands.onVoiceGuide = { [weak self] in self?.showVoiceGuide() }
+    actions.hiddenApps = { [weak self] in self?.settings.blockedIDs ?? [] }
     commands.screenExclusions = { [weak self] in self?.settings.blockedIDs ?? [] }
     commands.onLocalScreen = { [weak self] request in
       self?.handle(.escape)
@@ -164,6 +167,7 @@ final class AppController {
     }
     macTask.changed = { [weak self] in
       guard let self else { return }
+      dock.model.macTask = actions.review ?? macTask.presentation
       operatingMac = macTask.active
       refreshStage()
       runMoments()
@@ -174,16 +178,19 @@ final class AppController {
     dock.observeCodingApps(settings)
     focusTimer.changed = { [weak self] in
       guard let self else { return }
+      dock.updateFocus(focusTimer.session)
       refreshStage()
       runMoments()
     }
     focusTimer.restore()
+    dock.updateFocus(focusTimer.session)
     draft.allowed = { [weak self] in
       guard let self else { return false }
       return settings.dictateAtCursor && !frontAppIsHidden && settings.keys.sarvam != nil
     }
     draft.changed = { [weak self] in
       guard let self else { return }
+      dock.model.dictation = draft.presentation
       dictating = draft.active
       refreshStage()
     }
@@ -209,6 +216,7 @@ final class AppController {
     hotkey.onAction = { [weak self] in self?.hotkeyAction($0) }
     hotkey.onEscape = { [weak self] in
       guard let self else { return }
+      self.appLaunch?.cancel()
       if self.macTask.active { self.macTask.cancel(); return }
       if self.draft.active { self.draft.cancel(); return }
       // Esc is watched in every app, so it only means "stop" while Mitra is plainly doing something
@@ -306,10 +314,17 @@ final class AppController {
     }
     dock.actions.closeQuestion = { [weak self] in self?.closeQuestion() }
     dock.actions.clearHistory = { [weak self] in
+      self?.appLaunch?.cancel()
+      self?.workspacePair = nil
       _ = self?.helper.send(.historyClear)
       self?.clips.clear()
     }
     dock.actions.newSession = { [weak self] in
+      self?.appLaunch?.cancel()
+      self?.workspacePair = nil
+      self?.dock.model.openEntry = nil
+      self?.dock.model.local?.answers.close()
+      self?.dock.model.local?.focus = UUID()
       _ = self?.helper.send(.sessionReset)
     }
     dock.actions.openSettings = { [weak self] in
@@ -332,7 +347,12 @@ final class AppController {
       guard let self else { return ActionResult(.failed) }
       return self.desk.change(change, display: self.screen.lastCapturedScreen)
     }
-    actions.onCardsChanged = { [weak self] in self?.refreshStage() }
+    actions.onCardsChanged = { [weak self] in
+      guard let self else { return }
+      if actions.review != nil { dock.closeHome() }
+      dock.model.macTask = actions.review ?? macTask.presentation
+      refreshStage()
+    }
     actions.onOutcome = { [weak self] summary, status, text in
       _ = self?.helper.send(.appOutcome(summary: summary, status: status, text: text))
       // The user already knows about a card they cancelled or left alone.
@@ -491,9 +511,93 @@ final class AppController {
 
   private func desktopRequest(_ request: DesktopRequest) {
     guard !operatingMac, !dictating, training() == nil else { return }
+    appLaunch?.cancel()
     switch request {
     case .document: documentReader.open(settings: settings)
     case .operate(let goal): startMacTask(goal)
+    case .navigate(let name,let command):
+      guard !actions.hasCard, walk == nil, question == nil else { show("Finish the current action first."); return }
+      dock.closeHome()
+      macTask.navigate(name,command:command,settings:settings)
+    case .editPair, .launchApps, .tile, .workSession:
+      let names: [String]
+      var thread = UUID().uuidString
+      var minutes: Int?
+      var tile = true
+      var editTitle: String?
+      switch request {
+      case .editPair(let edit):
+        guard let last = workspacePair, let updated = last.applying(edit) else {
+          show("Name the two apps you want side by side."); return
+        }
+        names = updated
+        thread = last.thread
+        switch edit {
+        case .tile: editTitle = "Put them side by side"
+        case .swap: editTitle = "Swap sides"
+        case .replace(let target, let name): editTitle = "Replace " + target + " with " + name
+        }
+      case .workSession(let apps, let duration):
+        guard focusTimer.session == .idle || focusTimer.session == .finished else {
+          show("End the current focus timer before starting another."); return
+        }
+        names = apps
+        minutes = duration
+      case .tile(let apps): names = apps
+      case .launchApps(let apps): names = apps; tile = false
+      default: return
+      }
+      guard !actions.hasCard, walk == nil, question == nil else { show("Finish the current action first."); return }
+      appLaunch = Task { [weak self] in
+        let catalog = await AppControl.installed()
+        guard let self, !Task.isCancelled else { return }
+        var urls = [URL]()
+        for name in names {
+          switch AppControl.findInstalled(name, in:catalog) {
+          case .missing(let error): show(error.text ?? "App not found."); return
+          case .found(let url):
+            guard let id = Bundle(url:url)?.bundleIdentifier,
+                  !settings.blockedIDs.contains(where:{ $0.caseInsensitiveCompare(id) == .orderedSame }) else {
+              show("Check your hidden apps in Settings."); return
+            }
+            guard !urls.contains(url) else { continue }
+            urls.append(url)
+          }
+        }
+        guard urls.count == names.count, Set(urls.compactMap { Bundle(url:$0)?.bundleIdentifier }).count == names.count else {
+          show("Choose different apps."); return
+        }
+        let titles = urls.map { $0.deletingPathExtension().lastPathComponent }
+        let task = "Open " + titles.joined(separator: " and ") + (tile ? " side by side" : "")
+        var status = "Opened both apps."
+        if tile {
+          guard urls.count == 2 else { show("Choose two different apps."); return }
+          let result = await WindowMover.arrangePair(urls, hiddenApps:actions.hiddenApps)
+          guard !Task.isCancelled else { return }
+          guard result.status == .done else {
+            workspacePair = nil
+            show(result.text ?? "Couldn’t arrange both windows."); return
+          }
+          status = result.text ?? "Arranged both windows."
+          if let minutes {
+            focusTimer.apply(.focus(minutes))
+            status += " Focus timer started for \(minutes) minutes."
+          }
+          show(status)
+        } else {
+          for url in urls {
+            guard !Task.isCancelled else { return }
+            let result = await AppControl.open(url, excluding:settings.blockedIDs)
+            guard result.status == .done else { show(result.text ?? "Couldn’t open the app."); return }
+          }
+        }
+        guard !Task.isCancelled else { return }
+        workspacePair = WorkspacePair(names: titles, thread: thread)
+        if workspacePair != nil {
+          let title = editTitle ?? task + (minutes.map { " and focus for \($0) minutes" } ?? "")
+          _ = helper.send(.localHistory(id: thread, turnId: UUID().uuidString, summary: title, text: status))
+        }
+      }
     default:
       if case .focus = request, focusTimer.session != .idle, focusTimer.session != .finished {
         show("End the current focus timer before starting another.")
@@ -511,7 +615,13 @@ final class AppController {
     if case .turnLocalTool(let id, let text) = message {
       // Accept only a direct local utility for this turn, never an arbitrary app command.
       guard machine.liveTurnId == id, state == .thinking else { return }
-      if let request = DesktopRequest(text) { desktopRequest(request) }
+      if let request = DesktopRequest(text) {
+        if case .operate = request { timing.mark("cowork_request") }
+        desktopRequest(request)
+      }
+      else if case .open(let name) = Command(text) {
+        desktopRequest(.launchApps([name]))
+      }
       else if let tool = MacTool(command: Command(text)) {
         dock.model.local?.startTool(tool)
       }
@@ -526,6 +636,7 @@ final class AppController {
       if state == .listening && id == machine.liveTurnId { captions.show(words, input: true) }
       return
     }
+    if case .turnSpeech(let id, _, _, _) = message, id == machine.liveTurnId { workspacePair = nil }
     if case .turnSpeech(let id, let line, _, let text?) = message,
        state != .idle, id == machine.liveTurnId {
       captions.received(line, text)
@@ -552,7 +663,9 @@ final class AppController {
     case .voiceSample(let id, let pcm): settingsModel.preview.received(id: id, pcm: pcm)
     case .voiceSampleEnd(let id, let message): settingsModel.preview.ended(id: id, message: message)
     case .jobs(let jobs): robotsChanged(jobs)
-    case .history(let entries): if dock.model.entries != entries { dock.model.entries = entries }
+    case .history(let entries):
+      let groups = ConversationEntry.grouped(entries)
+      if dock.model.entries != groups { dock.model.entries = groups }
     case .widgetUpdate(let widget):
       // A build that just ended says so in the notch, once.
       if live.update(widget) { show("\(widget.title) \(widget.state.rawValue)") }
@@ -890,7 +1003,7 @@ final class AppController {
     if dock.model.question != question { dock.model.question = question }
     let robot = robots.ordered.first { askingRobots.contains($0.id) }
     let robotAsks = robot.flatMap { job in job.question.map { OpenQuestion(text: $0.text, options: $0.options, robot: job) } }
-    let new = dictating || operatingMac ? NotchStage.hidden : NotchStage.pick(
+    let new = dock.model.showingTask ? NotchStage.home : NotchStage.pick(
       homeIsOpen: dock.homeIsOpen, state: machine.state, moment: focusTimer.session.concentrating ? nil : moments.first, question: question ?? robotAsks,
       cardShowing: actions.hasCard)
     dock.show(new)

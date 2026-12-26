@@ -1,17 +1,31 @@
 import Testing
-@testable import MitraCore
+import MitraCore
 
-@Test func coworkKeepsAtLeastOneChoiceAndRestoresOrder() {
-  var choices = CoworkTask.defaults
-  for item in CoworkTask.allCases { choices = CoworkTask.toggling(item, in: choices) }
-  #expect(CoworkTask.enabled(in: choices) == [.explain])
-  #expect(CoworkTask.enabled(in: CoworkTask.toggling(.mac, in: choices)) == [.mac, .explain])
-  #expect(CoworkTask.enabled(in: "obsolete") == CoworkTask.allCases)
-  #expect(CoworkTask.enabled(in: "trip,trip,reminder") == [.reminder, .trip])
+@Test func coworkRoutesDirectRequests() {
+  for request in ["Show me the stopwatch", "Cowork, show the stop watch", "Could you please open the stopwatch?",
+                  "Switch to stopwatch in Clock", "Please show me the stopwatch."] {
+    #expect(DesktopRequest(request) == .operate("Open Clock and show the stopwatch."))
+  }
+  for request in ["Open Clock and show the stopwatch.", "Launch Calculator", "Could you open Maps and zoom in?",
+                  "Switch to Calendar", "Open the Clock app, then show timers"] {
+    #expect(DesktopRequest(request) == .operate(request))
+    #expect(DesktopRequest("Co work, " + request) == .operate(request))
+  }
+  #expect(DesktopRequest("Open Calendar") == nil)
+  #expect(DesktopRequest("Cowork, open Calendar") == .operate("open Calendar"))
+  #expect(DesktopRequest("Cowork, read a PDF") == .document)
+  #expect(DesktopRequest("Cowork, focus for 25 minutes") == .focus(25))
+  #expect(Command(Cowork.task("Cowork, scan my downloads")) == .downloads)
+  #expect(Cowork.task("Co-work: Plan two days in Mumbai.") == "Plan two days in Mumbai.")
+  #expect(Cowork.task("Coworking in Mumbai") == "Coworking in Mumbai")
 }
 
-@Test func coworkMacActionsRequireAnExplicitDraft() {
-  #expect(CoworkTask.mac.prompt == "Use my Mac to ")
-  #expect(CoworkTask.allCases.filter { $0.prompt.hasPrefix("Use my Mac") } == [.mac])
-  #expect(Set(CoworkTask.allCases.map(\.prompt)).count == CoworkTask.allCases.count)
+@Test func coworkQuestionsAndUnrelatedTasksStayOutOfMacControls() {
+  for text in ["How can I open Clock?", "Don't open Clock", "Open Clock and do not start a timer",
+               "Show me notes on solar power", "Draw a 3D motor", "Plan two days in Mumbai",
+               "Translate open Clock to Hindi", "Explain calendars", "Open Clockwork", "Remind me to open Clock",
+               "Open Clock " + String(repeating: "a",count: 520)] {
+    #expect(DesktopRequest("Cowork, " + text) == nil)
+    #expect(DesktopRequest(text) == nil)
+  }
 }
