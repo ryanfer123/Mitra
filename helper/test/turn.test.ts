@@ -2248,6 +2248,10 @@ describe("direct Sarvam weather", () => {
 });
 
 it.each([
+  "Focus for 25 minutes", "Start a 15-minute focus timer", "Pause focus", "Resume focus", "End focus",
+  "Read a document", "Read a PDF", "Scan a document", "Use my Mac to open Notes", "Control my Mac: click Copy",
+  "Start a 25-minute focus timer", "Focus for 15 minutes", "Stop focus", "Resume focus timer", "Pause focus",
+  "Use my Mac to open Calculator", "Control my Mac: open Clock", "Read a document", "Read a PDF.", "Scan a document",
   "Scan folder", "Scan my Downloads folder.", "Choose a folder", "Capture text!", "Read my screen",
   "Read my clipboard aloud", "Read clipboard", "Please read text from my copied image.",
   "Extract text from screen", "Read copied screenshot", "Clipboard padho", "Downloads dikhao",
@@ -2350,4 +2354,47 @@ it("draws both time zones in one answer before speech without a model call", asy
   expect(t.modelCalls).toHaveLength(0);
   expect(t.sent[2]).toMatchObject({ code: expect.stringMatching(/^clock = WorldClock\(.*Mumbai.*London/) });
   expect(t.voiceCalls[0]?.text).toMatch(/Mumbai.*London/);
+});
+
+describe("Sarvam planner turns", () => {
+  it("isolates the combined preview, sends one action, then disables tools", async () => {
+    const { plannerAbilities } = await import("../src/abilities/planner.ts");
+    const { AppActions } = await import("../src/actions/appActions.ts");
+    const requests: HelperMessage[] = [];
+    const actions = new AppActions(m => {
+      requests.push(m);
+      if (m.type === "app.do") actions.answer({ type: "app.did", id: m.id, status: "waiting" });
+    });
+    const t = setup();
+    t.script.modelService = "Sarvam";
+    t.abilities.push(...plannerAbilities(actions));
+    const { call, over } = await t.ask("a", "Schedule a meeting tomorrow at 3 pm and remind me 15 minutes before.");
+    expect(call.tools?.map(tool => tool.name)).toEqual(["prepare_meeting"]);
+    expect(call.system).toContain("review");
+    const input = { title: "Demo", from: "2099-03-03T15:00", task: "Prepare slides", minutesBefore: 15 };
+    call.reply.push({ calls: [{ id: "one", name: "prepare_meeting", input }], replay: [] }).end();
+    await t.until(() => t.modelCalls.length === 2);
+    expect(t.modelCalls[1]?.toolsOff).toBe(true);
+    t.modelCalls[1]!.reply.push("Review the event and reminder.").end();
+    await over;
+    expect(requests).toMatchObject([{ type: "app.do", action: { kind: "meeting", ...input } }]);
+  });
+
+  it("rejects a second function in a single planner response", async () => {
+    const { plannerAbilities } = await import("../src/abilities/planner.ts");
+    const { AppActions } = await import("../src/actions/appActions.ts");
+    const sent = vi.fn();
+    const t = setup();
+    t.script.modelService = "Sarvam";
+    t.abilities.push(...plannerAbilities(new AppActions(sent)));
+    const { call, over } = await t.ask("b", "Draft an email to Anna about lunch.");
+    expect(call.tools?.map(tool => tool.name)).toEqual(["draft_email"]);
+    call.reply.push({ calls: [
+      { id: "one", name: "draft_email", input: { subject: "Lunch", text: "Hello" } },
+      { id: "two", name: "add_note", input: { title: "Extra", text: "Unrequested" } },
+    ], replay: [] }).end();
+    await over;
+    expect(sent).not.toHaveBeenCalled();
+    expect(t.order()).toContain("failed");
+  });
 });

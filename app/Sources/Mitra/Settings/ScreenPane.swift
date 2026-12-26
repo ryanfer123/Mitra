@@ -61,7 +61,7 @@ struct ScreenPane: View {
       }
       Section {
         if model.chosenModel.service == .sarvam {
-          Text("Mitra never sends screenshots to Sarvam.")
+          Text("Automatic screenshot sharing is off for Sarvam.")
         } else {
           Toggle("Share screenshots with " + model.chosenModel.service.name, isOn: Bindable(model.store).sharesScreen)
           if store.canShareScreen && !model.permissions.screenRecording {
@@ -73,7 +73,7 @@ struct ScreenPane: View {
         Text("Model access")
       } footer: {
         if model.chosenModel.service == .sarvam {
-          Text("Mitra can send your audio to Sarvam for transcription.")
+          Text("Read a document sends the file you choose to Sarvam.")
         } else {
           Text("Mitra sends screenshots with your question and after each guided step when sharing is on. It never saves them.")
         }

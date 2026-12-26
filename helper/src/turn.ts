@@ -38,6 +38,7 @@
  *  - No promise may fail unnoticed, because Node would then stop the whole helper.
  */
 import { runAbility, toTool } from "./abilities/index.ts";
+import { plannerInstructions, plannerTool } from "./abilities/planner.ts";
 import { ResultMemory } from "./abilities/results.ts";
 import { clockCard } from "./drawing/clock.ts";
 import { conversionCard } from "./drawing/conversion.ts";
@@ -535,7 +536,7 @@ export class TurnRunner {
     if (!turn.card) this.send(turn, { type: "turn.transcribed", turnId: turn.id });
 
     // The native app rechecks this request. No folder names, pixels or clipboard content come back.
-    if (!turn.card && !turn.walk && question.length <= 120 && isMacUtility(question)) {
+    if (!turn.card && !turn.walk && question.length <= 500 && isMacUtility(question)) {
       turn.question = "";
       this.send(turn, { type: "turn.localTool", turnId: turn.id, text: question });
       return { type: "turn.done", turnId: turn.id };
@@ -822,12 +823,14 @@ export class TurnRunner {
     }
 
     const { abilities } = this.deps;
-    const days = service === "Sarvam" && !turn.walk && !turn.card && abilities.some(a => a.name === "find_places")
+    const target = service === "Sarvam" && !turn.walk && !turn.card ? plannerTool(turn.question) : undefined;
+    const planner = target && abilities.find(a => a.name === target);
+    const days = !planner && service === "Sarvam" && !turn.walk && !turn.card && abilities.some(a => a.name === "find_places")
       ? tripDays(turn.question) : 0;
-    const brief = (days ? tripPrompt(days, turn.question) : undefined) ?? (service === "Sarvam" && !turn.walk && !turn.card && !images.length && !drawing.length &&
+    const brief = planner ? undefined : (days ? tripPrompt(days, turn.question) : undefined) ?? (service === "Sarvam" && !turn.walk && !turn.card && !images.length && !drawing.length &&
       (!past.length || independentFact(turn.question)) && !turn.screen?.widgets?.length && !turn.screen?.textBox?.selected
       ? shortInstructions(turn.question) : undefined);
-    if (!brief && (!this.instructions || this.registered.length !== abilities.length ||
+    if (!brief && !planner && (!this.instructions || this.registered.length !== abilities.length ||
         abilities.some((ability, i) => ability !== this.registered[i]))) {
       this.registered = [...abilities];
       this.instructions = systemPrompt(abilities);
@@ -836,10 +839,10 @@ export class TurnRunner {
     const comparing = brief === comparisonInstructions;
     const language = service === "Sarvam" && !turn.card && !turn.walk
       ? responseLanguage(turn.question, past) ?? (comparing && !/[^\p{Script=Latin}\p{N}\p{P}\s]/u.test(turn.question) ? "English only" : undefined) : undefined;
-    const system = (brief ?? this.instructions) + (turn.layoutHint && !brief ? "\nVisual preference if appropriate for this request. " + turn.layoutHint : "") + (language && !(brief && directScene(turn.question))
+    const system = (planner ? plannerInstructions : brief ?? this.instructions) + (turn.layoutHint && !brief && !planner ? "\nVisual preference if appropriate for this request. " + turn.layoutHint : "") + (language && !(brief && directScene(turn.question))
       ? "\nUse " + language + " for speech, titles and labels. Keep tool names, drawing syntax and quoted text unchanged."
       : "");
-    const tools = brief ? [] : this.toolList;
+    const tools = planner ? [toTool(planner)] : brief ? [] : this.toolList;
     if (brief) messages.splice(0, messages.length, { role: "user", content: turn.question });
     // Plain talk thinks less, so its first word comes sooner. See effort.ts.
     const marked = turn.screen?.status === "shown" && turn.screen.images.some((shot) => shot.markedAt !== undefined);
@@ -854,7 +857,7 @@ export class TurnRunner {
             system,
             messages,
             tools,
-            toolsOff: round >= MAX_ROUNDS || turn.card === true,
+            toolsOff: round >= MAX_ROUNDS || turn.card === true || (!!planner && round > 0),
             effort: effort(round),
             signal,
             onActivity: alive,
@@ -866,6 +869,11 @@ export class TurnRunner {
       });
     const finalAbility = (name: string) => abilities.some((ability) => ability.name === name && ability.final === true);
     const lookUp = async (asked: ToolCalls) => {
+      // Reject an entire mixed or duplicated planner call. Never fall through to a script or
+      // execute multiple writes just because a model returned additional functions.
+      if (planner && (asked.calls.length !== 1 || asked.calls[0]?.name !== planner.name)) {
+        throw new ServiceError(service, "refused");
+      }
       messages.push({ role: "tools", asked, results: await this.runCalls(turn, asked) });
     };
 
@@ -1010,7 +1018,7 @@ export class TurnRunner {
         // Also before a lookup, so "Let me check" is spoken while we are searching.
         yield* sort(splitter.flush());
         timing.flush().forEach(draw);
-        if (!asked || round === MAX_ROUNDS) return;
+        if (!asked || round === MAX_ROUNDS || (planner && round > 0)) return;
         await lookUp(asked);
         // Circling a walkthrough step needs no answer back. Once something was said, the turn is over.
         if (said > 0 && asked.calls.every(({ name }) => finalAbility(name))) return;
@@ -1218,6 +1226,9 @@ function isMacUtility(transcript: string): boolean {
   const words = transcript.toLowerCase().replace(/[.!?]+$/u, "").trim().replace(/\s+/gu, " ")
     .replace(/^please /u, "").replace(/ please$/u, "");
   return [
+    /^(?:use (?:my|this) mac to |control my mac[:,]? ).+/u,
+    /^(?:read a (?:document|pdf)|scan a document)$/u,
+    /^(?:start (?:a )?focus(?: timer)?|(?:pause|resume|stop|cancel) focus(?: timer)?|end focus|(?:focus (?:for )?|start (?:a )?focus timer for )\d{1,3}[- ](?:minutes?|mins?)|start (?:a )?\d{1,3}[- ](?:minutes?|mins?) focus (?:timer|session))$/u,
     /^(?:scan (?:a |my )?folder|choose (?:a )?folder|analy[zs]e (?:a )?folder|folder scan)$/u,
     /^(?:(?:scan|show|analy[zs]e) (?:my )?downloads|scan (?:my )?downloads folder|downloads dikhao)$/u,
     /^(?:capture (?:screen )?text|read (?:my )?screen|screen text|(?:capture|extract) text from (?:my )?screen|(?:select|scan) screen text)$/u,

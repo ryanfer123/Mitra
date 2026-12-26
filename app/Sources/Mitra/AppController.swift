@@ -43,7 +43,11 @@ final class AppController {
   @ObservationIgnored private var machine = TurnMachine(makeId: { UUID().uuidString })
   @ObservationIgnored private let hotkey = HotkeyMonitor()
   @ObservationIgnored private let mic = MicRecorder()
+  let focusTimer = FocusTimer()
+  @ObservationIgnored private let documentReader = DocumentReader()
   @ObservationIgnored private let draft = NotchDictation()
+  @ObservationIgnored private let macTask = MacTask()
+  private(set) var operatingMac = false
   private(set) var dictating = false
   @ObservationIgnored private let timing = TurnTiming()
   @ObservationIgnored private let voice = VoicePlayer()
@@ -153,7 +157,27 @@ final class AppController {
     }
     commands.startingVoice = !settings.needsSetup
     commands.holdAvailable = hotkey.isMonitoring
+    settings.onMacApprovalChanged = { [weak self] in
+      guard let self, macTask.active else { return }
+      macTask.cancel()
+      show("Mac task stopped because permissions changed.")
+    }
+    macTask.changed = { [weak self] in
+      guard let self else { return }
+      operatingMac = macTask.active
+      refreshStage()
+      runMoments()
+    }
+    commands.focusTimer = focusTimer
+    commands.desktopRequest = { [weak self] in self?.desktopRequest($0) }
     commands.start(in: dock, openLauncher: openLauncher)
+    dock.observeCodingApps(settings)
+    focusTimer.changed = { [weak self] in
+      guard let self else { return }
+      refreshStage()
+      runMoments()
+    }
+    focusTimer.restore()
     draft.allowed = { [weak self] in
       guard let self else { return false }
       return settings.dictateAtCursor && !frontAppIsHidden && settings.keys.sarvam != nil
@@ -166,7 +190,7 @@ final class AppController {
     commands.onDictation = { [weak self] pressed in
       guard let self else { return }
       if !pressed { draft.finish(using: settings); return }
-      guard settings.dictateAtCursor, training() == nil, !draft.active, state == .idle,
+      guard !operatingMac, settings.dictateAtCursor, training() == nil, !draft.active, state == .idle,
         localActivity == .idle, walk == nil, !actions.hasCard, dock.model.local?.busy != true,
         stage == .hidden || stage == .home else { return }
       dock.closeHome()
@@ -185,6 +209,7 @@ final class AppController {
     hotkey.onAction = { [weak self] in self?.hotkeyAction($0) }
     hotkey.onEscape = { [weak self] in
       guard let self else { return }
+      if self.macTask.active { self.macTask.cancel(); return }
       if self.draft.active { self.draft.cancel(); return }
       // Esc is watched in every app, so it only means "stop" while Mitra is plainly doing something
       // the user can see: listening, speaking, showing a card, asking a question, or showing a widget.
@@ -296,12 +321,12 @@ final class AppController {
     clips.start()
     dock.onHomeChanged = { [weak self] in
       guard let self else { return }
-      if self.dock.homeIsOpen { self.draft.cancel() }
+      if self.dock.homeIsOpen { self.draft.cancel(); self.macTask.cancel() }
       self.refreshStage()
       if self.dock.homeIsOpen { self.clips.homeOpened() } else { self.clips.homeClosed() }
     }
     dock.ignoresHover = { [weak self] in
-      self?.dictating == true || self?.machine.state == .listening || self?.localActivity == .listening || self?.dock.model.local?.busy == true
+      self?.operatingMac == true || self?.dictating == true || self?.machine.state == .listening || self?.localActivity == .listening || self?.dock.model.local?.busy == true
     }
     actions.changeWidgets = { [weak self] change in
       guard let self else { return ActionResult(.failed) }
@@ -455,6 +480,29 @@ final class AppController {
     dock.actions.openSettings()
   }
 
+  private func startMacTask(_ goal: String) {
+    guard !actions.hasCard, walk == nil, question == nil else {
+      show("Finish the current action first.")
+      return
+    }
+    dock.closeHome()
+    macTask.start(goal, settings:settings)
+  }
+
+  private func desktopRequest(_ request: DesktopRequest) {
+    guard !operatingMac, !dictating, training() == nil else { return }
+    switch request {
+    case .document: documentReader.open(settings: settings)
+    case .operate(let goal): startMacTask(goal)
+    default:
+      if case .focus = request, focusTimer.session != .idle, focusTimer.session != .finished {
+        show("End the current focus timer before starting another.")
+        return
+      }
+      focusTimer.apply(request)
+    }
+  }
+
   private func received(_ message: HelperMessage) {
     if case .turnVoiceGuide(let id) = message {
       if machine.liveTurnId == id && state == .thinking { showVoiceGuide() }
@@ -462,7 +510,9 @@ final class AppController {
     }
     if case .turnLocalTool(let id, let text) = message {
       // Accept only a direct local utility for this turn, never an arbitrary app command.
-      if machine.liveTurnId == id, state == .thinking, let tool = MacTool(command: Command(text)) {
+      guard machine.liveTurnId == id, state == .thinking else { return }
+      if let request = DesktopRequest(text) { desktopRequest(request) }
+      else if let tool = MacTool(command: Command(text)) {
         dock.model.local?.startTool(tool)
       }
       return
@@ -530,6 +580,8 @@ final class AppController {
 
   func shutDown() {
     draft.cancel()
+    macTask.cancel()
+    documentReader.cancel()
     mic.stop()
     screen.discard()
     canvas.clear()
@@ -549,7 +601,7 @@ final class AppController {
   private var permissionHold = false
   private var localHold = false
   private func hotkeyAction(_ action: HotkeyAction) {
-    guard !dictating else { return }
+    guard !operatingMac, !dictating else { return }
     // Pair a release with its original destination even if the tour closes mid-hold.
     if action == .start { practiceHold = training() }
     if let practiceHold {
@@ -822,7 +874,10 @@ final class AppController {
       case .needsYou(let job):
         NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
         askingRobots.insert(job.id)
-      case .started(let job), .finished(let job), .failed(let job): moments.append(job)
+      case .started(let job), .finished(let job), .failed(let job):
+        moments.removeAll { $0.id == job.id }
+        moments.append(job)
+        if moments.count > 6 { moments.removeFirst() }
       }
     }
     askingRobots.formIntersection(jobs.filter { $0.state == .question }.map(\.id))
@@ -835,8 +890,8 @@ final class AppController {
     if dock.model.question != question { dock.model.question = question }
     let robot = robots.ordered.first { askingRobots.contains($0.id) }
     let robotAsks = robot.flatMap { job in job.question.map { OpenQuestion(text: $0.text, options: $0.options, robot: job) } }
-    let new = dictating ? NotchStage.hidden : NotchStage.pick(
-      homeIsOpen: dock.homeIsOpen, state: machine.state, moment: moments.first, question: question ?? robotAsks,
+    let new = dictating || operatingMac ? NotchStage.hidden : NotchStage.pick(
+      homeIsOpen: dock.homeIsOpen, state: machine.state, moment: focusTimer.session.concentrating ? nil : moments.first, question: question ?? robotAsks,
       cardShowing: actions.hasCard)
     dock.show(new)
     if stage != new { stage = new }
@@ -845,10 +900,10 @@ final class AppController {
   /// Shows each robot's moment for its few seconds. The clock only runs while the user can see it, and
   /// it waits while the pointer is on the card, so nothing closes under a click.
   private func runMoments() {
-    guard momentClock == nil, !moments.isEmpty else { return }
+    guard !operatingMac, !focusTimer.session.concentrating, momentClock == nil, !moments.isEmpty else { return }
     momentClock = Task { [weak self] in
       var seen = 0.0
-      while let self, let job = self.moments.first, !Task.isCancelled {
+      while let self, !self.operatingMac, !self.focusTimer.session.concentrating, let job = self.moments.first, !Task.isCancelled {
         // Two robots at once: the first one makes room sooner.
         let length = !job.isWorking ? 9.0 : self.moments.count > 1 ? 3.2 : 5.2
         if self.dock.homeIsOpen { seen = length }  // the home shows every robot already

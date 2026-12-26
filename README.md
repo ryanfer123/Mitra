@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">Mitra</h1>
 <p align="center">
-  A voice assistant for Mac. Ask in English, hear the answer in Hindi, and explore a diagram or 3D model alongside your work.
+  A Mac assistant that answers by voice and puts maps, diagrams and editable 3D models beside your work.
 </p>
 <p align="center">
   <a href="https://mitra-mac.vercel.app/#demo"><strong>Watch the demo</strong></a>
@@ -18,6 +18,10 @@
 </p>
 
 ## Try Mitra
+
+Mitra is an **Open Initiative** project for the Sarvam Year-End Hackathon. It brings voice, visual answers and Mac actions into the same conversation. You can ask a follow-up without reopening a chat window.
+
+**In a browser** you can [play a bilingual example and copy the Hindi directions](https://mitra-mac.vercel.app/#languages), [compare three cities](https://mitra-mac.vercel.app/#practice-slot) or [explore a sample forecast](https://mitra-mac.vercel.app/#examples). These examples use recordings and local browser controls. The full voice assistant runs on a Mac.
 
 **Apple silicon with macOS 26 or later**
 
@@ -44,9 +48,17 @@ The installer is ad hoc signed and lacks Apple notarization. If macOS blocks it,
   <img src="docs/images/mitra-dictation.png" width="680" alt="Listening indicator at the notch and a movable transcript reading Explain Saturn in Hindi">
 </p>
 
-## A two-minute learning break
+## Plan a trip by voice
 
-For a New Year’s goal of learning one idea a day, start with a question you can check for yourself. **Which stage of the water cycle forms clouds?** The first three steps work without an account.
+With [direct Sarvam](#direct-sarvam-and-privacy), hold **Control + Option** for each request and release to hear the answer. You can also type each prompt with **Option + Space**.
+
+1. “Plan two days in Mumbai. Show me the stops on a map.” Match the first stop on the day card to its numbered pin.
+2. “Show me the weather in Mumbai this week.” Open **Precipitation** and compare two hours before picking a walking time.
+3. “Translate ‘Where is the nearest station?’ into Hindi.” Listen, hide the translation, then reveal it to check the phrase.
+
+## Try an offline lesson
+
+**Which stage of the water cycle forms clouds?** [Try it in English](https://mitra-mac.vercel.app/?example=cycle#examples) or [open the Hindi lesson](https://mitra-mac.vercel.app/?example=cycle&lesson=hi#examples). The website and Mac app use the [same quiz](panel/src/waterCycle.ts). The first three steps below work on the Mac without an account.
 
 1. Press **⌥ Space** and choose **Water cycle**. Select a stage or click its number on the diagram.
 2. Click **Test yourself**. Try **Evaporation**, then **Condensation**. The first answer gives a hint and the second explains why clouds form. Choose **Next question** to continue the four-question quiz.
@@ -61,12 +73,14 @@ For a New Year’s goal of learning one idea a day, start with a question you ca
 
 | When you… | What runs in a direct Sarvam session |
 | --- | --- |
-| Hold Control and Option to speak | Saaras transcribes the audio. |
+| Hold Control and Option to speak | [Saaras](helper/src/speech/sarvam.ts) transcribes the audio. |
 | Ask “What language is this: तुम्ही कसे आहात?” | [Sarvam Language Identification](https://docs.sarvam.ai/api/api-guides-tutorials/text-processing/language-detection) checks the phrase. Mitra shows the language and script. Hide the answer to practise recognizing it. |
-| Ask for a visual explanation | Explicit “Explain visually how…” prompts turn Sarvam’s steps into an interactive card. For other eligible prompts Prism can recommend a process diagram, comparison or spatial view. A low-confidence or late decision leaves the usual assistant in control. |
-| Explore a new topic | Sarvam 105B Conversations writes the explanation and structured drawing instructions. Mitra renders the graphics on your Mac. |
-| Ask to translate a short phrase | Mayura translates the phrase. Mitra shows the original alongside it and speaks the result. If translation is unavailable, the regular chat model can answer. |
-| Listen or interrupt | Bulbul speaks the response. Hold the shortcut again to interrupt. |
+| Ask for a visual explanation | Explicit “Explain visually how…” prompts turn Sarvam’s steps into an interactive card. For other eligible prompts [Prism](helper/src/models/visualAnswer.ts) can recommend a process diagram, comparison or spatial view. A low-confidence or late decision leaves the usual assistant in control. |
+| Explore a new topic | [Sarvam 105B Conversations](helper/src/models/sarvam.ts) writes the explanation and structured drawing instructions. Mitra renders the graphics on your Mac. |
+| Ask to translate a short phrase | [Mayura](helper/src/models/visualAnswer.ts) translates the phrase. Mitra shows the original alongside it and speaks the result. If translation is unavailable, the regular chat model can answer. |
+| Listen or interrupt | [Bulbul](helper/src/speech/sarvamVoice.ts) speaks the response. Hold the shortcut again to interrupt. |
+
+[The turn handler](helper/src/turn.ts) selects between the model and specialized tools. The phrase translator recognizes requests targeting Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu, as well as English. This is the set of configured languages. Live speech quality has not been verified for every language.
 
 Built-in diagrams and 3D lessons use authored scenes so they open without waiting for a chat completion. Sightseeing photos come from external sources. Mitra does not synthesize photorealistic images.
 
@@ -125,6 +139,36 @@ Choose **More → Earth and Moon**. Drag to rotate, scroll to zoom and choose **
 | See how the rotor turns. | Inspect the bent molecule. | Follow the orbit. |
 
 Double-click a handle to arrange related visuals, or use the split rectangle to snap one window. Toggle the label icon for an unobstructed model. Drag a visual by its handle. Resize it from the lower-right corner or use the diagonal arrows to fit it again. In a direct Sarvam session, select the pencil and circle a part. An orange outline confirms the selection. Ask **“Make this green.”** The assistant receives the selected part reference. Unmatched ink stays on the widget.
+
+## Mac controls in the source build
+
+These features are in the [source build](#development) and are **not included in the public 0.5.1 installer**.
+
+1. In **Settings → Permissions**, leave **Ask for approval** selected. Enable Accessibility for the copy of Mitra you are running and connect Sarvam under **Accounts**.
+2. Choose **More → Use my Mac** and complete the request, or say **“Use my Mac to open Clock and show the stopwatch.”**
+3. Review what will be shared. After approval, [Sarvam proposes one action](app/Sources/MitraCore/MacPlan.swift) from the available controls. Mitra [rechecks the app and control](app/Sources/Mitra/Local/MacControls.swift) before acting. Watch the notch and press **Esc** or **Stop** to cancel future steps.
+
+| Setting | What happens |
+| --- | --- |
+| Ask for approval | Check the request, then approve each step. This is the default. |
+| Approve for me | Check the request once. Mitra can open the named apps and navigate recognized views. It asks before edits. |
+| Full access | Explicit opt-in. Each task sends the request and controls to Sarvam immediately. Mitra can also type in supported empty fields and operate [recognized controls](app/Sources/MitraCore/MacApproval.swift) without another prompt. |
+
+<p align="center"><img src="docs/images/mitra-permissions.png" width="610" alt="Permissions with three levels for Use my Mac and macOS access settings"></p>
+<p align="center"><img src="docs/images/mitra-mac-step.png" width="420" alt="Step 2 asks to type Gateway of India, Mumbai into Maps search"></p>
+
+Name the apps in your request. Supported system apps are Calculator, Calendar, Clock, Maps, Notes, Reminders and TextEdit. Each task is limited to eight actions. Available buttons vary by app, language and window. Unknown actions need review or are refused. Changing the permission level stops the task. These preferences stay on this Mac and do not authorize other tools, scripts or shell commands.
+
+Sarvam receives the goal, supported app names, eligible control labels and completed steps, including text entered by Mitra. Labels can contain private data. The planner excludes screenshots, clipboard contents and existing text field values. macOS permissions and hidden apps still apply.
+
+### Other source features
+
+- **Focus.** Ask “Focus for 25 minutes.” Click the countdown to pause, resume or end. It persists across launches and defers Mitra job notices. System notifications are unchanged.
+- **Coding apps.** Enable **Settings → General → Show running coding apps** to switch to recognized editors from the notch. The icons indicate running apps. Only Mitra jobs report progress or questions.
+- **Calendar and Reminders.** Ask “Schedule a design review tomorrow at 3 pm and remind me 15 minutes before.” Review both together. **Undo** removes the items created by that action.
+- **Mail.** Ask for an email draft. Review the recipient and text before opening the draft in Mail. Sending remains manual.
+- **Document AI.** Choose **More → Read a document**, select a language and a PDF of up to 20 pages, PNG or JPEG up to 10 MB. **Send to Sarvam** uploads that file. Stopping ends local polling, while the [remote job](app/Sources/MitraCore/DocumentParse.swift) may continue.
+- **Token Factory.** Select **Gemma 4 31B** under **Settings → General → Model** for text and tools with Sarvam. The Mac task planner uses this choice or defaults to Sarvam 105B Conversations.
 
 ## Dictate into another app in the source build
 
@@ -202,6 +246,8 @@ The gateway runs on Render’s free tier and may take time to wake up. Supabase 
 
 For live Sarvam transcription, speech and conversational visual edits, select Sarvam under **Settings → General → Model** and add your own key under **Settings → Accounts**. Direct voice sessions can send audio, questions, relevant tool results and reply text to Sarvam. Usage may incur charges. The installer contains no Sarvam key.
 
+**Settings → Memory → Learn from conversations** is on by default. When configured, Sarvam 105B can review conversation content for details to remember even if another model answers. Memory files are plain text on this Mac. Turning learning off leaves existing notes in place.
+
 For local dictation, grant Microphone and Speech Recognition. Accessibility enables broader keyboard handling. Without it, global Escape may be unavailable. Right-click the launcher microphone for a spoken test. For **Capture text** and full-display reading, allow Screen Recording. For a single window, choose **More → Explain a window…** when macOS offers a picker. Review excluded apps in **Settings → Screen**. Mitra keeps screen summaries on the Mac. A spoken command can still go through the configured transcription provider.
 
 If macOS shows Mitra enabled but Capture Text fails, choose **Settings → Screen → Check Access**. This asks macOS for a list of displays without taking a screenshot. If macOS declines, use **Show this copy of Mitra in Finder** to identify the running app. Remove the old Mitra entry from Screen & System Audio Recording and add this copy, then reopen it. You can also press **⇧⌃⌘4**, drag over text and choose **Read copied image**.
@@ -233,6 +279,8 @@ swift test --package-path app
 (cd helper && npm ci && npm run typecheck && npm test)
 (cd panel && npm ci && npm run typecheck && npm test)
 node --test cloud/server.test.mjs script/confirmation.test.mjs
+node script/sync-clock.mjs --check
+node panel/sync-lesson.mjs --check
 ```
 
 The development bundle uses your installed Node path and can reference an ignored local `.env` containing `SARVAM_API_KEY`. Rebuild after moving the checkout or Node. The release script excludes that development configuration. Provider tests use simulated responses and local loopback servers. The native OCR tests use Apple Vision on generated images. These checks do not exercise a physical microphone or a live provider account.

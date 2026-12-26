@@ -30,6 +30,7 @@ final class DockModel {
   var notch = CGSize(width: 180, height: 32)
 
   var jobs: [JobView] = []
+  var codingApps: [CodingApp] = []
   var selected: String?
   /// True once the user closes the open row, so no row opens by itself until the home reopens.
   var allClosed = false
@@ -61,6 +62,7 @@ final class DockModel {
 /// What the user can do in the card. AppController fills these in.
 @MainActor
 final class DockActions {
+  var activateCodingApp: (CodingApp) -> Bool = { _ in false }
   var press: (String, JobButton) -> Void = { _, _ in }
   var answerRobot: (String, String) -> Void = { _, _ in }
   /// An answer to Mitra's own question.
@@ -89,6 +91,7 @@ final class DockPanel: NSPanel {
   /// Opened by a click, so it stays until the user clicks somewhere else.
   private var pinned = false
   private let hotspot = NotchHotspot()
+  private let codingApps = CodingApps()
   private var outsideClicks: Any?
   private var watching: Task<Void, Never>?
   private var hiding: Task<Void, Never>?
@@ -122,6 +125,26 @@ final class DockPanel: NSPanel {
       self.openHome(pinned: false)
     }
     hotspot.place(heads: [])
+  }
+
+  func observeCodingApps(_ settings: SettingsStore) {
+    codingApps.changed = { [weak self] apps in
+      guard let self, self.model.codingApps != apps else { return }
+      self.model.codingApps = apps
+      self.hotspot.updateApps(apps)
+    }
+    actions.activateCodingApp = { [weak self, weak settings] app in
+      guard let self, let settings, settings.showCodingApps,
+        CodingStatus.appName(bundleID: app.id, excluding: settings.blockedIDs) != nil,
+        self.model.codingApps.contains(app) else { return false }
+      guard app.activate() else {
+        self.codingApps.refresh()
+        return false
+      }
+      self.closeHome()
+      return true
+    }
+    codingApps.observe(settings)
   }
 
   /// Only so a text field can take typing, once the user clicks it.
@@ -263,6 +286,7 @@ final class DockPanel: NSPanel {
   }
 
   func shutDown() {
+    codingApps.stop()
     closeHome()
     show(.hidden)
     orderOut(nil)
@@ -323,6 +347,7 @@ private final class NotchHotspot: NSPanel {
     view.onClick = { [weak self] in self?.onClick() }
     view.onHover = { [weak self] in self?.onHover() }
     let faces = NSHostingView(rootView: Heads(model: heads))
+    faces.frame = view.bounds
     faces.autoresizingMask = [.width, .height]
     view.addSubview(faces)
     contentView = view
@@ -354,7 +379,14 @@ private final class NotchHotspot: NSPanel {
   }
 
   func hideFaces(_ hidden: Bool) {
-    if heads.hidden != hidden { heads.hidden = hidden }
+    guard heads.hidden != hidden else { return }
+    heads.hidden = hidden
+    place(heads: heads.jobs)
+  }
+
+  func updateApps(_ apps: [CodingApp]) {
+    heads.apps = apps
+    place(heads: heads.jobs)
   }
 
   /// Always there, so the home opens any time. It covers the menu bar only where there are faces.
@@ -364,11 +396,15 @@ private final class NotchHotspot: NSPanel {
     let notch = Self.notch(of: screen)
     var spot = notch.rect
     // Without a real notch, that spot belongs to the menu bar: only its very top edge opens the home.
-    if !notch.hasNotch, jobs.isEmpty { spot = CGRect(x: spot.minX, y: spot.maxY - 4, width: spot.width, height: 4) }
-    let strip = jobs.isEmpty ? 0 : Self.strip
+    let showsApps = notch.hasNotch && !heads.hidden && jobs.isEmpty && !heads.apps.isEmpty
+    if heads.showsApps != showsApps { heads.showsApps = showsApps }
+    let showsJobs = !jobs.isEmpty && !heads.hidden
+    if !notch.hasNotch, !showsJobs { spot = CGRect(x: spot.minX, y: spot.maxY - 4, width: spot.width, height: 4) }
+    let strip = showsJobs ? Self.strip : showsApps ? CGFloat(min(3, heads.apps.count) * 22 + 14) : 0
     let spotFrame = CGRect(x: spot.minX - strip, y: spot.minY, width: spot.width + strip, height: spot.height)
     if frame != spotFrame { setFrame(spotFrame, display: true) }
-    contentView?.setAccessibilityLabel(jobs.isEmpty ? "Open Mitra" : "Open Mitra. Robots: \(jobs.count)")
+    let hint = showsApps ? "Running apps: " + heads.apps.map(\.name).joined(separator: ", ") : CodingStatus.summary(jobs)
+    contentView?.setAccessibilityLabel(hint.isEmpty ? "Open Mitra" : "Open Mitra. " + hint)
     orderFrontRegardless()
   }
 }
@@ -415,6 +451,8 @@ private final class HotspotView: NSView {
 @MainActor @Observable
 private final class HeadsModel {
   var jobs: [JobView] = []
+  var apps: [CodingApp] = []
+  var showsApps = false
   /// The island or a card is open over this spot and shows the robots itself.
   var hidden = false
 }
@@ -424,7 +462,14 @@ private struct Heads: View {
 
   var body: some View {
     HStack(spacing: 0) {
-      if !model.jobs.isEmpty {
+      if model.showsApps {
+        HStack(spacing: 2) {
+          ForEach(model.apps.prefix(3)) { app in CodingAppIcon(app: app) }
+        }
+        .padding(.horizontal, 8)
+        .frame(maxHeight: .infinity)
+        .background(.black, in: UnevenRoundedRectangle(bottomLeadingRadius: 12, style: .continuous))
+      } else if !model.jobs.isEmpty, !model.hidden {
         HStack(spacing: -5) {
           ForEach(model.jobs.prefix(3)) { job in
             // Hidden faces stand still, so they cost nothing while the island shows the robots instead.

@@ -33,6 +33,8 @@ public enum AppAction: Equatable, Sendable {
   case reminder(title: String, at: String?)
   case event(title: String, from: String, to: String?, place: String?)
   case note(title: String, text: String)
+  case meeting(title: String, from: String, to: String?, place: String?, task: String, minutesBefore: Int)
+  case mailDraft(subject: String, text: String, recipient: String?)
   case readCalendar(from: String, to: String)
   case readReminders
   /// Browser tabs: list them, switch to one, close one (closing asks first).
@@ -59,10 +61,11 @@ extension AppAction: Codable {
   private enum Key: String, CodingKey {
     case kind, text, name, url, named, trackId, title, command, percent
     case moves, at, from, to, place, query, about, script, program, arguments, folder
+    case task, minutesBefore, subject, recipient
   }
   private enum Kind: String, Codable {
     case type, openApp, quitApp, openSite, playTrack, music, volume
-    case windows, widgets, reminder, event, note, readCalendar, readReminders, tabs, goToTab, closeTab, script, command
+    case windows, widgets, reminder, event, note, meeting, mailDraft, readCalendar, readReminders, tabs, goToTab, closeTab, script, command
   }
 
   public init(from decoder: any Decoder) throws {
@@ -85,6 +88,15 @@ extension AppAction: Codable {
       self = .event(
         title: try box.decode(String.self, forKey: .title), from: try box.decode(String.self, forKey: .from),
         to: try box.decodeIfPresent(String.self, forKey: .to), place: try box.decodeIfPresent(String.self, forKey: .place))
+    case .meeting:
+      self = .meeting(
+        title: try box.decode(String.self, forKey: .title), from: try box.decode(String.self, forKey: .from),
+        to: try box.decodeIfPresent(String.self, forKey: .to), place: try box.decodeIfPresent(String.self, forKey: .place),
+        task: try box.decode(String.self, forKey: .task), minutesBefore: try box.decode(Int.self, forKey: .minutesBefore))
+    case .mailDraft:
+      self = .mailDraft(
+        subject: try box.decode(String.self, forKey: .subject), text: try box.decode(String.self, forKey: .text),
+        recipient: try box.decodeIfPresent(String.self, forKey: .recipient))
     case .note: self = .note(title: try box.decode(String.self, forKey: .title), text: try box.decode(String.self, forKey: .text))
     case .readCalendar:
       self = .readCalendar(from: try box.decode(String.self, forKey: .from), to: try box.decode(String.self, forKey: .to))
@@ -142,6 +154,19 @@ extension AppAction: Codable {
       try box.encode(from, forKey: .from)
       try box.encodeIfPresent(to, forKey: .to)
       try box.encodeIfPresent(place, forKey: .place)
+    case .meeting(let title, let from, let to, let place, let task, let minutesBefore):
+      try box.encode(Kind.meeting, forKey: .kind)
+      try box.encode(title, forKey: .title)
+      try box.encode(from, forKey: .from)
+      try box.encodeIfPresent(to, forKey: .to)
+      try box.encodeIfPresent(place, forKey: .place)
+      try box.encode(task, forKey: .task)
+      try box.encode(minutesBefore, forKey: .minutesBefore)
+    case .mailDraft(let subject, let text, let recipient):
+      try box.encode(Kind.mailDraft, forKey: .kind)
+      try box.encode(subject, forKey: .subject)
+      try box.encode(text, forKey: .text)
+      try box.encodeIfPresent(recipient, forKey: .recipient)
     case .note(let title, let text):
       try box.encode(Kind.note, forKey: .kind)
       try box.encode(title, forKey: .title)

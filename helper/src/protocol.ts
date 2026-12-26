@@ -430,6 +430,21 @@ export const HelperMessage = z.discriminatedUnion("type", [
         place: z.string().max(200).optional(),
       }),
       z.object({ kind: z.literal("note"), title: z.string().min(1).max(200), text: z.string().max(4000) }),
+      z.object({
+        kind: z.literal("meeting"),
+        title: z.string().min(1).max(200),
+        from: localTime,
+        to: localTime.optional(),
+        place: z.string().max(200).optional(),
+        task: z.string().min(1).max(200),
+        minutesBefore: z.number().int().min(1).max(10080),
+      }),
+      z.object({
+        kind: z.literal("mailDraft"),
+        subject: z.string().min(1).max(200),
+        text: z.string().min(1).max(4000),
+        recipient: z.string().max(254).optional(),
+      }),
       z.object({ kind: z.literal("readCalendar"), from: localTime, to: localTime }),
       z.object({ kind: z.literal("readReminders") }),
       /** Browser tabs, in Chrome, Brave and Safari when they are open. */

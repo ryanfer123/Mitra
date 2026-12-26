@@ -12,7 +12,7 @@ final class NotchDictation {
   private let target = TextTyper()
   private var phase = Phase.idle
   private var samples = Data()
-  private var window: NSPanel?
+  private var window: DraftPanel?
   private var task: Task<Void, Never>?
   private var timeout: Task<Void, Never>?
   private var source: NSRunningApplication?
@@ -99,7 +99,7 @@ final class NotchDictation {
         config.timeoutIntervalForResource = 22
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
-        let (data, response) = try await session.data(for: request, delegate: NoDictationRedirect())
+        let (data, response) = try await session.data(for: request, delegate: NoMitraRedirect())
         guard !Task.isCancelled, self.sessionID == id else { return }
         switch (response as? HTTPURLResponse)?.statusCode {
         case 200: break
@@ -171,9 +171,20 @@ final class NotchDictation {
     let first = !active
     phase = value
     if first { changed() }
-    guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return cancel() }
     let panel = window ?? DraftPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     window = panel
+    panel.showAtNotch(title:"Mitra dictation") { width in
+      DraftView(phase: value, width: width,
+      started: started, insert: { [weak self] in self?.insert() }, copy: { [weak self] in self?.copy() },
+      cancel: { [weak self] in self?.cancel() })
+    }
+  }
+}
+
+final class DraftPanel: NSPanel {
+  func showAtNotch<V:View>(title: String, content make: (CGFloat) -> V) {
+    guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
+    let panel = self
     panel.hidesOnDeactivate = false
     panel.isReleasedWhenClosed = false
     panel.isOpaque = false
@@ -181,26 +192,21 @@ final class NotchDictation {
     panel.hasShadow = false
     panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 6)
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-    panel.title = "Mitra dictation"
+    panel.title = title
     let notch = notchPlace(frame:screen.frame,safeTop:screen.safeAreaInsets.top,left:screen.auxiliaryTopLeftArea,right:screen.auxiliaryTopRightArea)
-    let content = FirstClickHostingView(rootView: DraftView(phase: value, width: min(490,screen.frame.width-24),
-      started: started, insert: { [weak self] in self?.insert() }, copy: { [weak self] in self?.copy() },
-      cancel: { [weak self] in self?.cancel() }))
+    let content = FirstClickHostingView(rootView: make(min(490,screen.frame.width-24)))
     panel.contentView = content
     let size = content.fittingSize
     let top = notch.hasNotch ? notch.rect.minY : screen.visibleFrame.maxY
     panel.setFrame(CGRect(x: notch.rect.midX-size.width/2, y:top-size.height, width:size.width,height:size.height), display:true)
     panel.orderFrontRegardless()
   }
-}
-
-private final class DraftPanel: NSPanel {
   override var canBecomeKey: Bool { false }
   override var canBecomeMain: Bool { false }
   override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
-private final class NoDictationRedirect: NSObject, URLSessionTaskDelegate {
+final class NoMitraRedirect: NSObject, URLSessionTaskDelegate {
   func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
     newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
     completionHandler(nil)

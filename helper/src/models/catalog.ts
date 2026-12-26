@@ -22,6 +22,7 @@ export interface ModelInfo {
 export const MODELS: readonly ModelInfo[] = [
   { id: "sarvam-105b-conversations", label: "Sarvam 105B Conversations", vendor: "sarvam" },
   { id: "sarvam-105b", label: "Sarvam 105B", vendor: "sarvam" },
+  { id: "gemma4", label: "Gemma 4 31B", vendor: "sarvam" },
   { id: "gpt-6-luna", label: "GPT-6 Luna", vendor: "openai", fast: true },
   { id: "gpt-6.2-sol", label: "GPT-6.2 Sol", vendor: "openai", fast: true },
   { id: "gpt-6.3-astra", label: "GPT-6.3 Astra", vendor: "openai", fast: true },

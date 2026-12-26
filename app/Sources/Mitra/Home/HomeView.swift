@@ -54,6 +54,9 @@ struct HomeView: View {
         }
         if let question = model.question { ask(question) }
         if model.local?.tools.source == nil || model.question != nil || model.focus != nil || clipIsOpen {
+          if !model.codingApps.isEmpty, model.question == nil, model.focus == nil, !clipIsOpen {
+            CodingAppRow(apps: model.codingApps, switchTo: actions.activateCodingApp)
+          }
           if !model.jobs.isEmpty { robots }
           if !model.entries.isEmpty { conversation }
         }
@@ -98,10 +101,9 @@ struct HomeView: View {
       Text(Self.greeting(hour: Calendar.current.component(.hour, from: .now), name: isStill ? "" : Self.firstName))
         .font(.system(size: 23, weight: .semibold)).foregroundStyle(.white)
       HStack(spacing: 5) {
-        Text(status).foregroundStyle(.white.opacity(0.7))
         KeyCap("⌃")
         KeyCap("⌥")
-        Text("hold to talk").foregroundStyle(.white.opacity(0.7))
+        Text("Hold to talk").foregroundStyle(.white.opacity(0.7))
       }
       .font(.system(size: 12.5))
     }
@@ -118,12 +120,6 @@ struct HomeView: View {
   }
 
   private static let firstName = NSFullUserName().split(separator: " ").first.map(String.init) ?? ""
-
-  private var status: String {
-    let atWork = model.jobs.filter(\.isWorking).count
-    if let asks = model.jobs.first(where: { $0.state == .question }) { return "\(asks.robot) needs you  ·" }
-    return atWork == 0 ? "Ready when you are  ·" : atWork == 1 ? "1 robot at work  ·" : "\(atWork) robots at work  ·"
-  }
 
   private func ask(_ question: OpenQuestion) -> some View {
     VStack(alignment: .leading, spacing: 9) {
@@ -164,16 +160,16 @@ struct HomeView: View {
       HStack {
         SectionTitle("Background tasks")
         Spacer()
-        let running = model.jobs.filter(\.isWorking).count
-        if running > 0 {
-          Text("\(running) active").monospacedDigit()
+        let status = CodingStatus.summary(model.jobs)
+        if !status.isEmpty {
+          Text(status).monospacedDigit()
             .font(.system(size: 12, weight: .medium)).foregroundStyle(MitraMark.accent)
         }
       }
       if showsAllRobots {
         ScrollView { robotRows(model.jobs) }.frame(height: 330).scrollIndicators(.automatic)
       } else {
-        robotRows(Array(model.jobs.prefix(Self.fewRobots)))
+        robotRows(CodingStatus.visible(model.jobs, selected: model.focus?.id, limit: Self.fewRobots))
       }
       if model.jobs.count > Self.fewRobots {
         MoreButton(showsAllRobots ? "Show fewer" : "Show all \(model.jobs.count)") { showsAllRobots.toggle() }

@@ -74,9 +74,20 @@ final class ActionRunner {
     case .volume(let percent): return await AppControl.setVolume(percent)
     case .windows(let moves): return await WindowMover.arrange(moves)
     case .widgets(let change): return changeWidgets(change)
-    case .reminder(let title, let at): return added(await planner.addReminder(title: title, at: at))
-    case .event(let title, let from, let to, let place): return added(await planner.addEvent(title: title, from: from, to: to, place: place))
-    case .note(let title, let text): return added(await planner.addNote(title: title, text: text))
+    case .reminder, .event, .meeting, .note, .mailDraft:
+      switch PlannerReview.prepare(action) {
+      case .failure(let issue): return ActionResult(.refused, issue.reason)
+      case .success(let review):
+        return askFirst(id: id, review.approval, summary: review.summary) { [weak self] in
+          guard let self else { return (.cancelled, nil) }
+          switch await self.planner.apply(review) {
+          case .failure(let problem): return (.failed, problem.result.text)
+          case .success(let item):
+            if let item { self.cards.showDone(item.card, undo: item.undo) }
+            return (.done, nil)
+          }
+        }
+      }
     case .readCalendar(let from, let to): return await planner.calendar(from: from, to: to)
     case .readReminders: return await planner.openReminders()
     case .tabs:
@@ -129,18 +140,6 @@ final class ActionRunner {
         let ran = await Commands.run(exe, name: program, arguments: arguments, folder: place)
         return (ran.status == .done ? CardOutcome.done : CardOutcome.failed, ran.text)
       }
-    }
-  }
-
-  /// Something was added: a card with Undo for 8 seconds, and words for the AI.
-  private func added(_ result: Result<Added, PlannerProblem>) -> ActionResult {
-    switch result {
-    case .failure(let problem): return problem.result
-    case .success(let item):
-      if cards.showDone(item.card, undo: item.undo) {
-        return ActionResult(.done, "\(item.card). A card with Undo is showing for a few seconds.")
-      }
-      return ActionResult(.done, "\(item.card). Another card was waiting, so no Undo card is showing.")
     }
   }
 

@@ -24,6 +24,7 @@ final class NotchPanel: NSPanel {
   private let layout = NotchLayout()
   private var hiding: Task<Void, Never>?
   /// "✕ Clear" under the notch while widgets or pen marks are on screen.
+  private let focus: FocusPanel
   private let clearPill: ClearPill
   /// "Step 2 · Stop" under the notch while a walkthrough is on.
   private let walkPill: WalkPill
@@ -32,6 +33,7 @@ final class NotchPanel: NSPanel {
 
   init(controller: AppController) {
     self.controller = controller
+    focus = FocusPanel(timer: controller.focusTimer)
     clearPill = ClearPill(clear: { [weak controller] in controller?.clearScreen() })
     walkPill = WalkPill(stop: { [weak controller] in controller?.stopWalk(.button) })
     super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -48,6 +50,14 @@ final class NotchPanel: NSPanel {
     controller.onTurnStarted = { [weak self] in self?.moveToCurrentDisplay() }
     moveToCurrentDisplay()
     watch()
+    NotificationCenter.default.addObserver(self, selector: #selector(displaysChanged),
+      name:NSApplication.didChangeScreenParametersNotification, object:nil)
+  }
+
+  @objc private func displaysChanged() {
+    moveToCurrentDisplay()
+    controller.focusTimer.apply(nil)
+    refresh()
   }
 
   /// macOS normally pushes windows below the menu bar. This one belongs on top of it.
@@ -81,6 +91,8 @@ final class NotchPanel: NSPanel {
       _ = controller.busyRobots
       _ = controller.canClear
       _ = controller.dictating
+      _ = controller.operatingMac
+      _ = controller.focusTimer.session
       _ = controller.stage
       _ = controller.walk
     } onChange: { [weak self] in
@@ -91,7 +103,10 @@ final class NotchPanel: NSPanel {
 
   private func refresh() {
     hiding?.cancel()
-    if controller.dictating {
+    focus.refresh(place: notchRect, visible: !controller.operatingMac && !controller.dictating && controller.stage == .hidden &&
+      controller.islandState == .idle && controller.message == nil && controller.waitingRobot == nil &&
+      controller.walk == nil && (layout.hasNotch || !controller.canClear), hasNotch: layout.hasNotch)
+    if controller.dictating || controller.operatingMac {
       controller.islandOpened(true)
       clearPill.hide()
       walkPill.hide()

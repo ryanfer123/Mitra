@@ -18,6 +18,7 @@ struct ModelChoice: Identifiable {
   static let all = [
     ModelChoice(id: "sarvam-105b-conversations", label: "Sarvam 105B Conversations", service: .sarvam, hasFast: false),
     ModelChoice(id: "sarvam-105b", label: "Sarvam 105B", service: .sarvam, hasFast: false),
+    ModelChoice(id: "gemma4", label: "Gemma 4 31B", service: .sarvam, hasFast: false),
     ModelChoice(id: "gpt-6-luna", label: "GPT-6 Luna", service: .openai),
     ModelChoice(id: "gpt-6.2-sol", label: "GPT-6.2 Sol", service: .openai),
     ModelChoice(id: "gpt-6.3-astra", label: "GPT-6.3 Astra", service: .openai),
@@ -30,7 +31,8 @@ struct ModelChoice: Identifiable {
   static func with(id: String) -> ModelChoice { all.first { $0.id == id } ?? all[0] }
 
   var note: String {
-    service == .sarvam ? "English, Hindi and Hinglish. Text and tools only." : "Supports screen snapshots."
+    if id == "gemma4" { return "Sarvam Token Factory. Text and tools only." }
+    return service == .sarvam ? "English, Hindi and Hinglish. Text and tools only." : "Supports screen snapshots."
   }
 }
 
@@ -130,6 +132,19 @@ final class SettingsStore {
     }
   }
 
+  @ObservationIgnored var onMacApprovalChanged: () -> Void = {}
+  var macApproval: MacApproval {
+    didSet {
+      guard !isSample, oldValue != macApproval else { return }
+      defaults.set(macApproval.rawValue, forKey:"MitraMacApproval")
+      onMacApprovalChanged()
+    }
+  }
+  var showCodingApps: Bool {
+    didSet {
+      if !isSample && oldValue != showCodingApps { defaults.set(showCodingApps, forKey:"MitraShowCodingApps") }
+    }
+  }
   var cardToolbar: CardToolbarLayout {
     didSet { if !isSample && oldValue != cardToolbar { cardToolbar.save(to: defaults) } }
   }
@@ -172,6 +187,8 @@ final class SettingsStore {
   init(defaults: UserDefaults = .standard, sampleKeys: ApiKeys? = nil) {
     self.defaults = defaults
     dictateAtCursor = defaults.bool(forKey: "MitraDictateAtCursor")
+    macApproval = sampleKeys == nil ? MacApproval(saved:defaults.string(forKey:"MitraMacApproval")) : .ask
+    showCodingApps = defaults.bool(forKey: "MitraShowCodingApps")
     cardToolbar = CardToolbarLayout.read(from: defaults)
     autoHideToolbar = CardToolbarLayout.shouldHide(in: defaults)
     isSample = sampleKeys != nil

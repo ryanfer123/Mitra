@@ -19,6 +19,9 @@ import { z } from "zod/v4";
 import { defineComponent, type Component } from "../vendor/threejs-lang.mjs";
 import { actionIcon, carIcon, dropIcon, pinIcon, playIcon, walkIcon, weatherIcon } from "./icons.ts";
 
+import { el } from "./elements.ts";
+export { el };
+
 // ---------- small helpers ----------
 
 /** Text from a value that may be missing or null. The AI's values are never trusted to be strings. */
@@ -26,15 +29,6 @@ export const text = (v: unknown): string => (v == null ? "" : String(v));
 
 /** A finite number, or null when the value is missing, null or not a number. */
 export const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
-
-/** Create an element with a class, optional text, and put it inside `parent`. */
-export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: Element, content?: string): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  e.className = cls;
-  if (content !== undefined) e.textContent = content;
-  parent?.append(e);
-  return e;
-}
 
 /** A temperature as the card shows it: rounded, with a real minus sign. "—" when unknown. */
 const degrees = (v: unknown): string => {

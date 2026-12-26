@@ -44,8 +44,12 @@ public func permission(for action: AppAction) -> Permission {
   // Mitra's own widgets are only windows it opened itself, and any of them can be asked for again.
   case .type, .openApp, .playTrack, .music, .volume, .windows, .widgets:
     return .free
-  // Added items get a card with Undo, because a misheard time is easy to fix. Nobody is invited.
-  case .reminder, .event, .note, .readCalendar, .readReminders, .tabs, .goToTab:
+  case .reminder, .event, .note, .meeting, .mailDraft:
+    switch PlannerReview.prepare(action) {
+    case .success(let plan): return .click(plan.approval)
+    case .failure(let issue): return .refused(issue.reason)
+    }
+  case .readCalendar, .readReminders, .tabs, .goToTab:
     return .free
   case .closeTab(let query):
     return .click(Ask(title: "Close this tab?", details: oneLine(query), button: "Close"))

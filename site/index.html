@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#dfe7f6">
-<meta name="description" content="Meet Mitra, a voice assistant for macOS. Explore interactive 3D models, hear answers in your language and ask follow-up questions from any app.">
+<meta name="description" content="Ask Mitra in English or an Indian language. Get spoken answers, maps and interactive diagrams on your Mac. Try a Hindi translation in your browser.">
 <title>Mitra for Mac</title>
 <meta property="og:title" content="Mitra for Mac">
 <meta property="og:description" content="Plan a trip, change a 3D model and switch languages by voice on macOS.">
@@ -16,7 +16,9 @@
 <link rel="icon" href="mark.svg">
 <link rel="preload" as="image" href="landscape.jpg">
 <link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="practice.css">
 <script type="module" src="site.js"></script>
+<script type="module" src="practice.js"></script>
 </head>
 <body>
 <svg aria-hidden="true" height="0" width="0" style="position:absolute">
@@ -30,7 +32,7 @@
   <header class="wrap">
     <a class="brand" href="#overview"><img width="46" height="46" src="mark.svg" alt="">Mitra</a>
     <nav aria-label="Main" id="links">
-      <a href="#examples">Examples</a><a href="#demo">Demo</a><a href="#languages">Languages</a><a href="#tools">Mac tools</a><a href="#shortcuts">Shortcuts</a><a href="#faq">Help</a>
+      <a href="#languages">Try Hindi</a><a href="#practice-slot">World clock</a><a href="#examples">Examples</a><a href="#demo">Demo</a><a href="#tools">Mac tools</a><a href="#faq">Help</a>
     </nav>
     <a class="get" href="https://github.com/ryanfer123/Mitra">GitHub</a>
     <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="links"><span></span><span></span></button>
@@ -38,12 +40,12 @@
   <div class="wrap stage">
     <div class="pitch">
       <h1 id="title">A voice assistant<br>for your Mac</h1>
-      <p>Hold <strong>Control + Option</strong> to ask Mitra a question. Hear the answer and explore a map, chart or 3D model without switching apps.</p>
+      <p>Hold <strong>Control + Option</strong> to ask a question. Hear the answer in Hindi, explore it on a map or change a 3D model by voice.</p>
       <div class="actions">
         <button class="pill" data-download>Download for Mac</button>
         <button class="pill watch" data-start="0"><svg aria-hidden="true"><use href="#play"/></svg>Watch demo</button>
       </div>
-      <span class="requirements">Requires Apple silicon and macOS 26 or later.</span>
+      <span class="requirements">Apple silicon with macOS 26 or later.<br>Local tools work offline. Voice conversations need a Sarvam key.</span>
     </div>
     <div class="sample">
       <div class="display-lid">
@@ -59,26 +61,58 @@
         <div class="sky" aria-hidden="true">
           <img class="planet" draggable="false" alt="" src="saturn.webp" width="840" height="420">
         </div>
-      <button id="listen" class="sound" type="button" aria-label="Play Mitra’s Saturn answer" aria-pressed="false">
+      <button id="listen" class="sound" type="button" aria-describedby="saturn-transcript" aria-pressed="false">
         <span class="sound-icon"><svg aria-hidden="true"><use href="#play"/></svg></span>
         <span class="wave" aria-hidden="true"></span>
-        <span class="question" aria-live="polite">Hear Mitra explain Saturn</span>
+        <span class="question" aria-live="polite">Saturn in English</span>
         <span class="time" aria-hidden="true">0:08</span>
       </button>
       </div>
       </div>
       <div class="laptop-base" aria-hidden="true"><span></span></div>
+      <span class="sr-only" id="saturn-transcript">Saturn’s rings look solid from here, but they are made of countless pieces of ice. Some are as small as grains of sand.</span>
       <audio id="voice" src="saturn.m4a" preload="none"></audio>
     </div>
   </div>
 </section>
+<div id="practice-slot"></div>
+<section id="languages" aria-labelledby="languages-title">
+  <div class="listening wrap">
+    <div>
+      <h2 id="languages-title">Ask for directions in Hindi</h2>
+      <p>Hear how Mitra uses Sarvam to translate a question. Copy the Hindi reply for your trip or hide it to practise.</p>
+      <details class="speech-info">
+        <summary>How does Mitra translate speech?</summary>
+        <p>On your Mac, hold Control and Option and say “Translate ‘Where is the nearest station?’ into Hindi.” Saaras transcribes your question, Mayura translates it and Bulbul reads the answer aloud.</p>
+        <p>These samples are recordings. This page never uses your microphone.</p>
+      </details>
+    </div>
+    <div class="conversation">
+      <button data-sample="q" aria-pressed="false">
+        <span class="sound-icon"><svg aria-hidden="true"><use href="#play"/></svg></span>
+        <span class="sr-only">Play audio</span><span><small>English</small>Where is the nearest station?</span>
+      </button>
+      <audio id="audio-q" preload="none" src="station-q.m4a"></audio>
+      <button data-sample="a" aria-pressed="false">
+        <span class="sound-icon"><svg aria-hidden="true"><use href="#play"/></svg></span>
+        <span class="sr-only">Play audio</span><span><small>Hindi</small><span class="phrase"><span lang="hi" id="translated">निकटतम स्टेशन कहाँ है?</span><span class="hint" aria-hidden="true">Play to listen</span></span></span>
+      </button>
+      <audio id="audio-a" preload="none" src="station-a.m4a"></audio>
+      <div class="phrase-actions">
+        <button class="copy-phrase" type="button">Copy Hindi</button>
+        <button class="recall" aria-controls="translated" aria-expanded="true">Hide translation</button>
+      </div>
+      <div class="audio-error" role="status"></div>
+    </div>
+  </div>
+</section>
 <section class="examples wrap" id="examples" aria-labelledby="examples-title">
-  <div class="examples-text" data-reveal>
+  <div class="examples-text">
     <h2 id="examples-title">Example questions</h2>
     <select id="choose-example" aria-label="Example question" aria-controls="answer"></select>
     <div class="prompts" role="group" aria-label="Example questions">
       <button aria-pressed="true" aria-controls="answer" data-example="weather">What’s the weather in Mumbai?</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="cycle">Show me the water cycle</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="cycle">Take the water cycle quiz</button>
       <button aria-pressed="false" aria-controls="answer" data-example="rainbow">How does a rainbow form?</button>
       <button aria-pressed="false" aria-controls="answer" data-example="translate">Ask for the station in Hindi</button>
       <button aria-pressed="false" aria-controls="answer" data-example="motor">Show me inside a motor</button>
@@ -108,23 +142,28 @@
         <div class="forecast-days" role="group" aria-label="Forecast day"></div>
         <small>Sample forecast from <a href="https://open-meteo.com/" class="inline">Open-Meteo</a></small>
       </div>
-      <img hidden data-shot="cycle" src="water-cycle.png" width="672" height="920" alt="A four-stage water cycle quiz with an illustrated landscape">
+      <div hidden data-shot="cycle" class="lesson">
+        <label><span class="sr-only">Lesson language</span>
+          <select id="lesson-language"><option value="en">English</option><option lang="hi" value="hi">हिन्दी</option></select>
+        </label>
+        <div class="study"></div>
+      </div>
       <img hidden data-shot="rainbow" src="rainbow.png" width="672" height="962" loading="lazy" alt="Illustrated light rays reflecting inside a droplet">
-      <img hidden data-shot="translate" src="translation.png" width="672" height="554" loading="lazy" alt="Where is the nearest station? In Hindi, निकटतम स्टेशन कहाँ है?">
+      <img hidden data-shot="translate" src="translation.png" width="672" height="554" loading="lazy" alt="Mitra shows the same question in English and Hindi.">
       <img hidden data-shot="motor" src="motor.png" width="906" height="765" loading="lazy" alt="A 3D cutaway of a motor with labeled parts">
-      <img hidden data-shot="trip" src="trip.png" width="886" height="776" loading="lazy" alt="A Mumbai route with photos of the Gateway of India and Marine Drive">
+      <img hidden data-shot="trip" src="trip.png" width="886" height="776" loading="lazy" alt="A Mumbai itinerary with photos of the Gateway of India and Marine Drive">
     </div>
-    <figcaption aria-live="polite">Pick a day and drag across the chart to explore each hour.</figcaption>
+    <figcaption aria-live="polite">Sample forecast. Choose a day and move across the chart to check each hour.</figcaption>
   </figure>
-  <p class="note provenance"><a class="inline" href="answers.mp4">See more interactive answers (15s)</a></p>
+  <p class="note provenance"><a class="inline" href="answers.mp4">Watch more Mac examples (15 seconds)</a></p>
 </section>
 <section class="tour wrap" id="demo" aria-labelledby="tour-title">
-  <div class="intro" data-reveal>
+  <div class="intro">
     <h2 id="tour-title">Video demo</h2>
     <a href="mitra.mp4" download="Mitra-Hackathon-Demo.mp4">Download video</a>
   </div>
-  <div class="screen" data-reveal>
-    <video inert playsinline controls preload="none" poster="poster.jpg" aria-label="Mitra desktop walkthrough">
+  <div class="screen">
+    <video inert playsinline controls preload="none" poster="poster.jpg" aria-label="Mitra desktop walkthrough" aria-describedby="production">
       <source src="mitra.mp4" type="video/mp4">
       <track kind="captions" label="English & Hindi" srclang="en" src="captions.vtt">
     </video>
@@ -135,32 +174,14 @@
     </button>
   </div>
   <div class="chapters" role="group" aria-label="Jump to a chapter"></div>
-  <p class="note" id="production">This demo uses staged scenes and sample data. The toolbar is a preview from the source build. Higgsfield generated the opening, Sound voiced the questions and Sarvam’s latest TTS model voiced Mitra’s replies.</p>
-</section>
-<section id="languages" aria-labelledby="languages-title">
-  <div class="listening wrap">
-    <div data-reveal>
-      <h2 id="languages-title">Hindi translation</h2>
-      <p>Listen to the phrase in English and Hindi. Hide the translation to practise saying it yourself.</p>
-    </div>
-    <div class="conversation" data-reveal>
-      <button data-sample="q" aria-pressed="false">
-        <span class="sound-icon"><svg aria-hidden="true"><use href="#play"/></svg></span>
-        <span><small>English</small>Where is the nearest station?</span>
-      </button>
-      <audio id="audio-q" preload="none" src="station-q.m4a"></audio>
-      <button data-sample="a" aria-pressed="false">
-        <span class="sound-icon"><svg aria-hidden="true"><use href="#play"/></svg></span>
-        <span><small>Hindi</small><span lang="hi">निकटतम स्टेशन कहाँ है?</span></span>
-      </button>
-      <audio id="audio-a" preload="none" src="station-a.m4a"></audio>
-      <button class="recall" aria-expanded="true">Hide translation</button>
-      <div class="audio-error" role="status"></div>
-    </div>
-  </div>
+  <p class="note" id="production">Edited demo with recorded voices and sample data. The toolbar at 0:30 is a preview and isn’t in the 0.5.1 download.</p>
+  <details class="video-info">
+    <summary>How was the demo made?</summary>
+    <p>The desktop scenes are staged. Higgsfield generated the opening. Sound voiced the questions and Sarvam’s latest TTS model voiced Mitra’s replies. The video is edited for time.</p>
+  </details>
 </section>
 <section id="tools" class="utilities wrap" aria-labelledby="tools-title">
-  <div class="utilities-heading" data-reveal>
+  <div class="utilities-heading">
     <h2 id="tools-title">Mac tools</h2>
     <p>Scan a folder for large files, copy text from an image, or listen to your notes. These tools run locally on your Mac.</p>
   </div>
@@ -181,25 +202,25 @@
   <div id="tool-preview" aria-live="polite" aria-atomic="true">
     <figure data-tool-shot="folder">
       <a href="scan-folder.png" aria-label="View the folder report at full size"><img src="scan-folder.png" width="1280" height="640" loading="lazy" alt="One video takes up 53% of a field trip folder. A bar shows the share of each file type."></a>
-      <figcaption>One video takes up half the folder. Choose Videos to see its size and reveal the file in Finder.</figcaption>
+      <figcaption>In the Mac app, the folder report identifies one video using half the space and links to it in Finder.</figcaption>
     </figure>
     <figure hidden data-tool-shot="capture">
       <a href="capture-text.png" aria-label="View the text capture at full size"><img src="capture-text.png" width="1280" height="594" loading="lazy" alt="Directions from Marine Drive to Colaba with Find, Read aloud and Copy all controls"></a>
-      <figcaption>Drag over the directions on your screen. Press ⌘F to find a stop, then select the line you need.</figcaption>
+      <figcaption>The Mac app turns a screen selection into searchable directions.</figcaption>
     </figure>
     <figure hidden data-tool-shot="clipboard">
       <a href="clipboard.png" aria-label="View the clipboard reader at full size"><img src="clipboard.png" width="1280" height="594" loading="lazy" alt="A copied Hindi note in Mitra’s reader with a Stop control for playback"></a>
-      <figcaption>Copy a note and choose Read clipboard to hear it aloud. Use Refresh to read the next thing you copy.</figcaption>
+      <figcaption>The Mac app reads a copied Hindi note aloud.</figcaption>
     </figure>
     <figure hidden data-tool-shot="image">
       <a href="copied-image.png" aria-label="View the image reader at full size"><img src="copied-image.png" width="1280" height="594" loading="lazy" alt="Four quarters of sales figures extracted as text from a copied image"></a>
-      <figcaption>Copy a screenshot, then choose More → Read text in copied image. Copy the figures into your notes.</figcaption>
+      <figcaption>The Mac app extracts quarterly sales figures from a copied screenshot.</figcaption>
     </figure>
   </div>
-  <p class="note tools-source">Screen capture needs macOS permission. You can also copy a selection with ⇧⌃⌘4 and choose Read copied image.</p>
+  <p class="note tools-source">Select a screenshot to enlarge it.</p>
 </section>
 <section class="learn wrap" aria-label="Using Mitra">
-  <div id="shortcuts" data-reveal>
+  <div id="shortcuts">
     <h2>Keyboard shortcuts</h2>
 
     <dl>
@@ -208,21 +229,22 @@
       <div><dt><kbd>Esc</kbd></dt><dd>Stop and clear visuals</dd></div>
     </dl>
   </div>
-  <div id="faq" data-reveal>
+  <div id="faq">
     <h2>Common questions</h2>
 <details><summary>How do I practise the shortcuts?</summary><p>Open Mitra for the first time or choose Settings → Practice shortcuts. After you try both shortcuts, choose a lesson or a Mac tool. The microphone stays off during practice.</p></details>
-<details><summary>What can I ask Mitra?</summary><p>Try “Open Calculator” or “Explain rainbows in Tamil.” To plot your own numbers, press ⌥ Space and type “Chart sales: Jan 32, Feb 48, Mar 41”.</p></details>
+<details><summary>What can I ask Mitra?</summary><p>Try “Open Calculator” or “Explain rainbows in Tamil.” To change a model, draw a water molecule, circle the oxygen with the pencil and say “Make this blue.”</p></details>
 <details><summary>Can I use it offline?</summary><p>Yes. Explore built-in 3D lessons and a water cycle quiz, scan a folder, or read copied text aloud. With Apple Intelligence enabled, you can also ask questions on your Mac.</p></details>
-<details><summary>What does Sarvam power?</summary><p>Connect your own Sarvam account for live speech, multilingual answers and follow-up edits to visuals. Approved cloud accounts can ask text questions. The website plays recorded samples and never uses your microphone.</p></details>
-<details><summary>Do I need a cloud account?</summary><p>No. Local tools work without signing in. Cloud confirmation emails are currently limited to the project team. If an old link opened localhost, try signing in under Settings → Cloud.</p></details>
-<details><summary>Can Mitra see my screen?</summary><p>You choose when to share a screen selection. Capture Text uses local text recognition on your Mac. Online questions and any context you choose to include go to the selected provider.</p></details>
-<details><summary>Which Macs are supported?</summary><p>Mitra runs on Apple silicon Macs with macOS 26 or later. <button class="inline" data-download>Get Mitra for Mac</button></p></details>
+<details><summary>What does Sarvam power?</summary><p>Saaras transcribes speech, Mayura translates short phrases and Bulbul reads replies. Sarvam 105B can explain a topic and tell Mitra what to draw. For some questions, Prism helps choose a diagram or comparison. Mitra renders it on your Mac. Built-in lessons and edits like changing the oxygen colour run locally. <a class="inline" href="https://github.com/ryanfer123/Mitra#what-sarvam-does">See how Mitra uses Sarvam</a></p></details>
+<details><summary>Can Mitra control my Mac?</summary><p>The <a class="inline" href="https://github.com/ryanfer123/Mitra#mac-controls-in-the-source-build">source build</a> adds “Use my Mac” for seven Apple apps. Try “Use my Mac to open Clock and show the stopwatch.” Sarvam proposes steps from visible controls. Choose how much to approve in Settings → Permissions. This feature needs Accessibility access and is outside the 0.5.1 download.</p></details>
+<details><summary>Do I need a cloud account?</summary><p>No. For voice conversations and visual edits, choose Sarvam 105B Conversations under Settings → General → Model. Add your key in Accounts. Sarvam usage may incur charges. Hosted text answers require approval.</p></details>
+<details><summary>Can Mitra see my screen?</summary><p>Capture Text asks for macOS permission and reads only the area you select. Online questions and any context you choose to include go to the selected provider.</p></details>
+
   </div>
 </section>
 </main>
 <footer>
   <div class="wrap">
-    <div><a class="brand" href="#overview"><img src="mark.svg" width="46" height="46" alt="">Mitra</a><p>A voice assistant for Mac, powered by Sarvam AI.</p></div>
+    <div><a class="brand" href="#overview"><img src="mark.svg" width="46" height="46" alt="">Mitra</a><p>Built with Sarvam AI.</p></div>
     <div><a href="https://github.com/ryanfer123/Mitra">GitHub</a><button class="pill" data-download>Download for Mac</button></div>
   </div>
 </footer>
@@ -230,7 +252,7 @@
 <form method="dialog"><button class="close" aria-label="Close">×</button></form>
 <h2 id="download-title">Mitra for Mac</h2>
 <p>Version 0.5.1 for Apple silicon Macs with macOS 26 or later.</p>
-<p>Open the disk image, drag Mitra into Applications, then launch it from there. Press ⌥ Space to get started.</p>
+<p>Drag Mitra into Applications and open it. Practise the shortcuts, then choose a lesson or a Mac tool. For voice conversations, add your Sarvam key in Settings → Accounts.</p>
 <p class="note">This build is ad hoc signed. Apple hasn’t notarized it, so macOS may block it.</p>
 <a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.5.1/Mitra-0.5.1-macOS-arm64.dmg">Download DMG (42 MB)</a>
 <p class="note resources"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.5.1">Release notes and checksum</a><a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>

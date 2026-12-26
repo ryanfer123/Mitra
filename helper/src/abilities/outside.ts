@@ -58,6 +58,16 @@ export function guardAfterReading(name: string, input: unknown, question: string
     return ASK_FIRST;
   };
   switch (name) {
+    case "add_note":
+      return needs(/\b(?:note|notes|write down)\b/i);
+    case "add_reminder":
+      return needs(/\b(?:reminder|remind me)\b/i);
+    case "add_event":
+      return needs(/\b(?:schedule|event|calendar)\b/i);
+    case "prepare_meeting":
+      return needs(/^(?=.*\b(?:schedule|event|calendar|meeting)\b)(?=.*\b(?:reminder|remind me|alert me)\b)/is);
+    case "draft_email":
+      return needs(/\b(?:draft|compose|write|prepare)\b.*\b(?:e-?mail|mail)\b/is);
     case "type_text":
       return needs(ASKED.type!);
     case "control_app":

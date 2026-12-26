@@ -45,6 +45,13 @@ struct GeneralPane: View {
           Text(model.voice.fullName)
         }
       }
+      Section("Notch") {
+        Toggle(isOn: Bindable(model.store).showCodingApps) {
+          Text("Show running coding apps")
+          Text("Only app names and icons are shown. Hidden apps stay private.")
+        }
+        .help("Switch to open apps like Codex, Cursor, VS Code and Xcode from Mitra. No project or window titles are read.")
+      }
       Section {
         TextField("City", text: $city, prompt: Text("Optional"))
           .onChange(of: city) { _, new in

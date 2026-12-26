@@ -56,7 +56,6 @@ function bindSample(audio, button, output, update) {
 const question = $('.question');
 const prompt = question.textContent;
 bindSample(voice, $('#listen'), question, (playing, t) => {
-  $('#listen').setAttribute('aria-label', (playing ? 'Stop' : 'Play') + ' Mitra’s Saturn answer');
   $('.time').textContent = playing ? format(t) : '0:08';
   const line = !playing ? prompt : t < 2.5 ? 'Saturn’s rings look solid from here…' :
     t < 5.7 ? 'but they’re made of countless pieces of ice.' : 'Some are as small as grains of sand.';
@@ -65,17 +64,39 @@ bindSample(voice, $('#listen'), question, (playing, t) => {
 
 for (const button of all('[data-sample]')) {
   const audio = $('#audio-' + button.dataset.sample);
-  bindSample(audio, button, $('.audio-error'), () => { $('.audio-error').textContent = ''; });
+  audio.addEventListener('play', () => { $('.audio-error').textContent = ''; });
+  bindSample(audio, button, $('.audio-error'), playing => {
+    button.querySelector('.sr-only').textContent = playing ? 'Stop audio' : 'Play audio';
+    if (button.dataset.sample === 'a') $('.hint').textContent = playing ? 'Playing Hindi' : 'Play to listen';
+  });
 }
 const recall = $('.recall');
+const translation = $('#translated');
+const copyPhrase = $('.copy-phrase');
+const feedback = $('.audio-error');
 recall.addEventListener('click', () => {
   const shown = recall.getAttribute('aria-expanded') === 'true';
   recall.setAttribute('aria-expanded', String(!shown));
   recall.textContent = shown ? 'Reveal translation' : 'Hide translation';
-  const text = $('.conversation [lang=hi]');
-  text.hidden = shown;
-  if (shown) text.before(Object.assign(document.createElement('span'), {className:'hint', textContent:'Play to listen'}));
-  else $('.conversation .hint')?.remove();
+  translation.setAttribute('aria-hidden', String(shown));
+  $('.hint').setAttribute('aria-hidden', String(!shown));
+  copyPhrase.disabled = shown;
+  feedback.textContent = '';
+  if (shown && getSelection()?.containsNode(translation, true)) getSelection().removeAllRanges();
+});
+copyPhrase.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(translation.textContent);
+    if (!copyPhrase.disabled) feedback.textContent = 'Hindi phrase copied';
+  } catch {
+    if (copyPhrase.disabled) return;
+    const range = document.createRange();
+    range.selectNodeContents(translation);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    feedback.textContent = 'Choose Copy to save the selected phrase.';
+  }
 });
 
 function select(button) {
@@ -194,13 +215,28 @@ function setupForecast() {
 }
 setupForecast();
 
+// Mount the same bilingual quiz as the Mac app. Switching examples preserves progress.
+const lessonLanguage = $('#lesson-language');
+let currentLanguage;
+async function showLesson() {
+  const { showWaterCycle } = await import('./lesson.js');
+  const language = new URLSearchParams(location.search).get('lesson') === 'hi' ? 'hi' : 'en';
+  if (language === currentLanguage) return;
+  lessonLanguage.value = language;
+  showWaterCycle($('.lesson .study'), language);
+  currentLanguage = language;
+}
+lessonLanguage.addEventListener('change', () => {
+  saveChoice('lesson', lessonLanguage.value, 'en');
+  showLesson();
+});
 const examples = {
-  weather: 'Pick a day and drag across the chart to explore each hour.',
-  cycle: 'Pick a stage, then test yourself in English or Hindi.',
-  rainbow: 'Follow a light ray and expand each step to read more.',
-  translate: 'Read both phrases together while Mitra speaks the translation.',
-  motor: 'Rotate the model to see the shaft, rotor and stator.',
-  trip: 'Open a stop for directions or follow the numbered route on the map.',
+  weather: 'Sample forecast. Choose a day and move across the chart to check each hour.',
+  cycle: 'Offline Mac lesson. Choose a stage, then test yourself in English or Hindi.',
+  rainbow: 'Mac screenshot. Light bends, separates into colours and reflects inside a raindrop.',
+  translate: 'Mac screenshot. Mitra pairs the original question with its Hindi translation.',
+  motor: 'Mac screenshot. A cutaway shows the rotor inside the stationary housing.',
+  trip: 'Mac screenshot. The day starts at the Gateway of India and ends at Marine Drive.',
 };
 const chooser = $('#choose-example');
 chooser.addEventListener('change', () => {
@@ -212,6 +248,9 @@ for (const button of all('[data-example]')) {
 }
 bindChoice('example', id => {
   chooser.value = id;
+  if (id === 'cycle') showLesson().catch(() => {
+    $('#answer figcaption').textContent = 'The lesson could not load. Reload the page to try again.';
+  });
   for (const img of all('[data-shot]')) img.hidden = img.dataset.shot !== id;
   $('#answer figcaption').textContent = examples[id];
 });
@@ -219,7 +258,7 @@ bindChoice('tool', id => {
   for (const preview of all('[data-tool-shot]')) preview.hidden = preview.dataset.toolShot !== id;
 });
 
-const chapters = [[0, 'Plan a trip'], [20.2, 'Check the weather'], [36.2, 'Edit in 3D'], [49.2, 'Ask in Hindi']];
+const chapters = [[0, 'Plan a trip'], [20.2, 'Check the weather'], [30.2, 'Toolbar preview'], [36.2, 'Edit in 3D'], [49.2, 'Hear Hindi']];
 const jumps = chapters.map(([seconds, title]) => {
   const button = document.createElement('button');
   const stamp = document.createElement('small');
@@ -284,7 +323,7 @@ document.addEventListener('keydown', e => {
     showMenu(false);
     menu.focus();
   }
-  if (!voice.paused || speechSamples.some(audio => !audio.paused)) silenceExcept();
+  silenceExcept();
 });
 for (const button of all('[data-download]')) {
   button.addEventListener('click', () => {
@@ -301,16 +340,9 @@ dialog.addEventListener('click', e => {
 const hero = $('.hero');
 const planet = $('.planet');
 const observer = new IntersectionObserver(entries => {
-  for (const entry of entries) {
-    if (entry.target === hero) hero.classList.toggle('away', !entry.isIntersecting);
-    else if (entry.isIntersecting) {
-      entry.target.classList.add('reveal');
-      observer.unobserve(entry.target);
-    }
-  }
+  for (const entry of entries) hero.classList.toggle('away', !entry.isIntersecting);
 });
 observer.observe(hero);
-all('[data-reveal]').forEach(el => observer.observe(el));
 
 hero.addEventListener('pointermove', e => {
   if (reduced.matches || e.pointerType !== 'mouse') return;

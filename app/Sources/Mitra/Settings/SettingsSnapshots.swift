@@ -43,6 +43,16 @@ enum SettingsSnapshots {
     refused[.openai] = .refused
     refused[.brave] = .unsure
     let basic = [
+      ("permissions", model(keys, fine) { $0.showForSnapshot(pane: .permissions) }),
+      ("permissions-auto", model(keys, fine) {
+        $0.showForSnapshot(pane: .permissions)
+        $0.store.macApproval = .assisted
+        $0.permissions.showForSnapshot(microphone:false,accessibility:false)
+      }),
+      ("permissions-full", model(keys, fine) {
+        $0.showForSnapshot(pane: .permissions)
+        $0.store.macApproval = .full
+      }),
       ("cards", model(keys, fine) { $0.showForSnapshot(pane: .cards) }),
       ("general", model(keys, fine) { $0.showForSnapshot(pane: .general) }),
       ("voice", model(keys, fine) {

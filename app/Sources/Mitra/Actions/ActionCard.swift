@@ -48,7 +48,11 @@ final class ActionCards {
     close(answer: false)
     let model = CardModel()
     decide = then
-    show(ApprovalCard(ask: ask, model: model) { [weak self] yes in self?.close(answer: yes) }, model: model)
+    let mine = shownCount + 1
+    show(ApprovalCard(ask: ask, model: model) { [weak self] yes in
+      guard !yes || model.armed else { return }
+      self?.close(answer: yes, onlyCard: mine)
+    }, model: model)
     expiry = Task { [weak self] in
       try? await Task.sleep(for: .seconds(120))
       if !Task.isCancelled { self?.close(answer: nil) }
@@ -204,14 +208,6 @@ private struct ApprovalCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      HStack(spacing: 7) {
-        MitraMark(size: 17).accessibilityHidden(true)
-        Text("Review action").font(.system(size: 12, weight: .medium))
-        Spacer()
-        Text("Esc to cancel").font(.system(size: 11))
-      }
-      .foregroundStyle(.white.opacity(0.72))
-      .padding(.bottom, 7)
       Text(ask.title)
         .font(.system(size: 18, weight: .semibold))
         .foregroundStyle(.white)
@@ -226,7 +222,7 @@ private struct ApprovalCard: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(maxHeight: 104)
+        .frame(maxHeight: ask.code == nil ? 245 : 104)
         .fixedSize(horizontal: false, vertical: true)
       }
       // The red line comes before the code, so it is seen even when the code is long.
@@ -260,7 +256,7 @@ private struct ApprovalCard: View {
       }
       HStack(spacing: 8) {
         Spacer()
-        Button("Cancel") { answer(false) }.buttonStyle(CardButton())
+        Button("Cancel") { answer(false) }.buttonStyle(CardButton()).help("Cancel with Esc")
         Button(ask.button) { answer(true) }
           .buttonStyle(CardButton(primary: true))
           .disabled(!model.armed)
@@ -270,7 +266,7 @@ private struct ApprovalCard: View {
       .padding(.top, 10)
     }
     .padding(18)
-    .frame(width: ask.code == nil ? 340 : 420, alignment: .leading)
+    .frame(width: 420, alignment: .leading)
     .cardBackground()
     .accessibilityElement(children: .contain)
   }
@@ -391,6 +387,20 @@ extension View {
 // Exercise the same SwiftUI views as real system actions, without performing an action.
 extension ActionCards {
   static func examples(_ render: (AnyView, String) -> Void) {
+    let previews: [(String, AppAction)] = [
+      ("meeting", .meeting(title: "Design review", from: "2027-01-14T15:00", to: "2027-01-14T15:45",
+                           place: "Studio 3", task: "Print the sketches", minutesBefore: 20)),
+      ("mail", .mailDraft(subject: "Friday’s review", text: "Hi Sam,\n\nCould we meet at three on Friday?",
+                          recipient: "sam@example.org")),
+      ("note", .note(title: "Packing list", text: "Umbrella\nTrain tickets\nPower bank")),
+    ]
+    for (name, action) in previews {
+      guard case .success(let review) = PlannerReview.prepare(action, now: .distantPast) else { continue }
+      let model = CardModel()
+      model.shown = true
+      model.armed = true
+      render(AnyView(ApprovalCard(ask: review.approval, model: model, answer: { _ in })), "approval-" + name)
+    }
     let titles = ["Project review", "Afternoon tea", "Pick up the books", "पानी पीना", "Call home",
                   "Read the next chapter", "காலை நடை", "Weekly grocery run", "Plan the weekend by train", "Meet near the station"]
     for (i, title) in titles.enumerated() {

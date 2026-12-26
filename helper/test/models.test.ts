@@ -152,7 +152,7 @@ const vendors = [
 describe("catalog", () => {
   it("lists the eight models and a default that is in the list", () => {
     expect(MODELS.map((m) => m.id)).toEqual([
-      "sarvam-105b-conversations", "sarvam-105b", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2",
+      "sarvam-105b-conversations", "sarvam-105b", "gemma4", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2",
     ]);
     expect(DEFAULT_MODEL).toBe("sarvam-105b-conversations");
     expect(MODELS.some((m) => m.id === DEFAULT_MODEL)).toBe(true);
@@ -604,7 +604,17 @@ describe("speed", () => {
   });
 });
 
-describe("Sarvam 105B", () => {
+describe("Sarvam models", () => {
+  it("routes optional Gemma 4 to Token Factory and streams the answer", async () => {
+    const fetch = vi.fn(async (_url: unknown, _init?: RequestInit) => sse([
+      [null, { choices: [{ delta: { content: "नमस्ते" }, finish_reason: "stop" }] }],
+    ]));
+    const model = createModel("gemma4", { sarvam: "test" }, { fetch });
+    expect(await collectAll(model)).toEqual(["नमस्ते"]);
+    expect(String(fetch.mock.calls[0]![0])).toBe("https://api.sarvam.ai/v2/chat/completions");
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body)).model).toBe("gemma4");
+  });
+
   it("joins tool fragments and sends the result back to Sarvam", async () => {
     const fetch = vi.fn(async (_url: unknown, _init?: RequestInit) => sse([
       [null, { choices: [{ delta: { tool_calls: [{ index: 0, id: "lookup1", function: { name: "lookup", arguments: '{"q":' } }] } }] }],

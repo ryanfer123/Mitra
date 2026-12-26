@@ -27,6 +27,8 @@ final class LocalCommands: NSObject, ObservableObject {
     private var hindi = false
     private var shortcut: EventHotKeyRef?
     private var dictationKey: EventHotKeyRef?
+    var desktopRequest: (DesktopRequest) -> Void = { _ in }
+    var focusTimer: FocusTimer?
     var onDictation: (Bool) -> Void = { _ in }
 
     func enableDictationShortcut(_ enable: Bool) -> Bool {
@@ -408,6 +410,14 @@ final class LocalCommands: NSObject, ObservableObject {
             query = ""
             finish("")
             onVoiceGuide()
+            return
+        }
+        if let request = DesktopRequest(input) {
+            answers.close()
+            query = ""
+            finish("")
+            dock?.closeHome()
+            desktopRequest(request)
             return
         }
         if let intent = LocalScreen(input) {

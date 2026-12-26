@@ -21,64 +21,91 @@ final class Planner {
 
   // ---- adding ----
 
-  func addReminder(title: String, at: String?) async -> Result<Added, PlannerProblem> {
-    guard await allowed(.reminder) else { return .failure(.notAllowed("Reminders")) }
-    let reminder = EKReminder(eventStore: store)
-    reminder.title = String(title.prefix(200))
-    guard let list = store.defaultCalendarForNewReminders() else { return .failure(.failed("There is no Reminders list to add to.")) }
-    reminder.calendar = list
-    var card = "Reminder: \(flat(title))"
-    if let at {
-      guard let when = localTime(at) else { return .failure(.badTime) }
-      if when.hasTime, when.date < .now { return .failure(.past) }
-      let parts: Set<Calendar.Component> = when.hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
-      reminder.dueDateComponents = Calendar.current.dateComponents(parts, from: when.date)
-      if when.hasTime { reminder.addAlarm(EKAlarm(absoluteDate: when.date)) }
-      card += ", \(dayAndTime(when.date, hasTime: when.hasTime))"
+  func apply(_ review: PlannerReview) async -> Result<Added?, PlannerProblem> {
+    switch review.payload {
+    case .mail(let url):
+      // Only open an editable compose window. No send operation or address lookup.
+      let mail = URL(fileURLWithPath: "/System/Applications/Mail.app", isDirectory: true)
+      do {
+        _ = try await NSWorkspace.shared.open([url], withApplicationAt: mail, configuration: .init())
+        return .success(nil)
+      } catch {
+        return .failure(.failed("Couldn’t open a draft in Mail."))
+      }
+    case .note(let title, let text):
+      return await addNote(title: title, text: text).map { $0 }
+    case .schedule(let event, let reminder):
+      if event != nil, !(await allowed(.event)) { return .failure(.notAllowed("Calendar")) }
+      if reminder != nil, !(await allowed(.reminder)) { return .failure(.notAllowed("Reminders")) }
+      guard !review.expired() else { return .failure(.past) }
+      return schedule(event, reminder).map { $0 }
     }
-    do {
-      try store.save(reminder, commit: true)
-    } catch {
-      return .failure(.failed("Reminders didn't take it."))
-    }
-    let id = reminder.calendarItemIdentifier
-    return .success(
-      Added(card: card) { [weak self] in
-        guard let store = self?.store, let made = store.calendarItem(withIdentifier: id) as? EKReminder else { return false }
-        return (try? store.remove(made, commit: true)) != nil
-      })
   }
 
-  func addEvent(title: String, from: String, to: String?, place: String?) async -> Result<Added, PlannerProblem> {
-    guard await allowed(.event) else { return .failure(.notAllowed("Calendar")) }
-    guard let start = localTime(from) else { return .failure(.badTime) }
-    let end = to.flatMap { localTime($0) }
-    if to != nil, end == nil { return .failure(.badTime) }
-    if start.hasTime, start.date < .now { return .failure(.past) }
-    let event = EKEvent(eventStore: store)
-    event.title = String(title.prefix(200))
-    event.isAllDay = !start.hasTime
-    event.startDate = start.date
-    event.endDate = end?.date ?? (start.hasTime ? start.date.addingTimeInterval(3600) : start.date)
-    if event.endDate < event.startDate { return .failure(.badTime) }
-    if let place, !place.isEmpty { event.location = String(place.prefix(200)) }
-    guard let calendar = store.defaultCalendarForNewEvents else { return .failure(.failed("There is no calendar to add to.")) }
-    event.calendar = calendar
-    do {
-      try store.save(event, span: .thisEvent, commit: true)
-    } catch {
-      return .failure(.failed("Calendar didn't take it."))
+  // A dedicated store keeps pending changes isolated. Resolve both destinations before staging
+  // either item and commit once. The Undo card retains this store only for its own two items.
+  private func schedule(_ event: PlannerReview.Event?, _ reminder: PlannerReview.Reminder?) -> Result<Added, PlannerProblem> {
+    let batch = EKEventStore()
+    var calendarItem: EKEvent?
+    var task: EKReminder?
+    var label = ""
+    if let event {
+      guard let calendar = batch.defaultCalendarForNewEvents, calendar.allowsContentModifications else {
+        return .failure(.failed("No writable calendar is available."))
+      }
+      let item = EKEvent(eventStore: batch)
+      item.calendar = calendar
+      item.title = event.title
+      item.isAllDay = !event.start.hasTime
+      item.startDate = event.start.date
+      item.endDate = event.end
+      item.location = event.place
+      calendarItem = item
+      label = "Added \(flat(event.title)) to Calendar"
     }
-    let id = event.calendarItemIdentifier
-    return .success(
-      Added(card: "Event: \(flat(title)), \(dayAndTime(start.date, hasTime: start.hasTime))") { [weak self] in
-        guard let store = self?.store, let made = store.calendarItem(withIdentifier: id) as? EKEvent else { return false }
-        return (try? store.remove(made, span: .thisEvent, commit: true)) != nil
-      })
+    if let reminder {
+      guard let list = batch.defaultCalendarForNewReminders(), list.allowsContentModifications else {
+        return .failure(.failed("No writable reminder list is available."))
+      }
+      let item = EKReminder(eventStore: batch)
+      item.calendar = list
+      item.title = reminder.title
+      if let due = reminder.due {
+        let parts: Set<Calendar.Component> = due.hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
+        item.dueDateComponents = Calendar.current.dateComponents(parts, from: due.date)
+        if due.hasTime { item.addAlarm(EKAlarm(absoluteDate: due.date)) }
+      }
+      task = item
+      label = calendarItem == nil ? "Added \(flat(reminder.title)) to Reminders" : "Created event and reminder"
+    }
+    do {
+      if let calendarItem { try batch.save(calendarItem, span: .thisEvent, commit: false) }
+      if let task { try batch.save(task, commit: false) }
+      try batch.commit()
+    } catch {
+      batch.reset()
+      return .failure(.failed("Couldn’t save the changes. Check the apps before trying again."))
+    }
+    let eventID = calendarItem?.calendarItemIdentifier
+    let taskID = task?.calendarItemIdentifier
+    return .success(Added(card: label) {
+      let madeEvent = eventID.flatMap { batch.calendarItem(withIdentifier: $0) as? EKEvent }
+      let madeTask = taskID.flatMap { batch.calendarItem(withIdentifier: $0) as? EKReminder }
+      guard eventID == nil || madeEvent != nil, taskID == nil || madeTask != nil else { return false }
+      do {
+        if let madeEvent { try batch.remove(madeEvent, span: .thisEvent, commit: false) }
+        if let madeTask { try batch.remove(madeTask, commit: false) }
+        try batch.commit()
+        return true
+      } catch {
+        batch.reset()
+        return false
+      }
+    })
   }
 
   /// Notes has no EventKit, so this goes through a fixed AppleScript. The text is an argument, as HTML.
-  func addNote(title: String, text: String) async -> Result<Added, PlannerProblem> {
+  private func addNote(title: String, text: String) async -> Result<Added, PlannerProblem> {
     let script = """
       on run argv
         tell application id "com.apple.Notes"

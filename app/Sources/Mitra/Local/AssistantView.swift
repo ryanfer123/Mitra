@@ -218,6 +218,23 @@ struct AssistantView: View {
             shortcut("Read clipboard", "list.clipboard", "Read copied text aloud and review it on this Mac") { model.startTool(.clipboard) }
             Spacer(minLength: 2)
             Menu {
+                Button("Use my Mac…", systemImage: "cursorarrow.click") { compose("Use my Mac to ") }
+                Button("Read a document…", systemImage: "doc.viewfinder") { model.run("Read a document") }
+                if let clock = model.focusTimer {
+                    Menu("Focus timer", systemImage: "timer") {
+                        switch clock.session {
+                        case .idle, .finished:
+                            ForEach([15, 25, 45, 60], id: \.self) { minutes in
+                                Button("Focus for \(minutes) minutes") { model.run("Focus for \(minutes) minutes") }
+                            }
+                        case .running, .paused:
+                            Button(clock.session.concentrating ? "Pause focus" : "Resume focus") {
+                                model.run(clock.session.concentrating ? "Pause focus" : "Resume focus")
+                            }
+                            Button("End focus") { model.run("End focus") }
+                        }
+                    }
+                }
                 Section("Learning") {
                     Button("Water cycle quiz", systemImage: "cloud.rain") { model.run("Show the water cycle") }
                     Button("जल चक्र हिन्दी में", systemImage: "cloud.rain") { model.run("Show the water cycle in Hindi") }

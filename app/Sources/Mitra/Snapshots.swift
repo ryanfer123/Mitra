@@ -12,6 +12,9 @@ enum Snapshots {
   static func render(to folder: URL) {
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let controller = AppController(settings: SettingsStore(defaults: UserDefaults(suiteName: "app.mitra.snapshots")!, sampleKeys: ApiKeys()))
+    save(MacTaskView(title:"Step 2\nType into “Search” in Maps",detail:"Gateway of India, Mumbai",button:"Type text"),"mac-approval",in:folder)
+    save(MacTaskView(title:"Open Clock and show the stopwatch",detail:"Share this request and visible control labels from Clock with Sarvam? Review each action before it runs.",button:"Share and plan",width:320),"mac-consent",in:folder)
+    save(FocusIndicator(session:.paused(723),date:Date()).frame(width:80,height:30),"focus",in:folder)
     let example = "Could we move the design review to Friday at 3?"
     save(DraftView(phase: .review(example, "Notes", false)), "draft-review", in: folder)
     save(DraftView(phase: .review("क्या हम शुक्रवार को मिल सकते हैं?", nil, true), width: 320), "draft-copy", in: folder)
