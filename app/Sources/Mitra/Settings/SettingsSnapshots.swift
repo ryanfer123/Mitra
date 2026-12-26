@@ -53,6 +53,8 @@ enum SettingsSnapshots {
         $0.showForSnapshot(pane: .permissions)
         $0.store.macApproval = .full
       }),
+      ("dashboard", model(keys, fine) { $0.showForSnapshot(pane: .dashboard) }),
+      ("cowork", model(keys, fine) { $0.showForSnapshot(pane: .cowork) }),
       ("cards", model(keys, fine) { $0.showForSnapshot(pane: .cards) }),
       ("general", model(keys, fine) { $0.showForSnapshot(pane: .general) }),
       ("voice", model(keys, fine) {
@@ -93,6 +95,12 @@ enum SettingsSnapshots {
         $0.showForSnapshot(pane: pane)
         configure($0)
       }))
+    }
+    for pane in [SettingsPane.dashboard, .cowork] {
+      for variant in ["compact", "wide", "tall", "short", "compact-scrolled", "short-scrolled",
+                      "contrast", "wide-contrast", "compact-contrast"] {
+        add(pane, variant)
+      }
     }
     for layout in CardToolbarLayout.allCases {
       for size in ["compact", "wide-contrast", "short"] {

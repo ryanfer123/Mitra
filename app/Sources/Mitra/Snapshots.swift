@@ -34,6 +34,11 @@ enum Snapshots {
     local.holdAvailable = true
     home.local = local
     home.stage = .home
+    for item in [DashboardControls.Item.voice, .settings, .collapse] {
+      save(DashboardControls(local:local,settings:{},preview:item).padding(8)
+        .background(Color(red:0.08,green:0.09,blue:0.12)).preferredColorScheme(.dark),
+        "header-" + item.rawValue.lowercased(), in:folder)
+    }
     saveNative(Desktop {
       StageView(model: home, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 640)
     }, "mitra-home", in: folder)

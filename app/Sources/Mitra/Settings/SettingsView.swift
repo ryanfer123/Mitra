@@ -120,6 +120,8 @@ struct SettingsView: View {
   @ViewBuilder private var pane: some View {
     switch model.pane {
     case .permissions: PermissionsPane(model:model)
+    case .dashboard: DashboardPane()
+    case .cowork: CoworkPane(model: model)
     case .cards: CardsPane(store: model.store)
     case .general: GeneralPane(model: model)
     case .voice: VoicePane(model: model)

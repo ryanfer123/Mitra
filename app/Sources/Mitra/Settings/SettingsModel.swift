@@ -6,12 +6,14 @@ import MitraCore
 import Observation
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-  case general, voice, cards, permissions, screen, memory, accounts, cloud
+  case general, dashboard, cowork, voice, cards, permissions, screen, memory, accounts, cloud
 
   // Keep the original keyboard shortcuts when adding panes to the sidebar.
   var shortcut: Character {
     switch self {
     case .general: "1"
+    case .dashboard: "9"
+    case .cowork: "0"
     case .voice: "2"
     case .screen: "3"
     case .memory: "4"
@@ -27,7 +29,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
   var symbol: String {
     switch self {
     case .general: "gearshape"
-    case .voice: "waveform"
+    case .dashboard: "menubar.rectangle"
+    case .cowork: "square.grid.2x2"
+    case .voice: "speaker.wave.2"
     case .screen: "display"
     case .memory: "book"
     case .accounts: "person.crop.circle"
@@ -88,7 +92,7 @@ final class SettingsModel {
   func opened() {
     refresh()
     keys.checkAll()
-    if store.needsSetup && !cloud.signedIn && pane != .cloud && pane != .permissions && pane != .cards && !(pane == .voice && !voiceSearch.isEmpty) { startSetup() }
+    if store.needsSetup && !cloud.signedIn && [.general, .screen, .memory, .accounts].contains(pane) { startSetup() }
   }
 
   func closed() {

@@ -29,6 +29,8 @@ final class DockModel {
   /// The size of the notch on the display in use, so the card can grow out of it.
   var notch = CGSize(width: 180, height: 32)
 
+  var headerInset: CGFloat = 0
+  var dashboardDrop: CGFloat = 0
   var jobs: [JobView] = []
   var codingApps: [CodingApp] = []
   var selected: String?
@@ -125,6 +127,14 @@ final class DockPanel: NSPanel {
       self.openHome(pinned: false)
     }
     hotspot.place(heads: [])
+    for event in [NSApplication.didChangeScreenParametersNotification, DashboardDisplay.changed] {
+      NotificationCenter.default.addObserver(forName: event, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self, self.model.stage == .home else { return }
+          self.place(for: .home)
+        }
+      }
+    }
   }
 
   func observeCodingApps(_ settings: SettingsStore) {
@@ -255,7 +265,9 @@ final class DockPanel: NSPanel {
         try? await Task.sleep(for: .milliseconds(120))
         guard let self, self.homeIsOpen, !self.pinned else { return }
         let mouse = NSEvent.mouseLocation
-        let isNear = self.cardFrame.insetBy(dx: -14, dy: -14).contains(mouse) || self.hotspot.frame.contains(mouse)
+        // Keep the dashboard open while the pointer crosses a custom gap below the camera.
+        let path = self.cardFrame.union(self.hotspot.frame)
+        let isNear = path.insetBy(dx: -14, dy: -14).contains(mouse)
         away = isNear ? 0 : away + 1
         // A moment's grace, so cutting a corner with the pointer doesn't close it.
         if away >= 3 { return self.closeHome() }
@@ -298,17 +310,21 @@ final class DockPanel: NSPanel {
   /// Hangs from the top of the screen, centred on the notch. The window is bigger than the card, because
   /// a robot flies in from below it. Clicks on the see-through part go to whatever is behind.
   private func place(for stage: NotchStage) {
-    guard let screen = (stage == .home ? hotspot.screen : display) ?? NotchHotspot.home() else { return }
+    guard let screen = (stage == .home ? NotchHotspot.home() : display) ?? NotchHotspot.home() else { return }
     let notch = NotchHotspot.notch(of: screen)
     model.notch = notch.rect.size
+    let layout = stage == .home ? DashboardDisplay(screen: screen).placement : nil
+    model.headerInset = layout?.headerInset ?? 0
+    model.dashboardDrop = layout?.drop ?? 0
     let height: CGFloat =
       switch stage {
-      case .home: min(screen.frame.height - 60, 860)
+      case .home: min(screen.frame.height - model.dashboardDrop - 60, 860)
       case .arrival: 420
       default: 330
       }
     setFrame(
-      CGRect(x: notch.rect.midX - Self.width / 2, y: screen.frame.maxY - height, width: Self.width, height: height),
+      CGRect(x: (layout?.centerX ?? notch.rect.midX) - Self.width / 2,
+             y: screen.frame.maxY - model.dashboardDrop - height, width: Self.width, height: height),
       display: true)
   }
 
@@ -322,7 +338,7 @@ final class DockPanel: NSPanel {
 // ---- the clickable spot: the notch itself, and a strip of tiny faces beside it ----
 
 @MainActor
-private final class NotchHotspot: NSPanel {
+final class NotchHotspot: NSPanel {
   var onClick: () -> Void = {}
   /// The pointer rested on the notch for a moment.
   var onHover: () -> Void = {}

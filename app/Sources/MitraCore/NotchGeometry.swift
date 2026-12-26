@@ -39,3 +39,25 @@ public func notchPlace(frame: CGRect, safeTop: CGFloat, left: CGRect?, right: CG
   let rect = CGRect(x: frame.midX - width / 2, y: frame.maxY - height, width: width, height: height)
   return NotchPlace(rect: rect, hasNotch: false)
 }
+
+/// Only the open dashboard moves. Its activation area stays on the physical camera.
+public struct DashboardPlacement: Equatable, Sendable {
+  public static let width: CGFloat = 600
+  public static let horizontal: ClosedRange<Double> = -96...96
+  public static let vertical: ClosedRange<Double> = 0...64
+  public let centerX: CGFloat
+  public let drop: CGFloat
+  public let headerInset: CGFloat
+
+  public init(screen: CGRect, camera: NotchPlace, horizontal: Double, vertical: Double) {
+    let x = horizontal.isFinite ? min(96, max(-96, horizontal)) : 0
+    let y = vertical.isFinite ? min(64, max(0, vertical)) : 0
+    let half = Self.width / 2
+    let travel = max(0, screen.width / 2 - half)
+    centerX = min(screen.midX + travel, max(screen.midX - travel, camera.rect.midX + x))
+    drop = min(y, max(0, screen.height - 480))
+    // Reserve space for the brand at left and the full set of controls with a hover label at right.
+    let crowded = centerX - half + 108 > camera.rect.minX || centerX + half - 192 < camera.rect.maxX
+    headerInset = camera.hasNotch && crowded ? max(0, screen.maxY - camera.rect.minY - drop) : 0
+  }
+}

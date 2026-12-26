@@ -21,7 +21,9 @@ struct StageView: View {
 
   private var isOpen: Bool { model.stage != .hidden }
   private var shape: UnevenRoundedRectangle {
-    UnevenRoundedRectangle(bottomLeadingRadius: 22, bottomTrailingRadius: 22, style: .continuous)
+    let top: CGFloat = model.dashboardDrop > 0 ? 18 : 0
+    return UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: 22,
+                                  bottomTrailingRadius: 22, topTrailingRadius: top, style: .continuous)
   }
 
   var body: some View {

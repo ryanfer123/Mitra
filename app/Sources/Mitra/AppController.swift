@@ -475,7 +475,7 @@ final class AppController {
 
   private func showVoiceGuide() {
     if settingsModel.pane != .voice { settingsModel.left(settingsModel.pane) }
-    settingsModel.voiceSearch = "Social"
+    settingsModel.voiceSearch = ""
     settingsModel.pane = .voice
     dock.actions.openSettings()
   }

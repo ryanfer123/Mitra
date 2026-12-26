@@ -32,16 +32,12 @@ struct HomeView: View {
   @State private var isClearing = false
   @State private var startedFresh = false
 
-  static let width: CGFloat = 600
+  static let width = DashboardPlacement.width
   private static let fewRobots = 4
-
-  private var compact: Bool {
-    model.local != nil && model.question == nil && model.jobs.isEmpty && model.entries.isEmpty
-  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      topRow
+      topRow.padding(.top, model.headerInset)
       VStack(alignment: .leading, spacing: 18) {
         if let local = model.local, model.question == nil, model.focus == nil, !clipIsOpen {
           if let tool = local.tools.source {
@@ -65,7 +61,7 @@ struct HomeView: View {
       .padding(.top, 12)
       .padding(.bottom, 15)
     }
-    .frame(width: compact ? max(Self.width, model.notch.width + 192) : Self.width)
+    .frame(width: Self.width)
     .fixedSize(horizontal: false, vertical: true)
     .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.86), value: model.openEntry)
     .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.86), value: model.jobs)
@@ -78,18 +74,8 @@ struct HomeView: View {
     HStack(spacing: 7) {
       MitraMark(size: 23)
       Text("Mitra").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.94))
-      Spacer(minLength: model.notch.width)
-      HStack(spacing: 3) {
-        if let local = model.local {
-          DashboardControl("waveform", "Voice settings") { local.onVoiceGuide() }
-        }
-        DashboardControl("slider.horizontal.3", "Settings", action: actions.openSettings)
-        if let local = model.local {
-          Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 13)
-            .padding(.horizontal, 3).accessibilityHidden(true)
-          DashboardControl("chevron.up", "Collapse Mitra") { local.toggle() }
-        }
-      }
+      Spacer()
+      DashboardControls(local: model.local, settings: actions.openSettings)
     }
     .padding(.leading, 20)
     .padding(.trailing, 14)
@@ -304,31 +290,56 @@ struct HomeView: View {
 }
 
 /// Quiet toolbar controls stay above the composer and outside the camera area.
-private struct DashboardControl: View {
-  let symbol: String
-  let label: String
-  let action: () -> Void
-  @State private var hovering = false
+/// The label occupies a fixed slot beside the icons, clear of the camera.
+struct DashboardControls: View {
+  enum Item: String { case voice = "Voice", settings = "Settings", collapse = "Collapse" }
+  let local: LocalCommands?
+  let settings: () -> Void
+  var preview: Item? = nil
+  @State private var hovered: Item?
+  @FocusState private var focused: Item?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-  init(_ symbol: String, _ label: String, action: @escaping () -> Void) {
-    self.symbol = symbol
-    self.label = label
-    self.action = action
-  }
+  private var current: Item? { hovered ?? focused ?? preview }
 
   var body: some View {
+    HStack(spacing: 3) {
+      Text(current?.rawValue ?? "")
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(.white.opacity(0.9))
+        .lineLimit(1)
+        .frame(width: 61, alignment: .trailing)
+        .padding(.trailing, 4)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+      if let local {
+        control(.voice, "speaker.wave.2", "Voice settings") { local.onVoiceGuide() }
+      }
+      control(.settings, "gearshape", "Settings", action: settings)
+      if let local {
+        Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 13)
+          .padding(.horizontal, 3).accessibilityHidden(true)
+        control(.collapse, "chevron.up", "Collapse Mitra") { local.toggle() }
+      }
+    }
+    .onDisappear { hovered = nil }
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: current)
+  }
+
+  private func control(_ item: Item, _ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: symbol)
-        .font(.system(size: 13, weight: .medium))
-        .foregroundStyle(.white.opacity(hovering ? 1 : 0.75))
-        .frame(width: 28, height: 28)
-        .background(.white.opacity(hovering ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 7))
+        .font(.system(size: 14, weight: .medium))
+        .foregroundStyle(.white.opacity(current == item ? 1 : 0.78))
+        .frame(width: 29, height: 29)
+        .background(.white.opacity(current == item ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 7))
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .onHover { hovering = $0 }
-    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovering)
+    .focused($focused, equals: item)
+    .onHover { inside in
+      if inside { hovered = item }
+      else if hovered == item { hovered = nil }
+    }
     .accessibilityLabel(label)
     .help(label)
   }

@@ -1,3 +1,4 @@
+import MitraCore
 import SwiftUI
 
 struct AssistantView: View {
@@ -8,6 +9,7 @@ struct AssistantView: View {
         self.answers = model.answers
     }
     @Environment(\.isStill) private var isStill
+    @AppStorage(QuickAccess.key) private var shortcuts = QuickAccess()
     @State private var hovered: String?
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -211,37 +213,39 @@ struct AssistantView: View {
 
     private var tools: some View {
         HStack(spacing: 0) {
-            shortcut("Scan folder", "folder", "Compare sizes and reveal files in Finder") { model.startTool(.folder(nil)) }
-            Spacer(minLength: 2)
-            shortcut("Capture text", "text.viewfinder", "Drag to select text. Recognition stays on your Mac.") { model.startTool(.capture) }
-            Spacer(minLength: 2)
-            shortcut("Read clipboard", "list.clipboard", "Read copied text aloud and review it on this Mac") { model.startTool(.clipboard) }
-            Spacer(minLength: 2)
+            ForEach(shortcuts.actions, id: \.self) { action in
+                shortcut(action)
+                Spacer(minLength: 2)
+            }
             Menu {
-                Button("Use my Mac…", systemImage: "cursorarrow.click") { compose("Use my Mac to ") }
-                Button("Read a document…", systemImage: "doc.viewfinder") { model.run("Read a document") }
-                if let clock = model.focusTimer {
-                    Menu("Focus timer", systemImage: "timer") {
-                        switch clock.session {
-                        case .idle, .finished:
-                            ForEach([15, 25, 45, 60], id: \.self) { minutes in
-                                Button("Focus for \(minutes) minutes") { model.run("Focus for \(minutes) minutes") }
-                            }
-                        case .running, .paused:
-                            Button(clock.session.concentrating ? "Pause focus" : "Resume focus") {
-                                model.run(clock.session.concentrating ? "Pause focus" : "Resume focus")
-                            }
-                            Button("End focus") { model.run("End focus") }
-                        }
-                    }
+                if !shortcuts.actions.contains(.mac) {
+                    Menu("Cowork", systemImage: "square.grid.2x2") { CoworkMenu(compose: compose) }
                 }
-                Section("Learning") {
+                menuButton(.document, "Read a document…")
+                if !shortcuts.actions.contains(.timer), model.focusTimer != nil {
+                    Menu("Focus timer", systemImage: "timer") { timerChoices }
+                }
+                if shortcuts.actions.contains(where: { ![.mac, .document, .timer].contains($0) }) {
+                    Divider()
+                }
+                Menu("Files and screen", systemImage: "macwindow") {
+                    menuButton(.folder, "Scan folder…")
+                    menuButton(.capture)
+                    menuButton(.clipboard)
+                    menuButton(.downloads)
+                    menuButton(.image, "Read text in copied image")
+                    menuButton(.window, "Explain a window…")
+                    menuButton(.screen)
+                    Button("Point to text on screen…", systemImage: "text.viewfinder") { compose("Point to ") }
+                }
+                Menu("Language and lessons", systemImage: "book") {
                     Button("Water cycle quiz", systemImage: "cloud.rain") { model.run("Show the water cycle") }
                     Button("जल चक्र हिन्दी में", systemImage: "cloud.rain") { model.run("Show the water cycle in Hindi") }
-                    Button("Translate a phrase…", systemImage: "character.bubble") { compose("Translate Where is the nearest station? into Hindi") }
-                    Button("Make a visual guide…", systemImage: "rectangle.3.group") { compose("Explain visually how a rainbow forms") }
+                    menuButton(.translate, "Translate a phrase…")
+                    menuButton(.guide, "Make a visual guide…")
+                    Button("How do rainbows form?", systemImage: "rainbow") { model.run("Explain visually how a rainbow forms") }
                 }
-                Section("Interactive 3D") {
+                Menu("3D models", systemImage: "cube") {
                     Button("Electric motor cutaway", systemImage: "bolt") { model.run("Draw a 3D electric motor") }
                     Button("Earth and Moon", systemImage: "moon.stars") { model.run("Show the Moon orbiting Earth in 3D") }
                     Button("Water molecule", systemImage: "atom") { model.run("Draw a 3D water molecule") }
@@ -249,45 +253,41 @@ struct AssistantView: View {
                     Button("Carbon dioxide molecule", systemImage: "atom") { model.run("Draw a 3D carbon dioxide molecule") }
                     Button("Saturn in 3D", systemImage: "globe") { model.run("Saturn") }
                 }
-                Section("On this Mac") {
-                    Button("Scan Downloads", systemImage: "arrow.down.circle") {
-                        model.startTool(.folder(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")))
-                    }
-                    Button("Read text in copied image", systemImage: "photo") { model.startTool(.clipboardImage) }
-                    Button("Explain a window…", systemImage: "macwindow") { model.explainWindow() }
-                    Button("Explain my screen", systemImage: "display") { model.run("Explain my screen") }
-                    Button("Point to text on screen…", systemImage: "text.viewfinder") { compose("Point to ") }
-                }
-                if let cloud = model.cloud, !cloud.examples.isEmpty {
-                    Section("Shared library") {
-                        ForEach(cloud.examples) { example in
-                            Button(example.title) { compose(example.prompt) }
-                        }
-                    }
-                }
                 if model.useCloud() && model.cloud?.useHosted != true {
-                    Section("Tools") {
+                    Menu("Quick tools", systemImage: "wrench.and.screwdriver") {
                         Button("Convert units…", systemImage: "ruler") { compose("Convert 32 degrees Celsius to Fahrenheit") }
                         Button("Compare local times…", systemImage: "clock") { compose("Compare times in Mumbai, London and New York") }
                         Button("Identify a language…", systemImage: "character.magnify") { compose("What language is this: तुम्ही कसे आहात?") }
                     }
                 }
-                Section("Examples") {
-                    Button("Weather forecast…", systemImage: "cloud.sun") { compose("Show me the weather in Mumbai this week") }
-                    Button("Mumbai trip…", systemImage: "map") { compose("Plan two days in Mumbai. Show me the stops on a map.") }
+                Menu("Examples", systemImage: "text.bubble") {
+                    menuButton(.weather, "Weather forecast…")
                     Button("Chart monthly sales…", systemImage: "chart.bar") { compose("Chart sales: Jan 32, Feb 48, Mar 41, Apr 67") }
                     Button("Compare fruit in Hindi…", systemImage: "tablecells") {
                         compose("Compare apples and oranges by taste and texture in a table. Explain in Hindi.")
                     }
                     Button("Plan a Tokyo trip…", systemImage: "map") { compose("Plan four days in Tokyo with a map and photos for each day.") }
-                    Button("How do rainbows form?", systemImage: "rainbow") { model.run("Explain visually how a rainbow forms") }
                     Button("Compare trains and flights", systemImage: "airplane") { model.run("Compare trains and flights for a weekend trip.") }
+                }
+                if let cloud = model.cloud, !cloud.examples.isEmpty {
+                    Menu("Shared library", systemImage: "books.vertical") {
+                        ForEach(cloud.examples.prefix(7)) { example in
+                            Button(example.title) { compose(example.prompt) }
+                        }
+                        if cloud.examples.count > 7 {
+                            Menu("Show more") {
+                                ForEach(cloud.examples.dropFirst(7)) { example in
+                                    Button(example.title) { compose(example.prompt) }
+                                }
+                            }
+                        }
+                    }
                 }
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(accent)
             }
-            .menuStyle(.borderlessButton).fixedSize().help("Explore 3D models, screen tools and examples")
+            .menuStyle(.borderlessButton).fixedSize().help("Browse tools and examples")
         }
         .padding(.horizontal, 1).frame(height: 36)
     }
@@ -303,26 +303,68 @@ struct AssistantView: View {
         model.run(model.query)
     }
 
-    private func shortcut(_ title: String, _ symbol: String, _ hint: String, action: @escaping () -> Void) -> some View {
-        Button { action() } label: {
-            HStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(hovered == title ? accent : .white.opacity(0.82))
-                    .frame(width: 18).accessibilityHidden(true)
-                Text(title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+    @ViewBuilder private var timerChoices: some View {
+        if let clock = model.focusTimer {
+            switch clock.session {
+            case .idle, .finished:
+                ForEach([15, 25, 45, 60], id: \.self) { minutes in
+                    Button("Focus for \(minutes) minutes") { model.run("Focus for \(minutes) minutes") }
+                }
+            case .running, .paused:
+                Button(clock.session.concentrating ? "Pause focus" : "Resume focus") {
+                    model.run(clock.session.concentrating ? "Pause focus" : "Resume focus")
+                }
+                Button("End focus") { model.run("End focus") }
             }
-            .foregroundStyle(.white.opacity(hovered == title ? 1 : 0.80))
-            .padding(.horizontal, 4).frame(height: 32)
-            .background(.white.opacity(hovered == title ? 0.10 : 0), in: RoundedRectangle(cornerRadius: 7))
-            .contentShape(Rectangle())
+        }
+    }
+
+    @ViewBuilder private func menuButton(_ action: QuickAction, _ title: String? = nil) -> some View {
+        if !shortcuts.actions.contains(action) {
+            Button(title ?? action.label.title, systemImage: action.label.symbol) { perform(action) }
+        }
+    }
+
+    private func shortcut(_ action: QuickAction) -> some View {
+        let title = action.label.title
+        let label = QuickAccessLabel(action: action, highlighted: hovered == title)
+        return Group {
+            if action == .mac {
+                Menu { CoworkMenu(compose: compose) } label: { label }
+                    .menuStyle(.borderlessButton).fixedSize()
+            } else if action == .timer {
+                Menu { timerChoices } label: { label }
+                    .menuStyle(.borderlessButton).fixedSize()
+                    .disabled(model.focusTimer == nil)
+            } else {
+                Button { perform(action) } label: { label }
+            }
         }
         .onHover { inside in
             if inside { hovered = title } else if hovered == title { hovered = nil }
         }
         .animation(reduceMotion || isStill ? nil : .easeOut(duration: 0.14), value: hovered)
-        .help(hint)
-        .accessibilityHint(hint)
-        .disabled(model.busy)
+        .help(action.label.hint)
+        .accessibilityLabel(title)
+        .accessibilityHint(action.label.hint)
+    }
+
+    private func perform(_ action: QuickAction) {
+        switch action {
+        case .folder: model.startTool(.folder(nil))
+        case .capture: model.startTool(.capture)
+        case .clipboard: model.startTool(.clipboard)
+        case .document: model.run("Read a document")
+        case .mac, .timer: break // These buttons open menus.
+        case .downloads:
+            model.startTool(.folder(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")))
+        case .image: model.startTool(.clipboardImage)
+        case .window: model.explainWindow()
+        case .screen: model.run("Explain my screen")
+        case .translate: compose("Translate Where is the nearest station? into Hindi")
+        case .guide: compose("Explain visually how a rainbow forms")
+        case .weather: compose("Show me the weather in Mumbai this week")
+        }
     }
 
     private var result: some View {
