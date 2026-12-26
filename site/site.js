@@ -219,7 +219,7 @@ bindChoice('tool', id => {
   for (const preview of all('[data-tool-shot]')) preview.hidden = preview.dataset.toolShot !== id;
 });
 
-const chapters = [[0, 'Plan a trip'], [15, 'Check the weather'], [25, 'Edit in 3D'], [38, 'Ask in Hindi']];
+const chapters = [[0, 'Plan a trip'], [20.2, 'Check the weather'], [36.2, 'Edit in 3D'], [49.2, 'Ask in Hindi']];
 const jumps = chapters.map(([seconds, title]) => {
   const button = document.createElement('button');
   const stamp = document.createElement('small');
@@ -233,7 +233,7 @@ function updateProgress() {
   const time = video.ended ? 0 : video.currentTime;
   jumps.forEach((button, i) => {
     const start = chapters[i][0];
-    const end = chapters[i + 1]?.[0] ?? (video.duration || 58.567);
+    const end = chapters[i + 1]?.[0] ?? (video.duration || Infinity);
     if (start <= time && time < end) button.setAttribute('aria-current','time');
     else button.removeAttribute('aria-current');
     button.style.setProperty('--progress', Math.min(1, Math.max(0, (time - start) / (end - start))));
