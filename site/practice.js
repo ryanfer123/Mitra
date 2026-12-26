@@ -41,7 +41,7 @@ function setupClock(container) {
       <div class="clock-intro">
         <h2 id="practice-title">Compare time zones</h2>
         <p>Try “Compare times in Mumbai, London and New York.” Change the cities and move the slider to plan a call.</p>
-        <p class="note">This example from Mitra’s <a class="inline" href="https://github.com/ryanfer123/Mitra">source build</a> runs in your browser without API calls.</p>
+        <p class="note">This clock runs locally in your browser.</p>
       </div>
       <div>
         <div class="clock-places"></div>

@@ -7,8 +7,8 @@
 </p>
 <p align="center">
   <a href="https://mitra-mac.vercel.app/#demo"><strong>Watch the demo</strong></a>
-  <a href="https://github.com/ryanfer123/Mitra/releases/tag/v0.5.1"><strong>Download 0.5.1 for Apple silicon</strong></a>
-  <a href="docs/releases/0.5.1.md">Release notes</a>
+  <a href="https://github.com/ryanfer123/Mitra/releases/tag/v0.5.3"><strong>Download 0.5.3 for Apple silicon</strong></a>
+  <a href="docs/releases/0.5.3.md">Release notes</a>
   <a href="#mitra-cloud">Mitra Cloud</a>
   <a href="#development">Build from source</a>
 </p>
@@ -25,7 +25,7 @@ Mitra is an **Open Initiative** project for the Sarvam Year-End Hackathon. It br
 
 **Apple silicon with macOS 26 or later**
 
-1. [**Download the 0.5.1 DMG**](https://github.com/ryanfer123/Mitra/releases/download/v0.5.1/Mitra-0.5.1-macOS-arm64.dmg), drag Mitra into Applications and open it. The installer includes Node.
+1. [**Download the 0.5.3 DMG**](https://github.com/ryanfer123/Mitra/releases/download/v0.5.3/Mitra-0.5.3-macOS-arm64.dmg), drag Mitra into Applications and open it. The installer includes Node.
 2. Practice **Option + Space**, then hold **Control + Option** and release. Practice leaves the microphone off. Choose an offline lesson in English or Hindi, type a question, scan a folder or capture text. To repeat the tour, open **Settings → Practice shortcuts**.
 3. For online questions, voice conversations and follow-up edits, [connect Sarvam](#direct-sarvam-and-privacy). [Mitra Cloud](#mitra-cloud) also offers text answers for approved accounts.
 
@@ -62,7 +62,7 @@ With [direct Sarvam](#direct-sarvam-and-privacy), hold **Control + Option** for 
 
 1. Press **⌥ Space** and choose **Water cycle**. Select a stage or click its number on the diagram.
 2. Click **Test yourself**. Try **Evaporation**, then **Condensation**. The first answer gives a hint and the second explains why clouds form. Choose **Next question** to continue the four-question quiz.
-3. Open **More → जल चक्र हिन्दी में** to hear and read the same lesson in Hindi. Offline speech uses a voice installed on your Mac.
+3. Open **More → Language and lessons → जल चक्र हिन्दी में** to hear and read the same lesson in Hindi. Offline speech uses a voice installed on your Mac.
 4. With [direct Sarvam](#direct-sarvam-and-privacy) enabled, ask **“Translate Water vapour cools into Hindi.”** Choose **Hide translation**, say the phrase, then reveal it to check your recall.
 
 | Explore a stage | Check your understanding in Hindi |
@@ -119,7 +119,7 @@ Try these prompts in a direct Sarvam session.
 
 ### Practice a translation
 
-Choose **More → Translate a phrase…**, edit the example and press **Return**. The phrase card lets you hide the answer and check your pronunciation against the spoken translation.
+Choose **More → Language and lessons → Translate a phrase…**, edit the example and press **Return**. The phrase card lets you hide the answer and check your pronunciation against the spoken translation.
 
 <p align="center"><img src="docs/images/translation.png" width="460" alt="English and Hindi versions of a question about the nearest station, with a recall control"></p>
 
@@ -131,7 +131,7 @@ Open **Settings → Voice**. Search for a speaker or style. Click the play butto
 
 ## Explore in 3D
 
-Choose **More → Earth and Moon**. Drag to rotate, scroll to zoom and choose **हिन्दी** to switch the explanation. Select a label to highlight it and use the arrow keys to move between parts. The six built-in 3D lessons cover Saturn, Earth and Moon, an electric motor, water, methane and carbon dioxide. They work offline with the voices installed on your Mac.
+Choose **More → 3D models → Earth and Moon**. Drag to rotate, scroll to zoom and choose **हिन्दी** to switch the explanation. Select a label to highlight it and use the arrow keys to move between parts. The six built-in 3D lessons cover Saturn, Earth and Moon, an electric motor, water, methane and carbon dioxide. They work offline with the voices installed on your Mac.
 
 | Electric motor | Water in Hindi | Earth and Moon |
 | :---: | :---: | :---: |
@@ -140,12 +140,25 @@ Choose **More → Earth and Moon**. Drag to rotate, scroll to zoom and choose **
 
 Double-click a handle to arrange related visuals, or use the split rectangle to snap one window. Toggle the label icon for an unobstructed model. Drag a visual by its handle. Resize it from the lower-right corner or use the diagonal arrows to fit it again. In a direct Sarvam session, select the pencil and circle a part. An orange outline confirms the selection. Ask **“Make this green.”** The assistant receives the selected part reference. Unmatched ink stays on the widget.
 
-## Mac controls in the source build
+## Customize the dashboard
 
-These features are in the [source build](#development) and are **not included in the public 0.5.1 installer**.
+Open **Settings → Dashboard**. Drag the preview to move the open dashboard, or set its horizontal position and distance from the top. **Reset position** restores the fit reported by macOS. The opening area stays at the camera or the top edge of an external display.
+
+Choose three shortcuts under **Quick access**. Picking a shortcut twice swaps its position. Tools you replace stay in **More**.
+
+**More → Cowork** starts an editable request for a Mac action, reminder, trip, visual or explanation. Choose visible tasks in **Settings → Cowork**. Hiding a shortcut changes the menu only. Press Return to submit a request.
+
+<p align="center">
+  <img src="docs/images/mitra-dashboard.png" width="49%" alt="Drag the dashboard preview or change the three quick access buttons">
+  <img src="docs/images/mitra-cowork.png" width="49%" alt="Choose which tasks appear in Cowork">
+</p>
+
+## Mac controls
+
+Mac controls are experimental. Start with the default permission level and check the result after each step.
 
 1. In **Settings → Permissions**, leave **Ask for approval** selected. Enable Accessibility for the copy of Mitra you are running and connect Sarvam under **Accounts**.
-2. Choose **More → Use my Mac** and complete the request, or say **“Use my Mac to open Clock and show the stopwatch.”**
+2. Choose **More → Cowork → Use my Mac** and complete the request, or say **“Use my Mac to open Clock and show the stopwatch.”**
 3. Review what will be shared. After approval, [Sarvam proposes one action](app/Sources/MitraCore/MacPlan.swift) from the available controls. Mitra [rechecks the app and control](app/Sources/Mitra/Local/MacControls.swift) before acting. Watch the notch and press **Esc** or **Stop** to cancel future steps.
 
 | Setting | What happens |
@@ -161,7 +174,7 @@ Name the apps in your request. Supported system apps are Calculator, Calendar, C
 
 Sarvam receives the goal, supported app names, eligible control labels and completed steps, including text entered by Mitra. Labels can contain private data. The planner excludes screenshots, clipboard contents and existing text field values. macOS permissions and hidden apps still apply.
 
-### Other source features
+### Other Mac tools
 
 - **Focus.** Ask “Focus for 25 minutes.” Click the countdown to pause, resume or end. It persists across launches and defers Mitra job notices. System notifications are unchanged.
 - **Coding apps.** Enable **Settings → General → Show running coding apps** to switch to recognized editors from the notch. The icons indicate running apps. Only Mitra jobs report progress or questions.
@@ -170,9 +183,9 @@ Sarvam receives the goal, supported app names, eligible control labels and compl
 - **Document AI.** Choose **More → Read a document**, select a language and a PDF of up to 20 pages, PNG or JPEG up to 10 MB. **Send to Sarvam** uploads that file. Stopping ends local polling, while the [remote job](app/Sources/MitraCore/DocumentParse.swift) may continue.
 - **Token Factory.** Select **Gemma 4 31B** under **Settings → General → Model** for text and tools with Sarvam. The Mac task planner uses this choice or defaults to Sarvam 105B Conversations.
 
-## Dictate into another app in the source build
+## Dictate into another app
 
-Connect a direct Sarvam account in **Settings → Accounts** and enable **Dictate into other apps** under **Voice**. The public 0.5.1 installer doesn’t include this feature.
+Connect a direct Sarvam account in **Settings → Accounts** and enable **Dictate into other apps** under **Voice**.
 
 1. Click a text field and hold **Shift + Option + Space** while speaking. Keep each draft under 29 seconds. Press **Esc** or click **Cancel** to discard the recording.
 2. Release the keys to send the recording to [Sarvam Dictate](https://docs.sarvam.ai/api-reference/dictate/clip). Mitra chooses a formatting rule for email, chat, notes or plain text. The request contains audio and formatting instructions. It excludes the app name, screenshots, clipboard and document text.
@@ -182,9 +195,9 @@ Connect a direct Sarvam account in **Settings → Accounts** and enable **Dictat
   <img src="docs/images/mitra-draft.png" width="490" alt="Reviewing a dictated message before inserting it in Notes">
 </p>
 
-## Card controls in the source build
+## Card controls
 
-The source build adds **Settings → Cards**. Move the pointer to the right edge of a card to show its tools. Choose **Top** or **Compact** to show them at the top instead. Switch off **Automatically hide the toolbar** to keep the tools visible. Select the pencil with a stroke to annotate a part, then the eraser to clear it.
+Choose a toolbar layout in **Settings → Cards**. Move the pointer to the right edge of a card to show its tools. Choose **Top** or **Compact** to show them at the top instead. Switch off **Automatically hide the toolbar** to keep the tools visible. Select the pencil with a stroke to annotate a part, then the eraser to clear it.
 
 <p align="center">
   <img src="docs/images/mitra-cards.png" width="540" alt="Card settings showing Top, Compact and Side positions with automatic hiding enabled">
@@ -217,10 +230,10 @@ Press **⌥ Space** to open the launcher. These tools run locally without a Sarv
 
 | Choose in the launcher | What to try |
 | --- | --- |
-| **Scan folder** or **More → Scan Downloads** | See how much space each file type uses. Pick a type, sort by name or size, then click a file to reveal it in Finder. ⌘R rescans. Only visible top-level files count. Mitra skips hidden files, subfolders, aliases and symbolic links. |
+| **Scan folder** or **More → Files and screen → Scan Downloads** | See how much space each file type uses. Pick a type, sort by name or size, then click a file to reveal it in Finder. ⌘R rescans. Only visible top-level files count. Mitra skips hidden files, subfolders, aliases and symbolic links. |
 | **Capture text** | Drag over text or press **Esc** to cancel. Search with ⌘F, select a passage, copy everything or listen. The image is processed in memory on your Mac. Screen exclusions apply. |
 | **Read clipboard** | Hear copied text aloud and choose Stop to end playback. Refresh after copying something else. Mitra skips clipboard content marked as concealed. |
-| **More → Read text in copied image** | Copy a screenshot, then extract and search the words in it without sharing your display. |
+| **More → Files and screen → Read text in copied image** | Copy a screenshot, then extract and search the words in it without sharing your display. |
 
 Choose **Done** or close the launcher to clear the result. Reopening the launcher starts with a fresh view. The tools keep file lists, images and recognized text out of chat. A spoken request can use your configured transcription provider. **Explain on Mac** uses Apple Intelligence for the first 3,600 characters of a selection or clipboard result.
 
@@ -248,7 +261,7 @@ For live Sarvam transcription, speech and conversational visual edits, select Sa
 
 **Settings → Memory → Learn from conversations** is on by default. When configured, Sarvam 105B can review conversation content for details to remember even if another model answers. Memory files are plain text on this Mac. Turning learning off leaves existing notes in place.
 
-For local dictation, grant Microphone and Speech Recognition. Accessibility enables broader keyboard handling. Without it, global Escape may be unavailable. Right-click the launcher microphone for a spoken test. For **Capture text** and full-display reading, allow Screen Recording. For a single window, choose **More → Explain a window…** when macOS offers a picker. Review excluded apps in **Settings → Screen**. Mitra keeps screen summaries on the Mac. A spoken command can still go through the configured transcription provider.
+For local dictation, grant Microphone and Speech Recognition. Accessibility enables broader keyboard handling. Without it, global Escape may be unavailable. Right-click the launcher microphone for a spoken test. For **Capture text** and full-display reading, allow Screen Recording. For a single window, choose **More → Files and screen → Explain a window…** when macOS offers a picker. Review excluded apps in **Settings → Screen**. Mitra keeps screen summaries on the Mac. A spoken command can still go through the configured transcription provider.
 
 If macOS shows Mitra enabled but Capture Text fails, choose **Settings → Screen → Check Access**. This asks macOS for a list of displays without taking a screenshot. If macOS declines, use **Show this copy of Mitra in Finder** to identify the running app. Remove the old Mitra entry from Screen & System Audio Recording and add this copy, then reopen it. You can also press **⇧⌃⌘4**, drag over text and choose **Read copied image**.
 
@@ -258,7 +271,7 @@ If macOS shows Mitra enabled but Capture Text fails, choose **Settings → Scree
 
 [Watch the 70-second walkthrough](https://mitra-mac.vercel.app/#demo) or [download the video](https://mitra-mac.vercel.app/mitra.mp4)
 
-Plan two days in Mumbai, explore the forecast, change the oxygen atom in a water molecule and hear a Moon orbit lesson in Hindi. The edited demo combines a Higgsfield opening, questions voiced with Sound, Mitra’s Sarvam replies and staged desktop examples. It previews the new toolbar with sample weather. The timing reflects the edit.
+Plan two days in Mumbai, explore the forecast, change the oxygen atom in a water molecule and hear a Moon orbit lesson in Hindi. The edited demo combines a Higgsfield opening, questions voiced with Sound, Mitra’s Sarvam replies and staged desktop examples. It shows the card toolbar with sample weather. The timing reflects the edit.
 
 ## Development
 

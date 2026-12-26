@@ -258,7 +258,7 @@ bindChoice('tool', id => {
   for (const preview of all('[data-tool-shot]')) preview.hidden = preview.dataset.toolShot !== id;
 });
 
-const chapters = [[0, 'Plan a trip'], [20.2, 'Check the weather'], [30.2, 'Toolbar preview'], [36.2, 'Edit in 3D'], [49.2, 'Hear Hindi']];
+const chapters = [[0, 'Plan a trip'], [20.2, 'Check the weather'], [30.2, 'Card tools'], [36.2, 'Edit in 3D'], [49.2, 'Hear Hindi']];
 const jumps = chapters.map(([seconds, title]) => {
   const button = document.createElement('button');
   const stamp = document.createElement('small');
