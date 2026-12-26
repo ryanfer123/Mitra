@@ -6,10 +6,10 @@
   A voice assistant for Mac. Ask in English, hear the answer in Hindi, and explore a diagram or 3D model alongside your work.
 </p>
 <p align="center">
-  <a href="https://mitra-mac.vercel.app/#demo"><strong>Watch the demo</strong></a> ·
-  <a href="https://github.com/ryanfer123/Mitra/releases/tag/v0.5.0"><strong>Download 0.5.0 for Apple silicon</strong></a> ·
-  <a href="docs/releases/0.5.0.md">Release notes</a> ·
-  <a href="#mitra-cloud">Mitra Cloud</a> ·
+  <a href="https://mitra-mac.vercel.app/#demo"><strong>Watch the demo</strong></a>
+  <a href="https://github.com/ryanfer123/Mitra/releases/tag/v0.5.1"><strong>Download 0.5.1 for Apple silicon</strong></a>
+  <a href="docs/releases/0.5.1.md">Release notes</a>
+  <a href="#mitra-cloud">Mitra Cloud</a>
   <a href="#development">Build from source</a>
 </p>
 
@@ -19,11 +19,16 @@
 
 ## Try Mitra
 
-**Apple silicon · macOS 26 or later** · Mitra runs in the menu bar.
+**Apple silicon with macOS 26 or later**
 
-1. [**Download the 0.5.0 DMG**](https://github.com/ryanfer123/Mitra/releases/download/v0.5.0/Mitra-0.5.0-macOS-arm64.dmg), drag Mitra into Applications and open it. The installer includes Node.
-2. Press **⌥ Space** and choose **Water in 3D**, **Water cycle** or **Moon in Hindi**. All three work offline without an account. Open **More** for the other lessons and Mac tools.
+1. [**Download the 0.5.1 DMG**](https://github.com/ryanfer123/Mitra/releases/download/v0.5.1/Mitra-0.5.1-macOS-arm64.dmg), drag Mitra into Applications and open it. The installer includes Node.
+2. Practice **Option + Space**, then hold **Control + Option** and release. Practice leaves the microphone off. Choose an offline lesson in English or Hindi, type a question, scan a folder or capture text. To repeat the tour, open **Settings → Practice shortcuts**.
 3. For online questions, voice conversations and follow-up edits, [connect Sarvam](#direct-sarvam-and-privacy). [Mitra Cloud](#mitra-cloud) also offers text answers for approved accounts.
+
+<p align="center">
+  <img src="docs/images/mitra-welcome.png" width="47%" alt="Practice pressing Option and Space on the first launch">
+  <img src="docs/images/mitra-tasks.png" width="47%" alt="Choose a lesson, question, folder or screen capture after practicing">
+</p>
 
 The installer is ad hoc signed and lacks Apple notarization. If macOS blocks it, see [Apple’s guidance on downloaded apps](https://support.apple.com/en-us/102445).
 
@@ -32,7 +37,7 @@ The installer is ad hoc signed and lacks Apple notarization. If macOS blocks it,
 | Ask from another app | Press **⌥ Space**, type a question and press **Return**. |
 | Ask by voice | Hold **⌃ Control + ⌥ Option**, speak and release. Hold again to interrupt. |
 | Edit a transcript before sending | Click the microphone in the launcher, dictate, then review the text before pressing **Return**. |
-| Move or copy a caption | Drag the text or click **Copy** during playback. |
+| Move or copy a caption | Drag the text, copy the current sentence or expand the captions to copy the transcript so far. |
 | Stop a response and dismiss widgets | Press **Esc** or use the stop control. |
 
 <p align="center">
@@ -45,7 +50,7 @@ For a New Year’s goal of learning one idea a day, start with a question you ca
 
 1. Press **⌥ Space** and choose **Water cycle**. Select a stage or click its number on the diagram.
 2. Click **Test yourself**. Try **Evaporation**, then **Condensation**. The first answer gives a hint and the second explains why clouds form. Choose **Next question** to continue the four-question quiz.
-3. Open **More → जल चक्र · हिन्दी** to hear and read the same lesson in Hindi. Offline speech uses a voice installed on your Mac.
+3. Open **More → जल चक्र हिन्दी में** to hear and read the same lesson in Hindi. Offline speech uses a voice installed on your Mac.
 4. With [direct Sarvam](#direct-sarvam-and-privacy) enabled, ask **“Translate Water vapour cools into Hindi.”** Choose **Hide translation**, say the phrase, then reveal it to check your recall.
 
 | Explore a stage | Check your understanding in Hindi |
@@ -57,6 +62,7 @@ For a New Year’s goal of learning one idea a day, start with a question you ca
 | When you… | What runs in a direct Sarvam session |
 | --- | --- |
 | Hold Control and Option to speak | Saaras transcribes the audio. |
+| Ask “What language is this: तुम्ही कसे आहात?” | [Sarvam Language Identification](https://docs.sarvam.ai/api/api-guides-tutorials/text-processing/language-detection) checks the phrase. Mitra shows the language and script. Hide the answer to practise recognizing it. |
 | Ask for a visual explanation | Explicit “Explain visually how…” prompts turn Sarvam’s steps into an interactive card. For other eligible prompts Prism can recommend a process diagram, comparison or spatial view. A low-confidence or late decision leaves the usual assistant in control. |
 | Explore a new topic | Sarvam 105B Conversations writes the explanation and structured drawing instructions. Mitra renders the graphics on your Mac. |
 | Ask to translate a short phrase | Mayura translates the phrase. Mitra shows the original alongside it and speaks the result. If translation is unavailable, the regular chat model can answer. |
@@ -154,11 +160,12 @@ With Apple Intelligence available, general questions can use Apple’s on-device
 ## Mitra Cloud
 
 <p align="center">
-  <img src="docs/images/mitra-welcome.png" width="42%" alt="Welcome window with shortcuts, Saturn demo and Sarvam setup">
   <img src="docs/images/mitra-cloud.png" width="46%" alt="Mitra Cloud settings with sign-in, account creation and a shared examples library">
 </p>
 
-Open **Settings → Cloud**. Each feature is optional.
+Open **Settings → Cloud**. You can use Mitra without signing in. The current email sender only delivers to project team members. [See the email setup guide](docs/cloud.md#email-confirmation).
+
+If the confirmation link opened localhost, try signing in. If your email is still unconfirmed, enter it and select **Resend confirmation email**. Open only the newest link.
 
 - **Shared library.** Select **Load shared examples** to fetch published prompts through Render. Select one to edit it in the launcher. Press **Return** or click the send arrow when ready. The examples also appear under **More** for the rest of the session.
 - **Private settings.** Create an account, confirm your email and sign in. **Save to cloud** stores your model and voice choices in Supabase. **Restore on this Mac** applies those choices on another Mac. Sign-in lasts for the current app session.
@@ -200,7 +207,7 @@ The script creates `build/Mitra.app`, launches it and checks that the helper sta
 swift test --package-path app
 (cd helper && npm ci && npm run typecheck && npm test)
 (cd panel && npm ci && npm run typecheck && npm test)
-node --test cloud/server.test.mjs
+node --test cloud/server.test.mjs script/confirmation.test.mjs
 ```
 
 The development bundle uses your installed Node path and can reference an ignored local `.env` containing `SARVAM_API_KEY`. Rebuild after moving the checkout or Node. The release script excludes that development configuration. Provider tests use simulated responses and local loopback servers. The native OCR tests use Apple Vision on generated images. These checks do not exercise a physical microphone or a live provider account.
