@@ -84,20 +84,24 @@ recall.addEventListener('click', () => {
   feedback.textContent = '';
   if (shown && getSelection()?.containsNode(translation, true)) getSelection().removeAllRanges();
 });
-copyPhrase.addEventListener('click', async () => {
+async function copyText(element, button, report) {
+  const text = element.textContent;
   try {
-    await navigator.clipboard.writeText(translation.textContent);
-    if (!copyPhrase.disabled) feedback.textContent = 'Hindi phrase copied';
+    await navigator.clipboard.writeText(text);
+    if (!button.disabled && text === element.textContent) report(true);
   } catch {
-    if (copyPhrase.disabled) return;
+    if (button.disabled || text !== element.textContent) return;
     const range = document.createRange();
-    range.selectNodeContents(translation);
+    range.selectNodeContents(element);
     const selection = getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-    feedback.textContent = 'Choose Copy to save the selected phrase.';
+    report(false);
   }
-});
+}
+copyPhrase.addEventListener('click', () => copyText(translation, copyPhrase, ok => {
+  feedback.textContent = ok ? 'Hindi phrase copied' : 'Choose Copy to save the selected phrase.';
+}));
 
 function select(button) {
   for (const other of button.parentElement.querySelectorAll('button')) {
@@ -221,8 +225,10 @@ let currentLanguage;
 async function showLesson() {
   const { showWaterCycle } = await import('./lesson.js');
   const language = new URLSearchParams(location.search).get('lesson') === 'hi' ? 'hi' : 'en';
-  if (language === currentLanguage) return;
+
   lessonLanguage.value = language;
+  if (chooser.value === 'cycle') setRequest(language === 'hi' ? 'Show the water cycle in Hindi' : examples.cycle[0]);
+  if (language === currentLanguage) return;
   showWaterCycle($('.lesson .study'), language);
   currentLanguage = language;
 }
@@ -231,28 +237,160 @@ lessonLanguage.addEventListener('change', () => {
   showLesson();
 });
 const examples = {
-  weather: 'Sample forecast. Choose a day and move across the chart to check each hour.',
-  cycle: 'Offline Mac lesson. Choose a stage, then test yourself in English or Hindi.',
-  rainbow: 'Mac screenshot. Light bends, separates into colours and reflects inside a raindrop.',
-  translate: 'Mac screenshot. Mitra pairs the original question with its Hindi translation.',
-  motor: 'Mac screenshot. A cutaway shows the rotor inside the stationary housing.',
-  trip: 'Mac screenshot. The day starts at the Gateway of India and ends at Marine Drive.',
+  workspace: ['Open VS Code and Clock side by side and start a 25-minute focus timer.', 'Interactive preview. In Mitra, follow up with “Swap sides” or “Replace the right app with Calculator.”'],
+  weather: ['Show me the weather in Mumbai this week.', 'Sample forecast. Pick a day and compare the hourly chance of rain.'],
+  trip: ['Plan two days in Mumbai. Show the stops on a map and group them by day.', 'Sample itinerary for the first day.'],
+  reminder: ['Schedule a design review tomorrow at 3 pm and remind me 15 minutes before.', 'Sample schedule. Review both items in Mitra before adding them to Calendar and Reminders.'],
+  spending: ['Chart monthly spending in rupees: Groceries 4800, Travel 2200, Meals out 1600', 'Sample chart. Replace the amounts with your own in Mitra.'],
+  clock: ['Use my Mac to open Clock and show the stopwatch.', 'Browser preview. On Mac, the blue pointer marks the control Mitra selects when its position is available.'],
+  cycle: ['Show the water cycle', 'Offline Mac lesson. Choose a stage, then test yourself in English or Hindi.'],
+  rainbow: ['Explain visually how a rainbow forms. Show how light bends and reflects inside a raindrop.', 'Mac screenshot. Light separates into colours as it enters a raindrop.'],
+  translate: ['Translate “Where is the nearest station?” into Hindi.', 'Mac screenshot. Mitra pairs the original question with its Hindi translation.'],
+  motor: ['Draw a 3D electric motor', 'Mac screenshot. Ask a follow-up about how the rotor turns the shaft.'],
 };
 const chooser = $('#choose-example');
+const moreExamples = $('.more-examples');
+const requests = Array.from(all('[data-example]'));
+const currentRequest = $('#example-prompt');
+const copyRequest = $('.copy-request');
+let clearCopy;
+function setRequest(text) {
+  currentRequest.textContent = text;
+  copyRequest.textContent = 'Copy request';
+  clearTimeout(clearCopy);
+}
+copyRequest.addEventListener('click', () => copyText(currentRequest, copyRequest, ok => {
+  copyRequest.textContent = ok ? 'Copied' : 'Text selected';
+  clearTimeout(clearCopy);
+  clearCopy = setTimeout(() => { copyRequest.textContent = 'Copy request'; }, 2200);
+}));
+function expandRequests(expand) {
+  moreExamples.setAttribute('aria-expanded', String(expand));
+  moreExamples.textContent = expand ? 'Show less' : 'Show more';
+  requests.slice(5).forEach(button => button.hidden = !expand && button.getAttribute('aria-pressed') !== 'true');
+}
+moreExamples.addEventListener('click', () => {
+  const expand = moreExamples.getAttribute('aria-expanded') !== 'true';
+  expandRequests(expand);
+  if (expand) requests[5].focus();
+});
 chooser.addEventListener('change', () => {
-  const match = Array.from(all('[data-example]')).find(button => button.dataset.example === chooser.value);
+  const match = requests.find(button => button.dataset.example === chooser.value);
   match?.click();
 });
-for (const button of all('[data-example]')) {
-  chooser.add(new Option(button.textContent, button.dataset.example));
+for (const button of requests) chooser.add(new Option(button.textContent, button.dataset.example));
+const explainSpending = $('.spending-language');
+explainSpending.addEventListener('click', () => {
+  const open = $('#spending-hindi').hidden;
+  $('#spending-hindi').hidden = !open;
+  explainSpending.setAttribute('aria-expanded', String(open));
+  explainSpending.textContent = open ? 'Show chart request' : 'Explain the largest expense in Hindi';
+  // The chart stays on the Mac. Include the figures in this separate question.
+  setRequest(open ? 'Groceries ₹4800, travel ₹2200, meals out ₹1600. Explain my top expense in Hindi.' : examples.spending[0]);
+  $('#example-note').textContent = open ? 'Sample follow-up. Mitra sends the amounts to Sarvam if you use it for this question.' : examples.spending[1];
+});
+
+// A browser-only preview. It cannot open Clock or run a command on the visitor’s Mac.
+const elapsed = $('.elapsed');
+const timerToggle = $('.timer-toggle');
+const timerReset = $('.timer-reset');
+let timer, started, accumulated = 0;
+function renderStopwatch() {
+  const ticks = Math.floor((accumulated + (timer ? performance.now() - started : 0)) / 100);
+  const twoDigits = n => String(n).padStart(2, '0');
+  elapsed.textContent = twoDigits(Math.floor(ticks / 600)) + ':' + twoDigits(Math.floor(ticks / 10) % 60) + '.' + ticks % 10;
 }
+function stopTimer() {
+  if (!timer) return;
+  accumulated += performance.now() - started;
+  clearInterval(timer);
+  timer = undefined;
+  timerToggle.textContent = 'Resume';
+  renderStopwatch();
+}
+timerToggle.addEventListener('click', () => {
+  if (timer) return stopTimer();
+  started = performance.now();
+  timer = setInterval(renderStopwatch, 100);
+  timerToggle.textContent = 'Pause';
+  timerReset.disabled = false;
+});
+timerReset.addEventListener('click', () => {
+  stopTimer();
+  accumulated = 0;
+  timerToggle.textContent = 'Start';
+  timerToggle.focus({preventScroll:true});
+  timerReset.disabled = true;
+  renderStopwatch();
+});
+
+const pairDemo = $('.workspace-demo');
+const swapApps = $('#swap-apps');
+const focusClock = $('.focus-time time');
+const focusToggle = $('#focus-toggle');
+const focusEnd = $('#focus-end');
+const duration = 25 * 60 * 1000;
+let focusDemo, focusDeadline, focusRemaining;
+function stopFocusDemo() {
+  clearInterval(focusDemo);
+  focusDemo = undefined;
+}
+function drawFocus() {
+  const seconds = Math.ceil(focusRemaining / 1000);
+  focusClock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  focusClock.dateTime = 'PT' + seconds + 'S';
+  focusToggle.textContent = !seconds ? 'Restart' : focusDemo ? 'Pause' : 'Resume';
+  focusEnd.disabled = !seconds;
+}
+function tickFocus() {
+  focusRemaining = Math.max(0, focusDeadline - performance.now());
+  if (!focusRemaining) stopFocusDemo();
+  drawFocus();
+}
+function startFocusDemo(ms = duration) {
+  stopFocusDemo();
+  focusDeadline = performance.now() + ms;
+  focusDemo = setInterval(tickFocus, 500);
+  tickFocus();
+}
+focusToggle.addEventListener('click', () => {
+  if (!focusDemo) return startFocusDemo(focusRemaining || duration);
+  stopFocusDemo();
+  tickFocus();
+});
+focusEnd.addEventListener('click', () => {
+  stopFocusDemo();
+  focusRemaining = 0;
+  drawFocus();
+  focusToggle.focus({preventScroll:true});
+});
+function arrangeDemo(swapped) {
+  pairDemo.classList.toggle('swapped', swapped);
+  $('#pair-position').textContent = swapped ? 'Clock on the left, VS Code on the right.' : 'VS Code on the left, Clock on the right.';
+}
+swapApps.addEventListener('click', () => {
+  const swapped = !pairDemo.classList.contains('swapped');
+  arrangeDemo(swapped);
+  setRequest('Swap sides');
+  $('#example-note').textContent = 'Try “Replace the right app with Calculator” in Mitra.';
+});
 bindChoice('example', id => {
+  stopFocusDemo();
+  if (id === 'workspace') {
+    arrangeDemo(false);
+    startFocusDemo();
+  }
   chooser.value = id;
+  expandRequests(moreExamples.getAttribute('aria-expanded') === 'true');
+  if (id !== 'clock') stopTimer();
+  if (!$('#spending-hindi').hidden) explainSpending.click();
+  setRequest(examples[id][0]);
+  $('#trip-demo').hidden = id !== 'trip';
   if (id === 'cycle') showLesson().catch(() => {
-    $('#answer figcaption').textContent = 'The lesson could not load. Reload the page to try again.';
+    if (chooser.value === 'cycle') $('#example-note').textContent = 'The lesson could not load. Reload the page to try again.';
   });
-  for (const img of all('[data-shot]')) img.hidden = img.dataset.shot !== id;
-  $('#answer figcaption').textContent = examples[id];
+  for (const shot of all('[data-shot]')) shot.hidden = shot.dataset.shot !== id;
+  $('#example-note').textContent = examples[id][1];
 });
 bindChoice('tool', id => {
   for (const preview of all('[data-tool-shot]')) preview.hidden = preview.dataset.toolShot !== id;

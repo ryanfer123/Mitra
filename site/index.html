@@ -40,7 +40,7 @@
   <div class="wrap stage">
     <div class="pitch">
       <h1 id="title">A voice assistant<br>for your Mac</h1>
-      <p>Hold <strong>Control + Option</strong> to ask a question. Hear the answer in Hindi, explore it on a map or change a 3D model by voice.</p>
+      <p>Hold <strong>Control + Option</strong> to arrange windows, plan a meeting or ask a question in Hindi. Follow up to change the result.</p>
       <div class="actions">
         <button class="pill" data-download>Download for Mac</button>
         <button class="pill watch" data-start="0"><svg aria-hidden="true"><use href="#play"/></svg>Watch demo</button>
@@ -108,18 +108,27 @@
 </section>
 <section class="examples wrap" id="examples" aria-labelledby="examples-title">
   <div class="examples-text">
-    <h2 id="examples-title">Example questions</h2>
-    <select id="choose-example" aria-label="Example question" aria-controls="answer"></select>
-    <div class="prompts" role="group" aria-label="Example questions">
-      <button aria-pressed="true" aria-controls="answer" data-example="weather">What’s the weather in Mumbai?</button>
+    <h2 id="examples-title">Try a request</h2>
+    <select id="choose-example" aria-label="Example request" aria-controls="answer"></select>
+    <div class="prompts" id="example-list" role="group" aria-label="Example requests">
+      <button aria-pressed="true" aria-controls="answer" data-example="weather">Check the week’s forecast</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="workspace">Arrange two apps and focus</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="trip">Map two days in Mumbai</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="reminder">Schedule a review with a reminder</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="spending">Compare spending in rupees</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="clock">Open the stopwatch on a Mac</button>
       <button aria-pressed="false" aria-controls="answer" data-example="cycle">Take the water cycle quiz</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="rainbow">How does a rainbow form?</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="translate">Ask for the station in Hindi</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="motor">Show me inside a motor</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="trip">Plan a day in South Mumbai</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="translate">Ask for directions in Hindi</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="motor">Explore a motor in 3D</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="rainbow">Explain a rainbow step by step</button>
     </div>
+    <button class="more-examples inline" aria-expanded="false" aria-controls="example-list">Show more</button>
   </div>
   <figure id="answer">
+    <div class="example-request">
+      <p id="example-prompt" aria-live="polite">Show me the weather in Mumbai this week.</p>
+      <button class="copy-request" aria-live="polite" aria-describedby="example-prompt">Copy request</button>
+    </div>
     <div class="capture">
       <div data-shot="weather" class="forecast" aria-label="Mumbai sample forecast" role="group">
         <img class="forecast-sky" src="mumbai-0.webp" width="700" height="272" loading="lazy" alt="Mumbai, India. Mainly clear, 27°C.">
@@ -142,6 +151,62 @@
         <div class="forecast-days" role="group" aria-label="Forecast day"></div>
         <small>Sample forecast from <a href="https://open-meteo.com/" class="inline">Open-Meteo</a></small>
       </div>
+      <div hidden data-shot="workspace" class="workspace-demo">
+        <div class="focus-time">
+          <time datetime="PT25M" role="timer" aria-live="off">25:00</time>
+          <button type="button" id="focus-toggle">Pause</button>
+          <button type="button" id="focus-end">End focus</button>
+        </div>
+        <div class="window-pair">
+          <div class="editor-window">
+            <h3>VS Code</h3>
+            <pre><code>let mins = 25
+
+func begin() {
+  focus(mins)
+}</code></pre>
+          </div>
+          <div class="clock-window">
+            <h3>Clock</h3>
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" stroke-width="7" stroke-dasharray="1 27.274"/>
+              <path d="M39 46L60 60L90 39" stroke="currentColor" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <path d="M60 60V100" stroke="#b84215" stroke-width="2"/>
+            </svg>
+          </div>
+        </div>
+        <button class="pill" type="button" id="swap-apps">Swap sides</button>
+        <span class="sr-only" id="pair-position" aria-live="polite"></span>
+      </div>
+      <div hidden data-shot="clock" class="example-task stopwatch">
+        <h3>Stopwatch
+          <span class="selection-pointer" aria-hidden="true">
+            <svg viewBox="0 0 28 28"><path d="M2 2 L10 25 L14 14 L25 10 Z" fill="currentColor" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>
+            <span>Mitra</span>
+          </span>
+        </h3>
+        <time class="elapsed" role="timer" aria-live="off">00:00.0</time>
+        <div class="timer-actions">
+          <button type="button" class="timer-toggle">Start</button>
+          <button type="button" class="timer-reset" disabled>Reset</button>
+        </div>
+      </div>
+      <div hidden data-shot="reminder" class="example-task schedule">
+        <h3>Design review</h3>
+        <p>Tomorrow</p>
+        <div class="agenda">
+          <p><time datetime="14:45">2:45 pm</time>Reminder</p>
+          <p><time datetime="15:00">3:00 pm</time>Design review starts</p>
+        </div>
+      </div>
+      <div hidden data-shot="spending" class="example-task spending">
+        <h3>Monthly spending</h3>
+        <div class="chart-row"><span>Groceries</span><strong>₹4,800</strong><meter min="0" max="4800" value="4800" aria-label="Groceries in rupees"></meter></div>
+        <div class="chart-row"><span>Travel</span><strong>₹2,200</strong><meter min="0" max="4800" value="2200" aria-label="Travel in rupees"></meter></div>
+        <div class="chart-row"><span>Meals out</span><strong>₹1,600</strong><meter min="0" max="4800" value="1600" aria-label="Meals out in rupees"></meter></div>
+        <button type="button" class="spending-language inline" aria-expanded="false" aria-controls="spending-hindi">Explain the largest expense in Hindi</button>
+        <p id="spending-hindi" lang="hi" hidden>सबसे ज़्यादा खर्च किराने पर हुआ। आपने किराने पर 4,800 रुपये खर्च किए।</p>
+      </div>
       <div hidden data-shot="cycle" class="lesson">
         <label><span class="sr-only">Lesson language</span>
           <select id="lesson-language"><option value="en">English</option><option lang="hi" value="hi">हिन्दी</option></select>
@@ -153,9 +218,12 @@
       <img hidden data-shot="motor" src="motor.png" width="906" height="765" loading="lazy" alt="A 3D cutaway of a motor with labeled parts">
       <img hidden data-shot="trip" src="trip.png" width="886" height="776" loading="lazy" alt="A Mumbai itinerary with photos of the Gateway of India and Marine Drive">
     </div>
-    <figcaption aria-live="polite">Sample forecast. Choose a day and move across the chart to check each hour.</figcaption>
+    <figcaption aria-live="polite">
+      <span id="example-note">Sample forecast. Choose a day and move across the chart to check each hour.</span>
+      <button type="button" class="inline" data-start="5.8" id="trip-demo" hidden>Watch both days on the map</button>
+    </figcaption>
   </figure>
-  <p class="note provenance"><a class="inline" href="answers.mp4">Watch more Mac examples (15 seconds)</a></p>
+  <p class="note provenance">Open Mitra with <kbd>⌥ Space</kbd>, paste the request and press Return. <a class="inline" href="answers.mp4">Watch more examples</a></p>
 </section>
 <section class="tour wrap" id="demo" aria-labelledby="tour-title">
   <div class="intro">
@@ -235,8 +303,8 @@
 <details><summary>What can I ask Mitra?</summary><p>Try “Open Calculator” or “Explain rainbows in Tamil.” To change a model, draw a water molecule, circle the oxygen with the pencil and say “Make this blue.”</p></details>
 <details><summary>Can I use it offline?</summary><p>Yes. Explore built-in 3D lessons and a water cycle quiz, scan a folder, or read copied text aloud. With Apple Intelligence enabled, you can also ask questions on your Mac.</p></details>
 <details><summary>What does Sarvam power?</summary><p>Saaras transcribes speech, Mayura translates short phrases and Bulbul reads replies. Sarvam 105B can explain a topic and tell Mitra what to draw. For some questions, Prism helps choose a diagram or comparison. Mitra renders it on your Mac. Built-in lessons and edits like changing the oxygen colour run locally. <a class="inline" href="https://github.com/ryanfer123/Mitra#what-sarvam-does">See how Mitra uses Sarvam</a></p></details>
-<details><summary>Can I customize the dashboard?</summary><p>In Settings → Dashboard, drag the preview to position Mitra and choose your three shortcuts. Pin Cowork to start a reminder, plan a trip, create a visual, explain a topic or use a Mac app. Choose which tasks appear in Settings → Cowork.</p></details>
-<details><summary>Can Mitra control my Mac?</summary><p>The experimental <a class="inline" href="https://github.com/ryanfer123/Mitra#mac-controls">Use my Mac</a> feature supports seven Apple apps. Try “Use my Mac to open Clock and show the stopwatch.” Sarvam proposes steps from visible controls. Choose how much to approve in Settings → Permissions. You need a Sarvam key and macOS Accessibility access.</p></details>
+<details><summary>Can I customize the dashboard?</summary><p>In Settings → Dashboard, drag the preview to position Mitra and choose three shortcuts. The fourth button, Cowork, lets you speak a task.</p></details>
+<details><summary>Can Mitra control my Mac?</summary><p>With Accessibility access, Mitra can <a class="inline" href="?example=workspace#examples">arrange compatible windows</a> and select standard menu commands. The <a class="inline" href="https://github.com/ryanfer123/Mitra#mac-controls">Sarvam planner</a> supports seven Apple apps. Set approvals in Settings → Cowork.</p></details>
 <details><summary>Do I need a cloud account?</summary><p>No. For voice conversations and visual edits, choose Sarvam 105B Conversations under Settings → General → Model. Add your key in Accounts. Sarvam usage may incur charges. Hosted text answers require approval.</p></details>
 <details><summary>Can Mitra see my screen?</summary><p>Capture Text asks for macOS permission and reads only the area you select. Online questions and any context you choose to include go to the selected provider.</p></details>
 
@@ -252,11 +320,11 @@
 <dialog id="access" aria-labelledby="download-title">
 <form method="dialog"><button class="close" aria-label="Close">×</button></form>
 <h2 id="download-title">Mitra for Mac</h2>
-<p>Version 0.5.3 for Apple silicon Macs with macOS 26 or later.</p>
+<p>Version 0.6.0 for Apple silicon Macs with macOS 26 or later.</p>
 <p>Drag Mitra into Applications and open it. Practise the shortcuts, then choose a lesson or a Mac tool. For voice conversations, add your Sarvam key in Settings → Accounts.</p>
 <p class="note">This build is ad hoc signed. Apple hasn’t notarized it, so macOS may block it.</p>
-<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.5.3/Mitra-0.5.3-macOS-arm64.dmg">Download DMG (42.5 MB)</a>
-<p class="note resources"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.5.3">Release notes and checksum</a><a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
+<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.6.0/Mitra-0.6.0-macOS-arm64.dmg">Download DMG (42.7 MB)</a>
+<p class="note resources"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.6.0">Release notes and checksum</a><a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
 </dialog>
 </body>
 </html>
