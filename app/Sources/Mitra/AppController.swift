@@ -43,6 +43,8 @@ final class AppController {
   @ObservationIgnored private var machine = TurnMachine(makeId: { UUID().uuidString })
   @ObservationIgnored private let hotkey = HotkeyMonitor()
   @ObservationIgnored private let mic = MicRecorder()
+  @ObservationIgnored private let draft = NotchDictation()
+  private(set) var dictating = false
   @ObservationIgnored private let timing = TurnTiming()
   @ObservationIgnored private let voice = VoicePlayer()
   @ObservationIgnored private let screen: ScreenWatcher
@@ -152,6 +154,26 @@ final class AppController {
     commands.startingVoice = !settings.needsSetup
     commands.holdAvailable = hotkey.isMonitoring
     commands.start(in: dock, openLauncher: openLauncher)
+    draft.allowed = { [weak self] in
+      guard let self else { return false }
+      return settings.dictateAtCursor && !frontAppIsHidden && settings.keys.sarvam != nil
+    }
+    draft.changed = { [weak self] in
+      guard let self else { return }
+      dictating = draft.active
+      refreshStage()
+    }
+    commands.onDictation = { [weak self] pressed in
+      guard let self else { return }
+      if !pressed { draft.finish(using: settings); return }
+      guard settings.dictateAtCursor, training() == nil, !draft.active, state == .idle,
+        localActivity == .idle, walk == nil, !actions.hasCard, dock.model.local?.busy != true,
+        stage == .hidden || stage == .home else { return }
+      dock.closeHome()
+      draft.begin()
+    }
+    settings.onDictationChanged = { [weak self] in self?.updateDictationShortcut() }
+    updateDictationShortcut()
   }
 
   func start() {
@@ -163,6 +185,7 @@ final class AppController {
     hotkey.onAction = { [weak self] in self?.hotkeyAction($0) }
     hotkey.onEscape = { [weak self] in
       guard let self else { return }
+      if self.draft.active { self.draft.cancel(); return }
       // Esc is watched in every app, so it only means "stop" while Mitra is plainly doing something
       // the user can see: listening, speaking, showing a card, asking a question, or showing a widget.
       // Escape cancels work while the Thinking indicator is visible, too.
@@ -273,11 +296,12 @@ final class AppController {
     clips.start()
     dock.onHomeChanged = { [weak self] in
       guard let self else { return }
+      if self.dock.homeIsOpen { self.draft.cancel() }
       self.refreshStage()
       if self.dock.homeIsOpen { self.clips.homeOpened() } else { self.clips.homeClosed() }
     }
     dock.ignoresHover = { [weak self] in
-      self?.machine.state == .listening || self?.localActivity == .listening || self?.dock.model.local?.busy == true
+      self?.dictating == true || self?.machine.state == .listening || self?.localActivity == .listening || self?.dock.model.local?.busy == true
     }
     actions.changeWidgets = { [weak self] change in
       guard let self else { return ActionResult(.failed) }
@@ -408,7 +432,14 @@ final class AppController {
   }
 
   /// Send the current keys, model and voice. The helper keeps the conversation.
+  private func updateDictationShortcut() {
+    let enabled = settings.dictateAtCursor && settings.keys.sarvam != nil
+    if !enabled { draft.cancel() }
+    settings.shortcutUnavailable = dock.model.local?.enableDictationShortcut(enabled) == false
+  }
+
   private func settingsChanged() {
+    updateDictationShortcut()
     let city = cleanCity(settings.city)
     helper.send(
       .configure(
@@ -498,6 +529,7 @@ final class AppController {
   }
 
   func shutDown() {
+    draft.cancel()
     mic.stop()
     screen.discard()
     canvas.clear()
@@ -517,6 +549,7 @@ final class AppController {
   private var permissionHold = false
   private var localHold = false
   private func hotkeyAction(_ action: HotkeyAction) {
+    guard !dictating else { return }
     // Pair a release with its original destination even if the tour closes mid-hold.
     if action == .start { practiceHold = training() }
     if let practiceHold {
@@ -802,7 +835,7 @@ final class AppController {
     if dock.model.question != question { dock.model.question = question }
     let robot = robots.ordered.first { askingRobots.contains($0.id) }
     let robotAsks = robot.flatMap { job in job.question.map { OpenQuestion(text: $0.text, options: $0.options, robot: job) } }
-    let new = NotchStage.pick(
+    let new = dictating ? NotchStage.hidden : NotchStage.pick(
       homeIsOpen: dock.homeIsOpen, state: machine.state, moment: moments.first, question: question ?? robotAsks,
       cardShowing: actions.hasCard)
     dock.show(new)

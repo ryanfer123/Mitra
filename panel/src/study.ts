@@ -2,7 +2,7 @@ import {z} from "zod/v4";
 import {defineComponent, type Component} from "../vendor/threejs-lang.mjs";
 import {el, text} from "./cards.ts";
 import {rainbowArt, stageArt} from "./stageArt.ts";
-import {studyIcon} from "./icons.ts";
+import {actionIcon} from "./icons.ts";
 
 interface StudyView extends Record<string,unknown> { root:HTMLElement; signature:string }
 function create(): StudyView {
@@ -82,7 +82,7 @@ const Pathway=defineComponent<StudyView>({
     if(view.signature===signature) return;
     view.signature=signature;
     root.replaceChildren();
-    el("div","study-title",root,text(p.title)).prepend(studyIcon("steps",18));
+    el("div","study-title",root,text(p.title));
     if(!Array.isArray(p.stages)) return;
     const stages=p.stages.slice(0,6).filter(stage=>stage?.name || stage?.detail);
     // A model may describe refraction as “light bends” or name the step
@@ -110,7 +110,7 @@ const Pathway=defineComponent<StudyView>({
         item.classList.add("study-sentence");
         continue;
       }
-      const chevron=studyIcon("arrow",14);
+      const chevron=actionIcon("chevron",16);
       button.append(chevron);
       const detail=el("div","study-detail",item,text(stage.detail));
       detail.id="stage-detail-"+(++instance);
@@ -139,9 +139,10 @@ const Pathway=defineComponent<StudyView>({
       toggle.textContent=index<0?(hindi?"एक-एक चरण":"Step through"):(hindi?"सभी दिखाएँ":"Show all");
       status.textContent=index<0?"":(index+1)+" / "+steps.length;
       next.hidden=index<0;
+      toggle.classList.toggle("secondary",index>=0);
       if(index>=0) {
         next.textContent=index===steps.length-1?(hindi?"समाप्त":"Finish"):(hindi?"आगे":"Next");
-        next.append(studyIcon("arrow",14));
+        next.append(actionIcon("arrow",14));
       }
     }
     focusStep(-1);
@@ -245,7 +246,7 @@ const RainCycle=defineComponent<StudyView>({
       advance.hidden=testing && !solved;
       advance.textContent=testing?(round===questions.length-1?(lang==="hi"?"समाप्त":"Finish"):(lang==="hi"?"अगला सवाल":"Next question")):
         (lesson===3?(lang==="hi"?"फिर से":"Start over"):(lang==="hi"?"अगला चरण":"Next stage"));
-      advance.append(studyIcon("arrow",14));
+      advance.append(actionIcon("arrow",14));
       buttons.forEach((button,i)=>{
         button.setAttribute("aria-pressed",String(i===index));
         markers[i]!.classList.toggle("current",i===index);
@@ -257,10 +258,10 @@ const RainCycle=defineComponent<StudyView>({
       else if(solved) note.textContent=round===0?copy.yes:(lang==="hi"?"सही जवाब। ":"Correct. ")+copy.notes[index]!;
       else note.textContent=round===0?copy.no:(lang==="hi"?"फिर कोशिश करें। ":"Try again. ")+copy.notes[index]!;
       note.classList.toggle("correct",solved);
-      if(solved) note.prepend(studyIcon("check"));
+      if(solved) note.prepend(actionIcon("check"));
     }
     const buttons=copy.stages.map((stage,i)=>{
-      const button=el("button","",choices,(i+1)+". "+stage);
+      const button=el("button","",choices,stage);
       button.type="button";
       button.onclick=()=>select(i);
       return button;
@@ -268,7 +269,7 @@ const RainCycle=defineComponent<StudyView>({
     function mode(){
       quiz.textContent=testing?(lang==="hi"?"पाठ पर लौटें":"Back to lesson"):(lang==="hi"?"खुद को परखें":"Test yourself");
       quiz.classList.toggle("return",testing);
-      quiz.prepend(studyIcon(testing?"arrow":"quiz"));
+      if (testing) quiz.prepend(actionIcon("arrow"));
       round=0;
       select(testing?-1:lesson);
     }

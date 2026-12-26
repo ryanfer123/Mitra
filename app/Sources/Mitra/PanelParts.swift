@@ -54,12 +54,25 @@ final class PanelWebView: WKWebView {
 }
 
 final class FirstClickButton: NSButton {
+  var onFocus: (Bool) -> Void = { _ in }
+  override func becomeFirstResponder() -> Bool {
+    guard super.becomeFirstResponder() else { return false }
+    onFocus(true)
+    return true
+  }
+  override func resignFirstResponder() -> Bool {
+    guard super.resignFirstResponder() else { return false }
+    onFocus(false)
+    return true
+  }
+
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 /// The strip along the top that moves the window.
-final class DragBar: NSView {
+class DragBar: NSView {
   var onMoved: () -> Void = {}
+  var onDrag: (Bool) -> Void = { _ in }
   var onDoubleClick: (() -> Void)?
 
   override func hitTest(_ point: NSPoint) -> NSView? {
@@ -71,38 +84,23 @@ final class DragBar: NSView {
 
   override func mouseDown(with event: NSEvent) {
     if event.clickCount == 2, let onDoubleClick { onDoubleClick(); return }
+    onDrag(true)
+    defer { onDrag(false) }
     let before = window?.frame.origin
     window?.performDrag(with: event)  // returns when the user lets go
     if window?.frame.origin != before { onMoved() }
   }
 }
 
-extension FirstClickButton {
-  /// The ✕ in the corner of a panel, with a subtle pill backing so it stays readable on any wallpaper.
-  static func close(_ label: String, target: AnyObject, action: Selector) -> FirstClickButton {
-    let config = NSImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
-    let button = FirstClickButton(
-      image: NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: label)?
-        .withSymbolConfiguration(config) ?? NSImage(),
-      target: target, action: action)
-    button.isBordered = false
-    button.wantsLayer = true
-    button.layer?.cornerRadius = 11
-    button.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.32).cgColor
-    button.contentTintColor = .white.withAlphaComponent(0.92)
-    button.toolTip = "Close"
-    button.frame = CGRect(x: 6, y: 4, width: 22, height: 22)
-    return button
-  }
-}
-
 /// Live bottom-right resize, keeping the top-left corner under the user's control.
 final class WidgetGrip: NSView {
   var onResize: () -> Void = {}
+  var onDrag: (Bool) -> Void = { _ in }
   private var initial: (CGRect, CGPoint)?
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   override func mouseDown(with event: NSEvent) {
     guard let window else { return }
+    onDrag(true)
     initial = (window.frame, window.convertPoint(toScreen: event.locationInWindow))
   }
   override func mouseDragged(with event: NSEvent) {
@@ -114,10 +112,10 @@ final class WidgetGrip: NSView {
     onResize()
     window.setFrame(CGRect(x: base.minX, y: base.maxY - height, width: width, height: height), display: true)
   }
-  override func mouseUp(with event: NSEvent) { initial = nil }
+  override func mouseUp(with event: NSEvent) { initial = nil; onDrag(false) }
   override func draw(_ dirtyRect: NSRect) {
-    NSColor(white: 0.10, alpha: 0.9).setFill()
-    NSBezierPath(ovalIn: bounds.insetBy(dx: 1, dy: 1)).fill()
+    NSColor(srgbRed: 0.14, green: 0.17, blue: 0.22, alpha: 1).setFill()
+    NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 8, yRadius: 8).fill()
     NSColor.white.withAlphaComponent(0.85).setStroke()
     for size in [CGFloat(6), 11] {
       let path = NSBezierPath()

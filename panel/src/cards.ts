@@ -17,7 +17,7 @@ import { forecastHours, forecastKeys, hourChart } from "./weatherChart.ts";
 import { forecastArt } from "./landscape.ts";
 import { z } from "zod/v4";
 import { defineComponent, type Component } from "../vendor/threejs-lang.mjs";
-import { carIcon, dropIcon, pinIcon, playIcon, walkIcon, weatherIcon } from "./icons.ts";
+import { actionIcon, carIcon, dropIcon, pinIcon, playIcon, walkIcon, weatherIcon } from "./icons.ts";
 
 // ---------- small helpers ----------
 
@@ -259,9 +259,6 @@ export const News = card<NewsParts>({
     setLine(inst.text, text(p.text));
     setParts(inst.meta, [text(p.source),text(p.age)]);
     inst.title.title = text(p.title);
-    const initial = Array.from(text(p.source).trim())[0] ?? "";
-    // Do not lop the vowel signs off Indic names to make a monogram.
-    inst.meta.dataset.initial = /^[a-z]$/i.test(initial) ? initial.toUpperCase() : "";
     inst.slot.root.title = "Read article " + text(p.title);
   },
 });
@@ -348,7 +345,7 @@ export const Place = card<PlaceParts>({
     const address = el("p", "fv-address", body);
     const trips = el("div", "fv-trips", body);
     const open = el("div", "fv-open", body);
-    open.append(pinIcon(13), document.createTextNode("Open in Google Maps"));
+    open.textContent = "Open in Google Maps";
     return { root, pin, title, address, trips };
   },
   fill(inst, p) {
@@ -421,15 +418,16 @@ export const MapCard = card<MapParts>({
       root.classList.remove("is-zoomed");
       zoom.setAttribute("aria-pressed", "false");
       zoom.setAttribute("aria-label", zoom.title = "Zoom in");
-      zoom.textContent = "+";
+      zoom.replaceChildren(actionIcon("plus", 20));
     };
     reset();
     zoom.onclick = () => {
       if (root.classList.contains("is-zoomed")) return reset();
       root.classList.add("is-zoomed");
       zoom.setAttribute("aria-pressed", "true");
-      zoom.setAttribute("aria-label", zoom.title = "Zoom out. Use arrow keys to pan and Home to centre.");
-      zoom.textContent = "−";
+      zoom.setAttribute("aria-label", "Zoom out");
+      zoom.title = "Zoom out. Use arrow keys to pan and Home to centre.";
+      zoom.replaceChildren(actionIcon("minus", 20));
     };
     surface.onpointermove = event => {
       if (!root.classList.contains("is-zoomed")) return;
@@ -438,6 +436,7 @@ export const MapCard = card<MapParts>({
     };
     root.onkeydown = event => {
       if (!root.classList.contains("is-zoomed")) return;
+      if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
       if (event.key === "Home") {
         event.preventDefault();
         return pan(50, 50);

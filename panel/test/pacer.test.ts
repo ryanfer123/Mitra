@@ -368,3 +368,11 @@ it("settles a previewed model on interruption and repaints it before speech", ()
   t.pacer.draw(0, 'atom = Sphere(2, [1,0,0], "paint:#FF0000")');
   expect(t.pacer.preview()).toBe(false);
 });
+
+it.each(["Conversion", "WorldClock"])("shows %s before the first spoken sentence", component => {
+  const t = setup();
+  t.pacer.draw(0, "root = Stack([unit])");
+  t.pacer.draw(0, `unit = ${component}("1", "km", "mi")`);
+  expect(t.pacer.preview()).toBe(true);
+  expect(t.names()).toEqual(["root", "unit"]);
+});

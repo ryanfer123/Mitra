@@ -120,7 +120,7 @@ export class Pacer {
       this.revealThrough(this.parts.length - 1);
       return true;
     }
-    const immediate = last.line === 0 && /^\$?\w+\s*=\s*(?:Table|RainCycle|LanguageSample|Phrase|Pathway|Weather|News|Video|Place|Map|Day)\(/.test(last.code);
+    const immediate = last.line === 0 && /^\$?\w+\s*=\s*(?:Table|RainCycle|LanguageSample|Phrase|Pathway|Weather|News|Video|Place|Map|Day|Conversion|WorldClock)\(/.test(last.code);
     const solid = this.parts.some(p => /=\s*Figure\(/.test(p.code)) &&
       /=\s*(?:Box|Cyl|Sphere|Torus|Tube|Lathe|Extrude|Gear|Helix)\(/.test(last.code);
     if ((!immediate && !solid) || !this.parts.slice(0,-1).every(p => FREE.test(p.code))) return false;

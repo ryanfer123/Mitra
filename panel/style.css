@@ -755,7 +755,7 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   background:#314058;color:white;cursor:pointer;text-shadow:0 1px 4px #11233580}
 .fv-sky,.fv-sky svg,.fv-sky:after {position:absolute;inset:0;width:100%;height:100%}
 .fv-sky {z-index:-1}
-.fv-sky:after {content:"";background:linear-gradient(90deg,#081931a6,transparent 74%),linear-gradient(transparent 36%,#061225b8)}
+.fv-sky:after {content:"";background:#04142c73}
 .fv-w-left .fv-w-unit,.fv-weather .fv-w-head .fv-w-right,.fv-w-head .fv-w-feels {color:white}
 .fv-w-head .fv-w-icon {filter:drop-shadow(0 2px 2px #16293d44)}
 .fv-weather .fv-w-place {font-size:18px;letter-spacing:-.35px;overflow-wrap:anywhere}
@@ -818,15 +818,16 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
  display:grid;align-items:center;grid-template-columns:minmax(48px,1fr) 28px 45px 32px minmax(36px,1.6fr) 32px;
  column-gap:6px;min-height:36px;font-size:13px;font-variant-numeric:tabular-nums;
 }
-.fv-day[aria-pressed=true] {background:var(--fv-line-soft);box-shadow:inset 2px 0 var(--fv-accent)}
+.fv-day[aria-pressed=true] {background:var(--fv-line-soft);color:var(--fv-temp)}
 .fv-w-head:focus-visible,.fv-day:focus-visible {outline:2px solid var(--fv-temp);outline-offset:1px}
 @media(hover:hover){.fv-day:hover{background:var(--fv-line-soft)}}
+.fv-day[aria-pressed=true] .fv-day-name {text-decoration:underline;text-underline-offset:3px}
 .fv-day-name {font-weight:550;overflow-wrap:anywhere}
 .fv-day > svg {width:24px;height:24px}
 .fv-day-rain {grid-area:1/3;display:flex;gap:3px;align-items:center;font-size:12px;color:var(--fv-temp)}
 .fv-day-low {grid-area:1/4;text-align:right;color:var(--fv-muted)}
 .fv-temp-scale {grid-area:1/5;background:var(--fv-line-soft);height:5px;border-radius:3px;position:relative}
-.fv-temp-bar {position:absolute;inset:0;min-width:2px;border-radius:inherit;background:linear-gradient(to right,var(--fv-temp),var(--fv-accent))}
+.fv-temp-bar {position:absolute;inset:0;min-width:2px;border-radius:inherit;background:var(--fv-temp)}
 .fv-day-high {grid-area:1/6;font-weight:600}
 .fv-credit {font-size:11px;color:var(--fv-muted);text-align:end}
 @media(max-width:355px){.fv-day{column-gap:3px}.fv-weather{padding:13px}}
@@ -839,7 +840,6 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 .fv-weather .fv-w-left {flex:1}
 .fv-weather .fv-w-words {font-size:14px;font-weight:530}
 .fv-weather .fv-w-right {font-weight:510}
-.fv-weather .fv-sky:after {background:linear-gradient(90deg,#06172d99,transparent 82%),linear-gradient(transparent 22%,#071428bf)}
 .fv-weather .fv-days,.fv-weather .fv-credit {margin-inline:4px}
 .wx-chart {--wx-tone:#005bba;--wx-wet:#007284;--wx-air:#5845b1;margin:0 6px}
 @media(prefers-color-scheme:dark){
@@ -850,8 +850,8 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   font:inherit;font-size:13px;font-weight:550;cursor:pointer;color:var(--fv-muted);border:0;
   border-bottom:2px solid transparent;background:none;padding:7px 0 9px;margin-bottom:-1px;
 }
-.wx-choices button[aria-pressed=true] {border-color:currentColor;color:var(--wx-tone)}
-.wx-choices button:focus-visible,.wx-plot:has(:focus-visible) {outline:2px solid var(--wx-tone);outline-offset:2px;border-radius:4px}
+.wx-choices button[aria-pressed=true] {text-decoration:underline;text-underline-offset:5px;color:var(--fv-ink)}
+.wx-choices button:focus-visible,.wx-plot:has(input:focus-visible) {outline:2px solid var(--wx-tone);outline-offset:2px;border-radius:4px}
 .wx-plot {position:relative;margin:14px 0 0;height:119px;color:var(--wx-tone);font-variant-numeric:tabular-nums}
 .wx-plot[data-metric=precip] {color:var(--wx-wet)}
 .wx-plot[data-metric=wind] {color:var(--wx-air)}
@@ -898,7 +898,7 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 .fv-weather:has(.wx-chart:not([hidden])) .fv-day-name {font-size:12px;font-weight:520}
 .fv-weather:has(.wx-chart:not([hidden])) .fv-day[aria-pressed=true],
 .fv-weather:has(.wx-chart:not([hidden])) .fv-days:not(:has([aria-pressed=true])) .fv-day:first-child {
-  box-shadow:none;background:color-mix(in srgb,var(--fv-temp) 14%,transparent);color:var(--fv-temp)
+  box-shadow:none;background:var(--fv-line-soft);color:var(--fv-ink)
 }
 .fv-weather:has(.wx-chart:not([hidden])) .fv-day-rain,
 .fv-weather:has(.wx-chart:not([hidden])) .fv-temp-scale {display:none}
@@ -910,7 +910,7 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   .wx-line {stroke-dasharray:1;animation:wx-trace .48s ease-out}
   .wx-fill {animation:wx-fill .4s ease-out}
   .wx-bar {animation:wx-grow .32s ease-out}
-  .wx-choices button {transition:border-color .16s,color .16s}
+  .wx-choices button {transition:color .14s ease-out}
   @keyframes wx-trace {from{stroke-dashoffset:1}}
   @keyframes wx-fill {from{opacity:0}}
   @keyframes wx-grow {from{transform:scaleY(.05)}}
@@ -949,7 +949,7 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   stroke: currentColor;
   color: var(--oui3-ink-soft);
 }
-.fv-i-study, .fv-i-label, .fv-i-time { stroke: currentColor; }
+.fv-i-action, .fv-i-label, .fv-i-time { stroke: currentColor; }
 .fv-i-label, .fv-i-time { stroke-width: 2.15; }
 .fv-i-time.fv-stop-art { stroke-width: 1.35; }
 .fv-i-weather[width="52"] { stroke-width: 1.45; filter: drop-shadow(0 2px 3px #182d571c); }
@@ -1197,8 +1197,8 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 /* The itinerary follows one route, with consistent numbers across photos and the map. */
 .fv-trip-day {padding:18px;border:1px solid var(--fv-line);background:var(--fv-surface);color:var(--fv-ink);flex:none}
 .fv-day-head {display:flex;gap:14px;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--fv-line)}
-.fv-day-badge {flex:none;text-align:center;min-width:40px;font-size:25px;line-height:1.15;font-weight:600;font-variant-numeric:tabular-nums}
-.fv-day-badge:before {content:"DAY";display:block;font-size:10px;font-weight:680;letter-spacing:.1em;color:var(--fv-accent)}
+.fv-day-badge {flex:none;white-space:nowrap;font-size:14px;line-height:1.3;font-weight:550;font-variant-numeric:tabular-nums;color:var(--fv-muted)}
+.fv-day-badge:before {content:"Day "}
 .fv-day-words {border-inline-start:1px solid var(--fv-line);padding-inline-start:14px;overflow-wrap:anywhere}
 .fv-day-title {font-size:21px;line-height:1.22;letter-spacing:-.5px;margin:0;font-weight:620}
 .fv-day-about,.fv-stop-tip {font-size:13px;line-height:1.38;margin:3px 0 0;color:var(--fv-muted);text-wrap:pretty}
@@ -1242,10 +1242,6 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   .fv-fall {animation:fv-rain 1.25s linear 3}
   .fv-drift {animation:fv-cloud 4.5s ease-out both}
   .fv-temp-bar {transform-origin:left;animation:fv-span .38s ease-out}
-  .fv-stop .fv-stop-preview > *, .fv-news .fv-photo, .fv-place .fv-photo, .fv-play svg {transition:transform .26s ease-out}
-  .fv-stop[role=link]:is(:hover,:focus-visible) .fv-stop-preview > * {transform:scale(1.065)}
-  .fv-news:hover .fv-photo,.fv-place:hover .fv-photo {transform:scale(1.025)}
-  .fv-video:is(:hover,:focus-visible) .fv-play svg {transform:scale(1.12)}
   .fv-day,.fv-stop {transition:background .18s ease}
   @keyframes fv-reveal {from {opacity:.25}}
   @keyframes fv-cloud {from {transform:translateX(-11px)}}
@@ -1295,23 +1291,24 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .fv-fact {display:flex;flex-direction:column;align-items:stretch;gap:4px}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .fv-fact-value {margin:2px 0;color:var(--fv-ink);font-weight:590}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .fv-fact.scaled::after,body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table td.scaled::after {
-  content:"";display:block;height:5px;margin-top:6px;border-radius:7px;
-  background:linear-gradient(to right,var(--fv-accent) calc(100% * var(--share)),var(--fv-line-soft) 0);
+  content:"";display:block;height:4px;margin-top:6px;width:100%;
+  background:var(--fv-accent);transform-origin:left;transform:scaleX(var(--share));
 }
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .fv-fact.scaled {padding-bottom:13px}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .fv-fact-note {margin-bottom:auto}
+/* Preserve the comparison row when people change the reference or turn the bars off. */
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .fv-fact.scaled:has(.fv-ratio[hidden])::after {margin-top:26.2px}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table:has(th button):not(:has(td.scaled)) td:first-child::after {
+  content:"";display:block;height:4px;margin-top:6px;
+}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .fv-ratio {color:var(--fv-accent);font:590 12px/1.35 var(--oui3-font-ui);font-variant-numeric:tabular-nums}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .fv-fact[role=button], body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table tr, body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table button {cursor:pointer;pointer-events:auto}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .fv-fact[role=button]:hover,body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .fv-fact.baseline {background:var(--fv-surface-hover)}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .fv-fact.baseline .fv-fact-value, body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table button[aria-pressed=true] {color:var(--fv-accent)}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table button {
-  display:block;padding:2px 0;background:transparent;border:0;font:inherit;color:inherit;text-align:inherit;
+  display:block;width:100%;min-height:28px;padding:2px 0;background:transparent;border:0;font:inherit;color:inherit;text-align:inherit;
 }
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table button::after {
-  content:"";display:inline-block;width:10px;height:10px;margin-inline-start:4px;background:currentColor;
-  clip-path:polygon(0 60%,20% 60%,20% 100%,40% 100%,40% 28%,60% 28%,60% 100%,80% 100%,80% 0,100% 0,100% 100%,0 100%);
-}
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table td.scaled::after {height:4px}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table button[aria-pressed=true] {text-decoration:underline;text-underline-offset:3px}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table tbody tr:is(:hover,:focus) {background:var(--fv-line-soft)}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table td:first-child {font-weight:610}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-table td {line-height:1.38}
@@ -1335,8 +1332,8 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-text--heading {font-size:19px;font-weight:630;line-height:1.32}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-stack:not(.oui3-card *) > .oui3-text {background:var(--fv-surface);border-radius:14px;padding:14px 16px}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tab-bar {align-self:stretch;gap:0;background:var(--fv-surface);padding:3px;border-radius:12px}
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tab {flex:1 1 auto;font-size:13px;padding:7px 10px;white-space:normal;overflow-wrap:anywhere}
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tab--active {color:var(--fv-accent);background:color-mix(in srgb,var(--fv-accent) 12%,var(--fv-surface));box-shadow:none}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tab {flex:1 1 auto;font-size:13px;font-weight:550;padding:7px 10px;white-space:normal;overflow-wrap:anywhere}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tab--active {font-weight:550;color:var(--fv-ink);background:var(--fv-line-soft);text-decoration:underline;text-underline-offset:3px;box-shadow:none}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-paper {border:1px solid var(--fv-line);border-radius:16px}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-paper-title {background:var(--fv-surface);color:var(--fv-accent);letter-spacing:0;text-transform:none;font:600 13px/1.4 var(--oui3-font-ui);padding:13px 16px 0;border:0}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-paper-heading {font:620 21px/1.25 var(--oui3-font-ui);letter-spacing:-.025em;padding:6px 16px 12px}
@@ -1364,10 +1361,11 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 .fv-reader {display:flex;align-items:center;gap:8px;border-top:1px solid var(--fv-line);padding:9px 14px;background:var(--fv-surface);font:550 14px/1.4 var(--oui3-font-ui);color:var(--fv-ink)}
 .fv-reader span:first-child {flex:1;min-width:0;overflow-wrap:anywhere}
 .fv-reader span:nth-child(2) {font-size:12px;font-variant-numeric:tabular-nums;color:var(--fv-muted)}
-.fv-reader button {font:500 17px system-ui;color:var(--fv-accent);background:var(--fv-line-soft);border-radius:8px;border:0;width:29px;height:29px;cursor:pointer;pointer-events:auto}
+.fv-reader button {display:grid;place-items:center;color:inherit;background:transparent;border-radius:6px;border:0;width:32px;height:32px;cursor:pointer;pointer-events:auto;flex:none}
+.fv-reader button:focus-visible,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card-title button:focus-visible {outline:2px solid var(--fv-ink);outline-offset:1px}
 .fv-reader button:hover {background:var(--fv-line)}
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-node:has(.reading) {filter:drop-shadow(0 2px 3px #3672ea4a)}
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-node-text.reading {font-weight:750}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-node:has(.reading) .oui3-node-text {text-decoration:underline;text-underline-offset:3px}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card-title button {display:flex;align-items:center;gap:10px;width:100%;text-align:start;border:none;background:none;color:inherit;letter-spacing:inherit;font:inherit;cursor:pointer;pointer-events:auto;padding:0}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card-title button::after {content:"";margin-left:auto;margin-right:3px;width:7px;height:7px;flex:none;border-right:1.6px solid var(--fv-muted);border-bottom:1.6px solid var(--fv-muted);transform:rotate(-45deg)}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card-title button[aria-expanded=true]::after {transform:rotate(45deg)}
@@ -1401,5 +1399,5 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 }
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card-body:has(> .fv-fact + .fv-fact) > :not(.fv-fact),
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tab-panel:has(> .fv-fact + .fv-fact) > :not(.fv-fact) {grid-column:1/-1}
-body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card-title button {overflow-wrap:anywhere;white-space:normal}
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card-title button {overflow-wrap:anywhere;white-space:normal;min-height:28px}
 .fv-secondary-part {margin-inline-start:.32em}

@@ -5,11 +5,13 @@
 
 import { threeLibrary, type Library } from "../vendor/threejs-lang.mjs";
 import { cardComponents } from "./cards.ts";
+import { worldClock } from "./clock.ts";
+import { conversion } from "./conversion.ts";
 import { studyComponents } from "./study.ts";
 import { showcaseComponents } from "./showcase.ts";
 
 export const library: Library = threeLibrary.extend({
   components: {
-    add: [...cardComponents, ...showcaseComponents, ...studyComponents].map((component) => ({ component, slots: ["Stack.children", "Card.children"] })),
+    add: [...cardComponents, ...showcaseComponents, ...studyComponents, conversion, worldClock].map((component) => ({ component, slots: ["Stack.children", "Card.children"] })),
   },
 });

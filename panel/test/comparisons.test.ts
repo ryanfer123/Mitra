@@ -2,6 +2,43 @@
 import { it, expect } from "vitest";
 import { amounts, enhanceAnswers } from "../src/comparisons.ts";
 
+it("keeps diagram controls named and lets keyboard users jump between endpoints", () => {
+  const stage = document.createElement("div");
+  stage.innerHTML = '<div class="oui3-paper"><div class="oui3-note">Rain</div><div class="oui3-note">River</div></div>';
+  document.body.append(stage);
+  try {
+    enhanceAnswers(stage);
+    const notes = stage.querySelectorAll<HTMLElement>(".oui3-note");
+    const next = stage.querySelector<HTMLButtonElement>('[aria-label="Next label"]')!;
+    expect(next.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(next.title).toBe("Next label");
+    notes[0]!.focus();
+    notes[0]!.dispatchEvent(new KeyboardEvent("keydown", { key:"End" }));
+    expect(document.activeElement).toBe(notes[1]);
+    expect(stage.querySelector(".fv-reader span")!.textContent).toBe("River");
+    notes[1]!.dispatchEvent(new KeyboardEvent("keydown", { key:"Home" }));
+    expect(document.activeElement).toBe(notes[0]);
+    expect(stage.querySelector(".fv-reader span")!.textContent).toBe("Rain");
+  } finally {
+    stage.remove();
+  }
+});
+
+it("supports Home and End on tabs without catching browser shortcuts", () => {
+  const stage = document.createElement("div");
+  stage.innerHTML = '<button class="oui3-tab">One</button><button class="oui3-tab">Two</button>';
+  enhanceAnswers(stage);
+  const buttons = stage.querySelectorAll("button");
+  let selected = 0;
+  buttons.forEach((button, i) => button.onclick = () => {selected=i;});
+  buttons[0]!.dispatchEvent(new KeyboardEvent("keydown", {key:"End"}));
+  expect(selected).toBe(1);
+  buttons[1]!.dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowLeft",metaKey:true}));
+  expect(selected).toBe(1);
+  buttons[1]!.dispatchEvent(new KeyboardEvent("keydown", {key:"Home"}));
+  expect(selected).toBe(0);
+});
+
 it.each([
   [["12 km", "6 km"], "", [12,6]],
   [["₹45", "₹90"], "", [45,90]],

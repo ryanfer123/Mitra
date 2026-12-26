@@ -379,7 +379,11 @@ private final class WidgetWindow: NSPanel {
   /// A named part moved on the page, or this window moved on the screen.
   var onAnchorsChanged: () -> Void = {}
 
-  private static let barHeight: CGFloat = 30
+  private var chrome: CardToolbar?
+  private var measuredCardHeight: CGFloat {
+    let layout = CardToolbarLayout.current
+    return max(layout == .side ? 150 : Self.minCardHeight, ceil(lastMeasuredHeight) + CardToolbarGeometry.topInset(layout, figure: false))
+  }
   private var userSized = false
   var onTile: () -> Void = {}
   var autoLayout: () -> Bool = { false }
@@ -388,7 +392,7 @@ private final class WidgetWindow: NSPanel {
 
   func idealSize(on screen: NSScreen) -> CGSize {
     if lastLoneFigure { return figureSize(widgetSize, in: screen.visibleFrame) }
-    return CGSize(width: cardWidth(on: screen), height: max(Self.minCardHeight, ceil(lastMeasuredHeight)))
+    return CGSize(width: cardWidth(on: screen), height: measuredCardHeight)
   }
 
   func applyTile(_ target: CGRect, on screen: NSScreen, manual: Bool) {
@@ -403,14 +407,24 @@ private final class WidgetWindow: NSPanel {
 
   @objc private func layoutMenu(_ button: NSButton) {
     let menu = NSMenu()
+    let compact = button === chrome?.more
+    let positions = compact ? NSMenu(title: "Arrange") : menu
+    if compact {
+      let arrange = menu.addItem(withTitle: "Arrange", action: nil, keyEquivalent: "")
+      arrange.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: nil)
+      arrange.submenu = positions
+      let fit = menu.addItem(withTitle: "Fit to content", action: #selector(fitWidget), keyEquivalent: "")
+      fit.target = self
+      fit.image = NSImage(systemSymbolName: "arrow.up.left.and.arrow.down.right", accessibilityDescription: nil)
+    }
     func item(_ label: String, _ icon: String, _ action: Selector) -> NSMenuItem {
-      let entry = menu.addItem(withTitle: label, action: action, keyEquivalent: "")
+      let entry = positions.addItem(withTitle: label, action: action, keyEquivalent: "")
       entry.target = self
       entry.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
       return entry
     }
     _ = item("Arrange visuals", "rectangle.grid.2x2", #selector(tileGroup))
-    menu.addItem(.separator())
+    positions.addItem(.separator())
     for (position, label, icon) in [
       (WidgetTiles.Position.left, "Left half", "rectangle.lefthalf.filled"),
       (.right, "Right half", "rectangle.righthalf.filled"),
@@ -419,6 +433,8 @@ private final class WidgetWindow: NSPanel {
     ] {
       item(label, icon, #selector(snap(_:))).tag = position.rawValue
     }
+    chrome?.menuOpen = true
+    defer { chrome?.menuOpen = false }
     menu.popUp(positioning: nil, at: NSPoint(x: 0, y: -4), in: button)
   }
 
@@ -429,7 +445,6 @@ private final class WidgetWindow: NSPanel {
     let target = WidgetTiles.snap(position, size: idealSize(on: screen), in: screen.visibleFrame)
     applyTile(target, on: screen, manual: true)
   }
-  private var markButton: FirstClickButton?
   private var marking = false
   private(set) var markedPart: String?
   var onMarked: () -> Void = {}
@@ -438,8 +453,7 @@ private final class WidgetWindow: NSPanel {
     guard marking || markedPart != nil else { return }
     markedPart = nil
     marking = false
-    markButton?.contentTintColor = .white
-    markButton?.toolTip = "Mark a part to ask about it"
+    chrome?.marking = false
     call("window.mitra.mark('reset')")
   }
 
@@ -447,8 +461,7 @@ private final class WidgetWindow: NSPanel {
     if marking { clearMark(); return }
     onMarked()
     marking = true
-    markButton?.contentTintColor = .systemOrange
-    markButton?.toolTip = "Clear mark"
+    chrome?.marking = true
     call("window.mitra.mark('begin')")
   }
 
@@ -547,7 +560,10 @@ private final class WidgetWindow: NSPanel {
     }
   }
 
-  override var canBecomeKey: Bool { false }
+  // Keep ordinary visuals passive. Converter fields and clock sliders need keys when
+  // clicked, but presenting the panel still uses orderFrontRegardless().
+  private var acceptsValueInput = false
+  override var canBecomeKey: Bool { acceptsValueInput }
   override var canBecomeMain: Bool { false }
 
   func hasRevealed(line: Int) -> Bool {
@@ -636,7 +652,15 @@ private final class WidgetWindow: NSPanel {
   }
 
   func draw(line: Int, code: String) {
-    if code.hasPrefix("root") { crashed = false }
+    if code.hasPrefix("root") {
+      crashed = false
+      // The splitter can reuse slot zero without calling prepareForNewRoot.
+      if acceptsValueInput && isKeyWindow { orderOut(nil) }
+      acceptsValueInput = false
+    }
+    if code.hasPrefix("converter = Conversion(") || code.hasPrefix("clock = WorldClock(") {
+      acceptsValueInput = true
+    }
     firstLine = min(firstLine ?? line, line)
     openIfNeeded()
     if !opened && spokenLine < 0 && line <= 1 && allowsPreview {
@@ -703,62 +727,35 @@ private final class WidgetWindow: NSPanel {
   }
 
   private func buildContent() {
-    let content = NSView(frame: CGRect(origin: .zero, size: frame.size))
-    content.wantsLayer = true
-    content.layer?.backgroundColor = NSColor.clear.cgColor
-
-    web.frame = content.bounds
-    web.autoresizingMask = [.width, .height]
     web.underPageBackgroundColor = .clear
     web.setValue(false, forKey: "drawsBackground")
-
-    let bar = DragBar(
-      frame: CGRect(x: 0, y: content.bounds.maxY - Self.barHeight, width: content.bounds.width, height: Self.barHeight))
-    bar.autoresizingMask = [.width, .minYMargin]
-    bar.onMoved = { [weak self] in
+    let tools = CardToolbar(frame: CGRect(origin: .zero, size: frame.size), page: web)
+    chrome = tools
+    tools.move.onMoved = { [weak self] in
       self?.movedByUser = true
       self?.movedByVoice = false
     }
-    bar.onDoubleClick = { [weak self] in self?.onTile() }
-    bar.toolTip = "Drag to move. Double-click to arrange visuals."
-    let handle = NSView(frame: CGRect(x: bar.bounds.midX-25, y: 17, width: 50, height: 5))
-    handle.wantsLayer = true
-    handle.layer?.cornerRadius = 2.5
-    handle.layer?.backgroundColor = NSColor(white: 0.52, alpha: 0.85).cgColor
-    handle.autoresizingMask = [.minXMargin,.maxXMargin]
-    bar.addSubview(handle)
-    bar.addSubview(FirstClickButton.close("Close widget", target: self, action: #selector(closePressed)))
-    func control(_ symbol: String, _ label: String, offset: CGFloat, action: Selector) -> FirstClickButton {
-      let button = FirstClickButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(),
-                                    target: self, action: action)
-      button.frame = CGRect(x: bar.bounds.width-offset, y: 2, width: 26, height: 26)
-      button.autoresizingMask = [.minXMargin]
-      button.toolTip = label
-      button.setAccessibilityLabel(label)
-      button.isBordered = false
-      button.wantsLayer = true
-      button.layer?.backgroundColor = NSColor(white: 0.10, alpha: 0.93).cgColor
-      button.layer?.cornerRadius = 13
-      button.contentTintColor = .white
-      bar.addSubview(button)
-      return button
-    }
-    _ = control("rectangle.split.2x1", "Arrange or snap visuals", offset: 95, action: #selector(layoutMenu(_:)))
-    markButton = control("pencil.tip", "Mark a part to ask about it", offset: 64, action: #selector(toggleMark))
-    _ = control("arrow.up.left.and.arrow.down.right", "Fit to content", offset: 33, action: #selector(fitWidget))
-    let grip = WidgetGrip(frame: CGRect(x: content.bounds.maxX-32, y: 4, width: 28, height: 28))
-    grip.autoresizingMask = [.minXMargin,.maxYMargin]
-    grip.toolTip = "Drag to resize"
-    grip.onResize = { [weak self] in
+    tools.move.onDoubleClick = { [weak self] in self?.onTile() }
+    tools.grip.onResize = { [weak self] in
       self?.userSized = true
       self?.movedByUser = true
       self?.movedByVoice = false
     }
-
-    content.addSubview(web)
-    content.addSubview(bar)
-    content.addSubview(grip)
-    contentView = content
+    tools.onLayoutChange = { [weak self] in
+      guard let self, self.isVisible else { return }
+      self.resizeTo(height: self.lastMeasuredHeight, loneFigure: self.lastLoneFigure)
+      self.onAnchorsChanged()
+    }
+    for (button, action) in [
+      (tools.close, #selector(closePressed)), (tools.arrange, #selector(layoutMenu(_:))),
+      (tools.more, #selector(layoutMenu(_:))), (tools.mark, #selector(toggleMark)),
+      (tools.fit, #selector(fitWidget))
+    ] {
+      button.target = self
+      button.action = action
+    }
+    contentView = tools
+    tools.layoutSubtreeIfNeeded()
   }
 
   private func activeScreen() -> NSScreen? {
@@ -796,6 +793,7 @@ private final class WidgetWindow: NSPanel {
   private func resizeTo(height: CGFloat, loneFigure: Bool) {
     guard let screen = activeScreen() else { return }
     lastLoneFigure = loneFigure
+    chrome?.figure = loneFigure
     lastMeasuredHeight = height
     if userSized || autoLayout() { return }
     let room = screen.visibleFrame.insetBy(dx: Self.margin, dy: Self.margin)
@@ -806,7 +804,7 @@ private final class WidgetWindow: NSPanel {
     } else {
       lastMeasuredHeight = height
       let width = min(cardWidth(on: screen), room.width)
-      let clampedHeight = min(max(ceil(height), Self.minCardHeight), room.height)
+      let clampedHeight = min(measuredCardHeight, room.height)
       newSize = CGSize(width: width, height: clampedHeight)
     }
     if abs(frame.width - newSize.width) < 1 && abs(frame.height - newSize.height) < 1 { return }

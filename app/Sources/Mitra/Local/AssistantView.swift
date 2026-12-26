@@ -215,10 +215,10 @@ struct AssistantView: View {
             Spacer(minLength: 2)
             shortcut("Capture text", "text.viewfinder", "Drag to select text. Recognition stays on your Mac.") { model.startTool(.capture) }
             Spacer(minLength: 2)
-            shortcut("Read clipboard", "doc.on.clipboard", "Read copied text aloud and review it on this Mac") { model.startTool(.clipboard) }
+            shortcut("Read clipboard", "list.clipboard", "Read copied text aloud and review it on this Mac") { model.startTool(.clipboard) }
             Spacer(minLength: 2)
             Menu {
-                Section("Learn something new") {
+                Section("Learning") {
                     Button("Water cycle quiz", systemImage: "cloud.rain") { model.run("Show the water cycle") }
                     Button("जल चक्र हिन्दी में", systemImage: "cloud.rain") { model.run("Show the water cycle in Hindi") }
                     Button("Translate a phrase…", systemImage: "character.bubble") { compose("Translate Where is the nearest station? into Hindi") }
@@ -248,7 +248,14 @@ struct AssistantView: View {
                         }
                     }
                 }
-                Section("Explore") {
+                if model.useCloud() && model.cloud?.useHosted != true {
+                    Section("Tools") {
+                        Button("Convert units…", systemImage: "ruler") { compose("Convert 32 degrees Celsius to Fahrenheit") }
+                        Button("Compare local times…", systemImage: "clock") { compose("Compare times in Mumbai, London and New York") }
+                        Button("Identify a language…", systemImage: "character.magnify") { compose("What language is this: तुम्ही कसे आहात?") }
+                    }
+                }
+                Section("Examples") {
                     Button("Weather forecast…", systemImage: "cloud.sun") { compose("Show me the weather in Mumbai this week") }
                     Button("Mumbai trip…", systemImage: "map") { compose("Plan two days in Mumbai. Show me the stops on a map.") }
                     Button("Chart monthly sales…", systemImage: "chart.bar") { compose("Chart sales: Jan 32, Feb 48, Mar 41, Apr 67") }
@@ -260,7 +267,7 @@ struct AssistantView: View {
                     Button("Compare trains and flights", systemImage: "airplane") { model.run("Compare trains and flights for a weekend trip.") }
                 }
             } label: {
-                Label("More", systemImage: "square.grid.2x2")
+                Label("More", systemImage: "ellipsis.circle")
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(accent)
             }
             .menuStyle(.borderlessButton).fixedSize().help("Explore 3D models, screen tools and examples")
@@ -282,7 +289,7 @@ struct AssistantView: View {
     private func shortcut(_ title: String, _ symbol: String, _ hint: String, action: @escaping () -> Void) -> some View {
         Button { action() } label: {
             HStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 13, weight: .medium))
+                Image(systemName: symbol).font(.system(size: 14, weight: .medium))
                     .foregroundStyle(hovered == title ? accent : .white.opacity(0.82))
                     .frame(width: 18).accessibilityHidden(true)
                 Text(title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)

@@ -203,17 +203,19 @@ final class VideoPanel: NSPanel {
     web.autoresizingMask = [.width, .height]
     web.underPageBackgroundColor = .black
 
-    let bar = DragBar(
+    let bar = VideoTitleBar(
       frame: CGRect(x: 0, y: size.height - Self.barHeight, width: size.width, height: Self.barHeight))
     bar.autoresizingMask = [.width, .minYMargin]
     bar.onMoved = { [weak self] in
       self?.movedByUser = true
       self?.movedByVoice = false
     }
-    bar.addSubview(FirstClickButton.close("Close video", target: self, action: #selector(closePressed)))
+    bar.close.target = self
+    bar.close.action = #selector(closePressed)
     name.font = .systemFont(ofSize: 12, weight: .medium)
     name.lineBreakMode = .byTruncatingTail
-    name.frame = CGRect(x: 36, y: 6, width: size.width - 48, height: 16)
+    name.frame = CGRect(x: 36, y: 6, width: size.width - 72, height: 16)
+    name.allowsExpansionToolTips = true
     name.autoresizingMask = [.width]
     bar.addSubview(name)
 
@@ -293,5 +295,46 @@ extension VideoPanel: WKNavigationDelegate, WKUIDelegate {
 
   private func open(_ url: URL?) {
     if let url, let link = openableLink(url.absoluteString) { openInBrowser(link) }
+  }
+}
+
+/// Keep YouTube's own controls and 16:9 viewport intact. Only the native
+/// Close control moves to the chosen edge of the title bar.
+private final class VideoTitleBar: DragBar {
+  let close = FirstClickButton()
+  private var hide: Task<Void, Never>?
+  private var inside = false
+  private var dragging = false
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    close.configure("xmark", "Close video")
+    close.contentTintColor = .labelColor
+    close.isHidden = CardToolbarLayout.autoHide && !CardToolbar.accessible
+    addSubview(close)
+    toolTip = "Drag to move"
+    onDrag = { [weak self] in self?.dragging = $0; self?.refresh() }
+    addTrackingArea(NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeAlways], owner: self))
+    NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: .mitraCardToolbarChanged, object: nil)
+    refresh()
+  }
+
+  required init?(coder: NSCoder) { nil }
+  override func mouseEntered(with event: NSEvent) { inside = true; refresh() }
+  override func mouseExited(with event: NSEvent) { inside = false; refresh() }
+
+  @objc private func refresh() {
+    let side = CardToolbarLayout.current == .side
+    close.frame = CGRect(x: side ? bounds.width - 34 : 4, y: 0, width: 30, height: 28)
+    close.autoresizingMask = side ? [.minXMargin] : [.maxXMargin]
+    hide?.cancel()
+    if inside || dragging || !CardToolbarLayout.autoHide || CardToolbar.accessible {
+      close.isHidden = false
+    } else {
+      hide = Task { [weak self] in
+        do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+        self?.close.isHidden = true
+      }
+    }
   }
 }

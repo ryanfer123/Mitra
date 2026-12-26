@@ -21,8 +21,6 @@ import SwiftUI
 @MainActor @Observable
 final class LiveWidgetsModel {
   var list = LiveWidgetList()
-  /// The card that just finished, for its one short glow.
-  var justFinished: String?
   /// How wide the cards are. "Make it bigger" changes it.
   var size: WidgetSize = .medium
 }
@@ -34,7 +32,7 @@ final class WidgetPanel: NSPanel {
 
   private static let margin: CGFloat = 14
   private let model = LiveWidgetsModel()
-  private var hosting: NSHostingView<LiveCards>!
+  private var hosting: FirstClickHostingView<LiveCards>!
   /// Its top left corner after "move it to the left", until the last card closes. Nil: top right.
   private var movedTo: CGPoint?
 
@@ -51,7 +49,7 @@ final class WidgetPanel: NSPanel {
     isReleasedWhenClosed = false
     animationBehavior = .utilityWindow
     title = "Mitra live cards"
-    hosting = NSHostingView(
+    hosting = FirstClickHostingView(
       rootView: LiveCards(
         model: model,
         open: { NSWorkspace.shared.open($0) },
@@ -75,13 +73,6 @@ final class WidgetPanel: NSPanel {
   @discardableResult
   func update(_ widget: LiveWidget) -> Bool {
     let finished = model.list.update(widget)
-    if finished {
-      model.justFinished = widget.id
-      Task { [weak self] in
-        try? await Task.sleep(for: .seconds(2.4))
-        if self?.model.justFinished == widget.id { self?.model.justFinished = nil }
-      }
-    }
     refit()
     return finished
   }
@@ -140,6 +131,7 @@ extension WidgetPanel: VoiceMovable {
 // ---- the cards ----
 
 struct LiveCards: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let model: LiveWidgetsModel
   let open: (URL) -> Void
   let close: (String) -> Void
@@ -147,14 +139,14 @@ struct LiveCards: View {
   var body: some View {
     VStack(spacing: 10) {
       ForEach(model.list.widgets) { widget in
-        LiveCard(widget: widget, glowing: model.justFinished == widget.id, open: open, close: { close(widget.id) })
-          .transition(.move(edge: .top).combined(with: .opacity))
+        LiveCard(widget: widget, open: open, close: { close(widget.id) })
+          .transition(reduceMotion ? .identity : .opacity)
       }
     }
     .padding(10)  // room for the shadows
     .frame(width: liveCardWidth(model.size), alignment: .top)
     .fixedSize(horizontal: false, vertical: true)
-    .animation(.spring(response: 0.4, dampingFraction: 0.85), value: model.list.widgets)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: model.list.widgets.map(\.id))
   }
 }
 
@@ -214,20 +206,61 @@ private struct StateMark: View {
         .font(.system(size: size * 0.86, weight: .semibold))
         .foregroundStyle(state.tint)
         .frame(width: size, height: size)
-        .contentTransition(.symbolEffect(.replace))
+        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
     }
   }
 }
 
 private struct LiveCard: View {
   let widget: LiveWidget
-  let glowing: Bool
   let open: (URL) -> Void
   let close: () -> Void
 
-  @State private var hovering = false
+  @State private var controls = false
+  @State private var hide: Task<Void, Never>?
+  @AppStorage(CardToolbarLayout.key) private var layout = CardToolbarLayout.side.rawValue
+  @AppStorage(CardToolbarLayout.autoHideKey) private var autoHide = true
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
   var body: some View {
+    let side = layout == CardToolbarLayout.side.rawValue
+    let visible = !autoHide || controls || voiceOver || CardToolbar.accessible
+    Group {
+      if let link = widget.link {
+        Button { open(link) } label: { content }
+          .buttonStyle(.plain)
+          .help("Open build on GitHub")
+      } else {
+        content
+      }
+    }
+    .overlay(alignment: side ? .topTrailing : .topLeading) {
+      if visible {
+        Button(action: close) {
+          Image(systemName: "xmark").font(.system(size: 12, weight: .medium))
+            .frame(width: 28, height: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Close build")
+        .accessibilityLabel("Close \(widget.title)")
+        .padding(5)
+      }
+    }
+    .onHover { inside in
+      hide?.cancel()
+      if inside {
+        controls = true
+      } else {
+        hide = Task {
+          do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+          controls = false
+        }
+      }
+    }
+    .onDisappear { hide?.cancel() }
+  }
+
+  private var content: some View {
     HStack(alignment: .top, spacing: 12) {
       StateMark(state: widget.state, size: 22)
       VStack(alignment: .leading, spacing: 3) {
@@ -275,32 +308,12 @@ private struct LiveCard: View {
         }
       }
     }
+    .padding(layout == CardToolbarLayout.side.rawValue ? .trailing : .leading, 22)
     .padding(14)
     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    .overlay {
-      RoundedRectangle(cornerRadius: 18, style: .continuous)
-        .strokeBorder(widget.state.isFinished ? widget.state.tint.opacity(glowing ? 0.9 : 0.35) : .white.opacity(0.12), lineWidth: 1)
-    }
     .shadow(color: .black.opacity(0.16), radius: 7, y: 3)
-    .overlay(alignment: .topLeading) {
-      if hovering {
-        Button(action: close) {
-          Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
-            .frame(width: 18, height: 18)
-            .background(.thickMaterial, in: Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Close")
-        .offset(x: -6, y: -6)
-        .transition(.opacity)
-      }
-    }
     .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    .onTapGesture { if let link = widget.link { open(link) } }
-    .onHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside } }
-    .animation(.easeInOut(duration: 0.6), value: glowing)
     .accessibilityElement(children: .combine)
     .accessibilityLabel("\(widget.title), build \(widget.state.words)")
-    .accessibilityAddTraits(widget.link == nil ? [] : .isLink)
   }
 }

@@ -67,7 +67,7 @@ struct SettingsView: View {
       .padding(.horizontal, 20).padding(.top, 19).padding(.bottom, 24)
       ScrollView {
         VStack(alignment: .leading, spacing: 2) {
-          ForEach(Array(SettingsPane.allCases.enumerated()), id: \.element) { index, item in
+          ForEach(SettingsPane.allCases) { item in
             Button { selection.wrappedValue = item } label: {
               HStack(spacing: 10) {
                 Image(systemName: item.symbol)
@@ -83,9 +83,9 @@ struct SettingsView: View {
             }
             .buttonStyle(SettingsSidebarStyle(selected: model.pane == item, highContrast: contrast == .increased))
             .padding(.top, item == .accounts ? 12 : 0)
-            .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+            .keyboardShortcut(KeyEquivalent(item.shortcut), modifiers: .command)
             .accessibilityAddTraits(model.pane == item ? .isSelected : [])
-            .help("Open " + item.title + "  ⌘" + String(index + 1))
+            .help("Open " + item.title + "  ⌘" + String(item.shortcut))
           }
         }.padding(.horizontal, 11)
       }.scrollBounceBehavior(.basedOnSize)
@@ -119,6 +119,7 @@ struct SettingsView: View {
 
   @ViewBuilder private var pane: some View {
     switch model.pane {
+    case .cards: CardsPane(store: model.store)
     case .general: GeneralPane(model: model)
     case .voice: VoicePane(model: model)
     case .screen: ScreenPane(model: model)

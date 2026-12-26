@@ -2315,3 +2315,39 @@ it("shows the language card without a chat completion or tool call",async()=>{
   expect(t.modelCalls).toHaveLength(0);
   expect(t.sent.some(v=>v.type==="turn.drawing" && v.code.includes("LanguageSample("))).toBe(true);
 });
+
+describe("unit conversion before chat", () => {
+  it.each(["voice", "typed"])("draws and speaks the same value without a screen wait or model call for %s", async mode => {
+    const t = setup();
+    t.script.modelService = "Sarvam";
+    const prompt = "Can you convert thirty two degrees Fahrenheit to Celsius?";
+    if (mode === "typed") await t.runner.reply("c", prompt);
+    else {
+      t.script.transcript = async () => prompt;
+      t.runner.start("c");
+      await t.runner.end("c");
+    }
+    expect(t.modelCalls).toHaveLength(0);
+    expect(t.logs).not.toContain("screen");
+    expect(t.order()).toEqual(["transcribed", "drawing 0", "drawing 0", "speech 0", "speechEnd 0", "done"]);
+    expect(t.sent[1]).toMatchObject({code: "root = Stack([converter])"});
+    expect(t.sent[2]).toMatchObject({code: 'converter = Conversion("32", "f", "c")'});
+    expect(t.voiceCalls[0]!.text).toBe("32 degrees Fahrenheit is 0 degrees Celsius.");
+  });
+  it.each(["Convert 1 gallon to litres", "Convert 3 kg to miles", "Convert 1 mile to km in Hindi"])(
+    "leaves mixed and ambiguous requests to the usual answer path: %s", async prompt => {
+      const t = setup();
+      t.script.modelService = "Sarvam";
+      await t.converse("c", prompt, "Okay.");
+      expect(t.modelCalls).toHaveLength(1);
+    });
+});
+
+it("draws both time zones in one answer before speech without a model call", async () => {
+  const t = setup();
+  t.script.modelService = "Sarvam";
+  await t.runner.reply("c", "Compare the time in Mumbai and London");
+  expect(t.modelCalls).toHaveLength(0);
+  expect(t.sent[2]).toMatchObject({ code: expect.stringMatching(/^clock = WorldClock\(.*Mumbai.*London/) });
+  expect(t.voiceCalls[0]?.text).toMatch(/Mumbai.*London/);
+});

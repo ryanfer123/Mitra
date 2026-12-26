@@ -1,7 +1,7 @@
 // icons.ts: the small pictures on the cards (weather, walking person, car, play mark, map pin).
 // Fits in: src/cards.ts calls these to put an icon in a card. Every icon is drawn here, in code,
 // as an inline SVG built with createElementNS (no image files, no emoji, nothing to download).
-// Style: round line ends and joins and slightly wobbly curves, so they look friendly and hand-drawn.
+// Style: align strokes to the small display grid and use consistent line ends and joins.
 // Colours come from CSS classes in style.css (fv-i-sun, fv-i-cloud, ...), so they follow light/dark mode.
 
 const NS = "http://www.w3.org/2000/svg";
@@ -117,7 +117,7 @@ export function carIcon(size = 17): SVGSVGElement {
 
 /** The play mark of a video thumbnail: a rounded triangle. The circle behind it is drawn by CSS. */
 export function playIcon(size = 14): SVGSVGElement {
-  return icon(16, size, "fv-i-play", [["path", { d: "M5.6 3.6v8.8c0 .5.5.8.9.5l6.9-4.4a.6.6 0 0 0 0-1L6.5 3.1a.6.6 0 0 0-.9.5z" }]]);
+  return icon(16, size, "fv-i-play", [["path", { d: "M4 3a1 1 0 0 1 1.5-.87l8.5 5a1 1 0 0 1 0 1.74l-8.5 5A1 1 0 0 1 4 13Z" }]]);
 }
 
 /** A map pin, shown on the grey map until its picture arrives and beside "Open in Google Maps". */
@@ -164,24 +164,16 @@ export function labelIcon(): SVGSVGElement {
   ]);
 }
 
-// Study tools share a compact 16 point grid, including the connecting arrows.
-const STUDY = {
-  translation: [
-    "M1 3.5h8M5 1.5v2M7.5 3.5c-.5 3-2.6 5.6-6 7M2.8 6.2c1 1.6 2.3 2.8 4.2 3.6",
-    "m8 14.5 3.5-8 3.5 8M9.2 12h4.6",
-  ],
-  steps: [
-    "M1 14h4v-4h4V6h4V2h2",
-    "M1.5 7 6 2.5M2.5 2.5H6V6",
-  ],
-  quiz: [
-    "M5.5 12.5 2 15v-3.8a3.5 3.5 0 0 1-1-2.5V5a3.5 3.5 0 0 1 3.5-3.5h7A3.5 3.5 0 0 1 15 5v4a3.5 3.5 0 0 1-3.5 3.5Z",
-    "M6.4 5.3a1.7 1.7 0 1 1 2.5 1.5c-.6.3-.9.6-.9 1.2M8 10v.1",
-  ],
+// Panel actions share a compact 16 point grid.
+const ACTIONS = {
+  plus: ["M3 8h10M8 3v10"],
+  minus: ["M3 8h10"],
+  chevron: ["m6 3.5 4.5 4.5L6 12.5"],
+  previous: ["m10 3.5-4.5 4.5 4.5 4.5"],
   arrow: ["M2 8h11.5M8.5 3l5 5-5 5"],
   check: ["m2.3 8.1 3.9 4 7.5-8.2"],
 } as const;
 
-export function studyIcon(name: keyof typeof STUDY, size = 16): SVGSVGElement {
-  return icon(16, size, "fv-i-study", STUDY[name].map((d): Part => ["path", { d }]));
+export function actionIcon(name: keyof typeof ACTIONS, size = 16): SVGSVGElement {
+  return icon(16, size, "fv-i-action", ACTIONS[name].map((d): Part => ["path", { d }]));
 }

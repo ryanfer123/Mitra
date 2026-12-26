@@ -80,6 +80,7 @@ final class NotchPanel: NSPanel {
       _ = controller.waitingRobot
       _ = controller.busyRobots
       _ = controller.canClear
+      _ = controller.dictating
       _ = controller.stage
       _ = controller.walk
     } onChange: { [weak self] in
@@ -90,6 +91,14 @@ final class NotchPanel: NSPanel {
 
   private func refresh() {
     hiding?.cancel()
+    if controller.dictating {
+      controller.islandOpened(true)
+      clearPill.hide()
+      walkPill.hide()
+      layout.isShowing = false
+      orderOut(nil)
+      return
+    }
     let quiet = controller.islandState == .idle && controller.message == nil && controller.waitingRobot == nil
     let open = !quiet || !controller.busyRobots.isEmpty
     controller.islandOpened(open)

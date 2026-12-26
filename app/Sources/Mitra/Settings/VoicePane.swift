@@ -19,6 +19,21 @@ struct VoicePane: View {
 
   var body: some View {
     Form {
+      if filter.isEmpty {
+        Section {
+          Toggle("Dictate into other apps", isOn: Bindable(model.store).dictateAtCursor)
+            .disabled(model.store.keys.sarvam == nil && !model.store.dictateAtCursor)
+          if model.store.shortcutUnavailable {
+            Text("Shift, Option and Space are in use by another app.").foregroundStyle(.secondary)
+          }
+        } footer: {
+          if model.store.keys.sarvam == nil {
+            Text("Connect Sarvam in Accounts to use dictation.")
+          } else {
+            Text("Hold Shift, Option and Space to record. Release to send audio to Sarvam and review the draft.")
+          }
+        }
+      }
       Section {
         HStack(spacing: 14) {
           Text(model.voice.fullName)

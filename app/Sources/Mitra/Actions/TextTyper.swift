@@ -71,7 +71,7 @@ final class TextTyper {
     }
     let target = AXUIElementCreateApplication(app.processIdentifier)
     guard let now: AXUIElement = attribute(target, kAXFocusedUIElementAttribute) else { return false }
-    return CFEqual(now, element)
+    return CFEqual(now, element) && !isPassword(now)
   }
 
   var bundleID: String? { app?.bundleIdentifier }

@@ -126,6 +126,31 @@ Choose **More → Earth and Moon**. Drag to rotate, scroll to zoom and choose **
 
 Double-click a handle to arrange related visuals, or use the split rectangle to snap one window. Toggle the label icon for an unobstructed model. Drag a visual by its handle. Resize it from the lower-right corner or use the diagonal arrows to fit it again. In a direct Sarvam session, select the pencil and circle a part. An orange outline confirms the selection. Ask **“Make this green.”** The assistant receives the selected part reference. Unmatched ink stays on the widget.
 
+## Dictate into another app in the source build
+
+Connect a direct Sarvam account in **Settings → Accounts** and enable **Dictate into other apps** under **Voice**. The public 0.5.1 installer doesn’t include this feature.
+
+1. Click a text field and hold **Shift + Option + Space** while speaking. Keep each draft under 29 seconds. Press **Esc** or click **Cancel** to discard the recording.
+2. Release the keys to send the recording to [Sarvam Dictate](https://docs.sarvam.ai/api-reference/dictate/clip). Mitra chooses a formatting rule for email, chat, notes or plain text. The request contains audio and formatting instructions. It excludes the app name, screenshots, clipboard and document text.
+3. Review the draft at the notch. Choose **Insert**, **Copy** or **Discard**. Insertion requires Accessibility access and the original field to remain focused. Terminals and unsupported fields offer Copy. Mitra never presses Return.
+
+<p align="center">
+  <img src="docs/images/mitra-draft.png" width="490" alt="Reviewing a dictated message before inserting it in Notes">
+</p>
+
+## Card controls in the source build
+
+The source build adds **Settings → Cards**. Move the pointer to the right edge of a card to show its tools. Choose **Top** or **Compact** to show them at the top instead. Switch off **Automatically hide the toolbar** to keep the tools visible. Select the pencil with a stroke to annotate a part, then the eraser to clear it.
+
+<p align="center">
+  <img src="docs/images/mitra-cards.png" width="540" alt="Card settings showing Top, Compact and Side positions with automatic hiding enabled">
+</p>
+
+Try these questions in a direct Sarvam session. Mitra calculates the values locally and shows the card before the spoken answer.
+
+- **“Compare times in Mumbai, London and New York.”** Move the slider in 15-minute steps to plan a call. Choose **Now** to return to local time.
+- **“Convert 32 degrees Celsius to Fahrenheit.”** Edit the number, change units or swap them. The converter supports 23 units across temperature, distance, mass and volume.
+
 ## Things to try
 
 | Ask Mitra | What happens | Requires |
@@ -185,9 +210,9 @@ If macOS shows Mitra enabled but Capture Text fails, choose **Settings → Scree
 
 [![Watch the Mitra demo showing a Mumbai itinerary with a map and two day cards](site/poster.jpg)](https://mitra-mac.vercel.app/#demo)
 
-[Watch the 59-second walkthrough](https://mitra-mac.vercel.app/#demo) · [Open the MP4](https://mitra-mac.vercel.app/mitra.mp4)
+[Watch the 70-second walkthrough](https://mitra-mac.vercel.app/#demo) or [download the video](https://mitra-mac.vercel.app/mitra.mp4)
 
-Plan two days in Mumbai, explore the forecast, change the oxygen atom in a water molecule and hear a Moon orbit lesson in Hindi. This edited demo uses Mitra’s renderer, staged desktop scenes, a schematic map and sample weather. Its timings do not measure response latency.
+Plan two days in Mumbai, explore the forecast, change the oxygen atom in a water molecule and hear a Moon orbit lesson in Hindi. The edited demo combines a Higgsfield opening, questions voiced with Sound, Mitra’s Sarvam replies and staged desktop examples. It previews the new toolbar with sample weather. The timing reflects the edit.
 
 ## Development
 

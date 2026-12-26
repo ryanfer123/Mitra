@@ -26,6 +26,19 @@ final class LocalCommands: NSObject, ObservableObject {
     private var presenting = false
     private var hindi = false
     private var shortcut: EventHotKeyRef?
+    private var dictationKey: EventHotKeyRef?
+    var onDictation: (Bool) -> Void = { _ in }
+
+    func enableDictationShortcut(_ enable: Bool) -> Bool {
+        if !enable, let key = dictationKey {
+            UnregisterEventHotKey(key)
+            dictationKey = nil
+        }
+        guard enable, dictationKey == nil else { return true }
+        let id = EventHotKeyID(signature: 0x4d495452, id: 2)
+        return RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey | shiftKey), id,
+                                   GetApplicationEventTarget(), 0, &dictationKey) == noErr
+    }
     private var localShortcut: Any?
     private weak var dock: DockPanel?
     var indicate: (AgentState) -> Void = { _ in }
@@ -130,13 +143,24 @@ final class LocalCommands: NSObject, ObservableObject {
                 self.scene.lessonCaption("", hindi: self.hindi)
             }
         }
-        var event = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
-            guard let context else { return noErr }
+        var events = [kEventHotKeyPressed, kEventHotKeyReleased].map {
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
+        }
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+            var key = EventHotKeyID()
+            guard let context, let event,
+                  GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                    nil, MemoryLayout<EventHotKeyID>.size, nil, &key) == noErr,
+                  key.signature == 0x4d495452 else { return OSStatus(eventNotHandledErr) }
             let owner = Unmanaged<LocalCommands>.fromOpaque(context).takeUnretainedValue()
-            Task { @MainActor in owner.openFromKeyboard() }
+            let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+            let id = key.id
+            Task { @MainActor in
+                if id == 2 { owner.onDictation(pressed) }
+                else if id == 1 && pressed { owner.openFromKeyboard() }
+            }
             return noErr
-        }, 1, &event, Unmanaged.passUnretained(self).toOpaque(), nil)
+        }, 2, &events, Unmanaged.passUnretained(self).toOpaque(), nil)
         let id = EventHotKeyID(signature: 0x4d495452, id: 1)
         if RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey), id,
                                GetApplicationEventTarget(), 0, &shortcut) != noErr {

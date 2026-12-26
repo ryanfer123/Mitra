@@ -1,3 +1,5 @@
+import { actionIcon } from "./icons.ts";
+
 // Keep the renderer's row order intact. Voice and pen references depend on it.
 function valueOf(node: Element, selector: string) {
   return node.querySelector(selector)?.textContent?.trim() ?? "";
@@ -156,9 +158,11 @@ export function enhanceAnswers(stage: HTMLElement) {
   }
   for (const tab of stage.querySelectorAll<HTMLButtonElement>(".oui3-tab")) {
     tab.onkeydown = event => {
-      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          !["ArrowRight","ArrowLeft","Home","End"].includes(event.key)) return;
       const buttons = [...tab.parentElement!.querySelectorAll<HTMLButtonElement>(".oui3-tab")];
-      const next = buttons[(buttons.indexOf(tab) + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length];
+      const next = event.key === "Home" ? buttons[0] : event.key === "End" ? buttons.at(-1) :
+        buttons[(buttons.indexOf(tab) + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length];
       event.preventDefault();
       next?.focus();
       next?.click();
@@ -191,16 +195,25 @@ function diagramReader(paper: HTMLElement) {
     const button = document.createElement("button");
     button.type = "button";
     button.setAttribute("aria-label",dir > 0 ? "Next label" : "Previous label");
-    button.textContent = dir > 0 ? "→" : "←";
+    button.title = button.getAttribute("aria-label")!;
+    button.append(actionIcon(dir > 0 ? "chevron" : "previous"));
     button.onclick = () => show(index + dir);
     if (nodes.length > 1) bar.append(button);
   }
   nodes.forEach((block,i) => {
     block.tabIndex = 0;
+    block.setAttribute("role","button");
     block.onclick = () => { block.focus(); show(i); };
     block.onfocus = () => show(i);
     block.onkeydown = e => {
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      if (e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        show(i);
+      } else if (e.key === "Home" || e.key === "End") {
+        e.preventDefault();
+        nodes[e.key === "Home" ? 0 : nodes.length - 1]!.focus();
+      } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
         show(i + (e.key === "ArrowRight" ? 1 : -1));
         nodes[index]!.focus();

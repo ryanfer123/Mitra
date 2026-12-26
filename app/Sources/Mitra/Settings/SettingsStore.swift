@@ -120,6 +120,23 @@ final class SettingsStore {
 
   private(set) var keys: ApiKeys
 
+  @ObservationIgnored var onDictationChanged: () -> Void = {}
+  var shortcutUnavailable = false
+  var dictateAtCursor: Bool {
+    didSet {
+      guard !isSample, oldValue != dictateAtCursor else { return }
+      defaults.set(dictateAtCursor, forKey: "MitraDictateAtCursor")
+      onDictationChanged()
+    }
+  }
+
+  var cardToolbar: CardToolbarLayout {
+    didSet { if !isSample && oldValue != cardToolbar { cardToolbar.save(to: defaults) } }
+  }
+  var autoHideToolbar: Bool {
+    didSet { if !isSample && oldValue != autoHideToolbar { CardToolbarLayout.setAutoHide(autoHideToolbar, in: defaults) } }
+  }
+
   var model: String {
     didSet { save(model, as: "model", if: model != oldValue) }
   }
@@ -154,6 +171,9 @@ final class SettingsStore {
   /// sampleKeys: only for the snapshot pictures (Snapshots.swift), with preferences of their own.
   init(defaults: UserDefaults = .standard, sampleKeys: ApiKeys? = nil) {
     self.defaults = defaults
+    dictateAtCursor = defaults.bool(forKey: "MitraDictateAtCursor")
+    cardToolbar = CardToolbarLayout.read(from: defaults)
+    autoHideToolbar = CardToolbarLayout.shouldHide(in: defaults)
     isSample = sampleKeys != nil
     keys = sampleKeys ?? KeychainStore.load()
     model = ModelChoice.with(id: defaults.string(forKey: "model") ?? "").id

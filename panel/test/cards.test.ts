@@ -610,3 +610,151 @@ it("navigates forecast days without following a link or toggling the selected da
   expect(document.activeElement).toBe(days[0]);
   expect(posted).toEqual([]);
 });
+
+describe("editable unit conversions", () => {
+  const program = 'root = Stack([converter])\nconverter = Conversion("32", "f", "c")';
+  function fields() {
+    draw(program);
+    const [source, target] = stage.querySelectorAll<HTMLInputElement>(".conversion input");
+    const [from, to] = stage.querySelectorAll<HTMLSelectElement>(".conversion select");
+    const swap = stage.querySelector<HTMLButtonElement>(".conversion button")!;
+    return { source: source!, target: target!, from: from!, to: to!, swap };
+  }
+  function type(input: HTMLInputElement, value: string) {
+    input.value = value;
+    input.dispatchEvent(new Event("input"));
+  }
+  it("mounts accessible controls with only compatible units", () => {
+    const { source, target, from, to, swap } = fields();
+    expect(source.value).toBe("32");
+    expect(target.value).toBe("0");
+    expect([...from.options].map(o => o.value)).toEqual(["c", "f", "k"]);
+    for (const element of [source, target, from, to, swap]) expect(element.getAttribute("aria-label")).toBeTruthy();
+  });
+  it.each([["-40", "-40"], ["212", "100"], ["-459.67", "-273.15"], ["98.6","37"], ["−4", "-20"]])(
+    "updates the paired result when typing %s", (input, result) => {
+      const {source, target} = fields();
+      type(source, input);
+      expect(target.value).toBe(result);
+    });
+  it("can edit in reverse, and does not overwrite edits after the speech ends", () => {
+    const {source, target} = fields();
+    type(target, "22.5");
+    expect(source.value).toBe("72.5");
+    draw(program);
+    expect(target.value).toBe("22.5");
+  });
+  it("swaps units while keeping the edited amount", () => {
+    const {source, target, from, to, swap} = fields();
+    swap.click();
+    expect([source.value, from.value, target.value, to.value]).toEqual(["32", "c", "89.6", "f"]);
+    to.value = "c";
+    to.dispatchEvent(new Event("change"));
+    expect([from.value, to.value]).toEqual(["f", "c"]);
+  });
+  it.each(["", "3/4", "1e400", "-500", "0x10"])("clears the result and accepts a correction after %s", input => {
+    const {source, target} = fields();
+    type(source, input);
+    expect(target.value).toBe("");
+    expect(source.getAttribute("aria-invalid")).toBe(String(input !== ""));
+    type(source, "212");
+    expect(target.value).toBe("100");
+    expect(source.getAttribute("aria-invalid")).toBe("false");
+  });
+  it.each(["-", "+", ".", "1e", "2e-"])("waits for a complete number while editing %s", input => {
+    const {source, target} = fields();
+    source.focus();
+    type(source, input);
+    expect(source.getAttribute("aria-invalid")).toBe("false");
+    expect(target.value).toBe("");
+    expect(stage.querySelector(".conversion-status")!.textContent).toBe("");
+    source.blur();
+    expect(source.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(source.getAttribute("aria-describedby")!)?.textContent).toMatch(/Enter a number/);
+  });
+  it("validates and selects on Return, then clears a unit-specific error when corrected", () => {
+    const {source, target} = fields();
+    type(source, "-460");
+    source.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true}));
+    expect(source.selectionStart).toBe(0);
+    expect(source.selectionEnd).toBe(source.value.length);
+    expect(stage.querySelector(".conversion-status")?.textContent).toContain("−459.67 °F");
+    type(target, "-274");
+    expect(source.hasAttribute("aria-describedby")).toBe(false);
+    expect(stage.querySelector(".conversion-status")?.textContent).toContain("−273.15 °C");
+    type(target, "10");
+    expect(target.hasAttribute("aria-describedby")).toBe(false);
+    expect(source.value).toBe("50");
+  });
+  it("rejects invalid units coming from a model", () => {
+    draw(program.replace('"f"', '"constructor"'));
+    expect(stage.querySelector(".conversion")?.textContent).toContain("compatible units");
+    expect(stage.querySelector(".conversion input")).toBeNull();
+  });
+});
+
+describe("World clock",()=>{
+  it.each([
+    ["-48", "−12:00", "12 hours earlier"],
+    ["-5", "−1:15", "1 hour 15 minutes earlier"],
+    ["-1", "−0:15", "15 minutes earlier"],
+    ["0", "0:00", "Now"],
+    ["1", "+0:15", "15 minutes later"],
+    ["4", "+1:00", "1 hour later"],
+    ["47", "+11:45", "11 hours 45 minutes later"],
+    ["48", "+12:00", "12 hours later"],
+  ])("shows a signed time offset at step %s", (step, short, spoken) => {
+    draw('root = Stack([a])\na = WorldClock([{city:"Mumbai",zone:"Asia/Kolkata"}])');
+    const slider = stage.querySelector<HTMLInputElement>(".clock-offset")!;
+    slider.value = step;
+    slider.dispatchEvent(new Event("input"));
+    expect(stage.querySelector(".clock-delta")?.textContent).toBe(short);
+    expect(slider.getAttribute("aria-valuetext")).toContain(spoken + ", Mumbai");
+  });
+  it("uses Hindi labels when Hindi is the preferred language", () => {
+    const locale = vi.spyOn(navigator, "language", "get").mockReturnValue("hi-IN");
+    try {
+      draw('root = Stack([a])\na = WorldClock([{city:"Mumbai",zone:"Asia/Kolkata"}])');
+      const slider = stage.querySelector<HTMLInputElement>(".clock-offset")!;
+      slider.value = "5";
+      slider.dispatchEvent(new Event("input"));
+      expect(slider.getAttribute("aria-valuetext")).toContain("1 घंटा 15 मिनट बाद");
+      expect(stage.querySelector(".clock-now")?.textContent).toBe("अभी");
+    } finally { locale.mockRestore(); }
+  });
+  it("compares dates across midnight, resets to now and stops timers after disposal",()=>{
+    vi.useFakeTimers();
+    try{
+      vi.setSystemTime(new Date("2026-01-01T18:30:00Z"));
+      draw('root = Stack([a])\na = WorldClock([{city:"Mumbai",zone:"Asia/Kolkata"}, {city:"London",zone:"Europe/London"}])');
+      const slider=stage.querySelector<HTMLInputElement>(".clock-offset")!;
+      const reset=stage.querySelector<HTMLButtonElement>(".clock-now")!;
+      const times=()=>[...stage.querySelectorAll("time")].map(n=>n.textContent);
+      expect(times()).toEqual(["00:00","18:30"]);
+      slider.value="-1"; slider.dispatchEvent(new Event("input"));
+      expect(times()).toEqual(["23:45","18:15"]);
+      expect(reset.disabled).toBe(false);
+      vi.advanceTimersByTime(60100);
+      expect(times()).toEqual(["23:45","18:15"]);
+      reset.click();
+      expect(document.activeElement).toBe(slider);
+      expect(stage.querySelector(".clock-delta")?.textContent).toBe("0:00");
+      expect(stage.querySelector("time")?.dateTime).toBe(new Date().toISOString());
+      expect(times()).toEqual(["00:01","18:31"]);
+      expect(reset.disabled).toBe(true);
+      vi.advanceTimersByTime(60000);
+      expect(times()).toEqual(["00:02","18:32"]);
+      const before=vi.getTimerCount();
+      draw('root = Stack([b])\nb = Phrase("Water", "నీరు", "Telugu", "te-IN")');
+      // The renderer can keep an exiting node alive for its transition.
+      vi.advanceTimersByTime(60020);
+      expect(stage.querySelector(".world-clock")).toBeNull();
+      expect(vi.getTimerCount()).toBeLessThan(before);
+    } finally {vi.useRealTimers()}
+  });
+  it("rejects unknown time zones without disrupting other locations",()=>{
+    draw('root = Stack([a])\na = WorldClock([{city:"Missing",zone:"No/SuchCity"}, {city:"London",zone:"Europe/London"}])');
+    expect(stage.querySelectorAll("time")).toHaveLength(1);
+    expect(stage.textContent).not.toContain("Missing");
+  });
+});

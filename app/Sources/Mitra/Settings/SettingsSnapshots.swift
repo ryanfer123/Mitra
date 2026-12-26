@@ -43,6 +43,7 @@ enum SettingsSnapshots {
     refused[.openai] = .refused
     refused[.brave] = .unsure
     let basic = [
+      ("cards", model(keys, fine) { $0.showForSnapshot(pane: .cards) }),
       ("general", model(keys, fine) { $0.showForSnapshot(pane: .general) }),
       ("voice", model(keys, fine) {
         $0.showForSnapshot(pane: .voice)
@@ -82,6 +83,14 @@ enum SettingsSnapshots {
         $0.showForSnapshot(pane: pane)
         configure($0)
       }))
+    }
+    for layout in CardToolbarLayout.allCases {
+      for size in ["compact", "wide-contrast", "short"] {
+        add(.cards, layout.rawValue + "-" + size) {
+          $0.store.cardToolbar = layout
+          $0.store.autoHideToolbar = size != "short"
+        }
+      }
     }
     add(.general, "mic") { $0.permissions.showForSnapshot(microphone: false) }
     add(.general, "fast") { $0.store.model = "gpt-6-luna"; $0.store.fast = true }

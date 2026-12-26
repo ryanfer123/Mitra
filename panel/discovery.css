@@ -19,11 +19,6 @@ body :is(.fv-route-open,.fv-place .fv-open,.fv-news .fv-meta):after {
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 12L12 4M4 4H12V12' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
 }
 body .fv-card.fv-news .fv-meta:not([hidden]) {font-size:12px; font-weight:600; line-height:1.55}
-body .fv-card.fv-news .fv-meta:not([data-initial=""]):before {
-  content:attr(data-initial); display:inline-grid; place-items:center; margin-inline-end:7px;
-  width:22px; height:22px; font:700 15px/1 Georgia,serif; border-radius:50%;
-  background:var(--d-tint); color:var(--fv-accent);
-}
 body .fv-card.fv-news .fv-text {line-height:1.5}
 body .fv-card:is(.fv-news,.fv-video):first-child .fv-title {font-size:clamp(19px,4.5vw,22px);letter-spacing:-.023em}
 body .fv-card.fv-news.has-photo:first-child {flex-direction:column-reverse; align-items:stretch}
@@ -49,7 +44,6 @@ body .fv-card.fv-place .fv-trips {font-size:13px;gap:4px 12px; margin-top:1px}
 body .fv-card.fv-place .fv-trip {color:inherit}
 body .fv-card.fv-place .fv-trip svg {width:17px; height:17px;color:var(--fv-muted)}
 body .fv-card.fv-place .fv-open {margin-top:4px}
-body .fv-card.fv-place .fv-open svg {display:none}
 
 body .fv-card.fv-map {
   background:var(--fv-surface); aspect-ratio:auto; align-items:stretch; gap:0; cursor:default;
@@ -72,22 +66,20 @@ body .fv-route-zoom, body .fv-toggle-tips {
   background:var(--d-tint);color:var(--fv-accent);border-radius:8px;
 }
 body .fv-route-zoom {
-  position:absolute;right:10px;top:10px;width:33px;height:33px;display:none;
+  position:absolute;right:10px;top:10px;width:36px;height:36px;display:none;place-items:center;
   padding:0; background:var(--fv-surface);box-shadow:0 1px 5px #18233735;
   font-size:23px;line-height:1; font-weight:450;
 }
-body .fv-map.has-photo .fv-route-zoom {display:block}
+body .fv-map.has-photo .fv-route-zoom {display:grid;color:var(--fv-ink)}
 body .fv-map.has-photo.is-zoomed .fv-photo {transform:scale(2)}
-body .fv-toggle-tips:not([hidden]) {display:block; flex:none; padding:7px 9px}
+body .fv-toggle-tips:not([hidden]) {display:block; flex:none; padding:7px 5px;min-width:68px;background:none}
 @media (hover:hover) {
-  body :is(.fv-route-zoom,.fv-toggle-tips):hover {background:var(--fv-accent);color:var(--fv-surface)}
+  body .fv-map.has-photo .fv-route-zoom:hover {background:var(--fv-surface-hover)}
+  body .fv-toggle-tips:not([hidden]):hover {background:var(--fv-line-soft)}
 }
 body .fv-route:focus-visible {outline:2px solid var(--fv-accent);outline-offset:-3px;border-radius:15px}
 body :is(.fv-route-zoom,.fv-toggle-tips):focus-visible {outline:2px solid var(--fv-accent);outline-offset:2px}
 body .fv-tile.fv-trip-day .fv-day-words {flex:1; min-width:0; border:none;padding:0}
-body .fv-tile.fv-trip-day .fv-day-badge {
-  background:var(--d-tint); color:var(--fv-accent);padding:8px 5px;border-radius:10px;font-size:23px
-}
 body .fv-tile.fv-trip-day.is-compact .fv-stop-tip {display:none}
 body .fv-tile.fv-trip-day.is-compact .fv-stop-preview {width:58px;aspect-ratio:1.4}
 body .fv-tile.fv-trip-day .fv-stop-when {margin-bottom:2px;font-weight:600}
@@ -109,19 +101,12 @@ body .fv-tile.fv-trip-day .fv-stop[role=link]:focus-visible {outline-color:var(-
 @media(max-width:370px) {
   body .fv-tile.fv-trip-day .fv-day-head {gap:10px}
   body .fv-tile.fv-trip-day .fv-day-title {font-size:17px}
-  body .fv-tile.fv-trip-day .fv-day-badge {min-width:30px;font-size:20px}
   body .fv-tile.fv-trip-day .fv-stop-name {font-size:15px}
   body .fv-card.fv-video.has-photo:not(:first-child) .fv-play {width:24px;height:24px;left:6px;top:6px;margin:0}
   body .fv-card.fv-video.has-photo:not(:first-child) .fv-play svg {width:10px}
 }
 @media (prefers-reduced-motion:no-preference) {
   body .fv-map .fv-photo {transition:transform .24s ease-out}
-  body .fv-route-open:after, body .fv-open:after, body .fv-news .fv-meta:after,
-  body .fv-video .fv-play, body .fv-toggle-tips, body .fv-route-zoom {transition:transform .2s ease-out,background-color .16s ease}
-  body :is(.fv-route,.fv-news,.fv-place):is(:hover,:focus-visible) :is(.fv-route-open,.fv-open,.fv-meta):after {
-    transform:translate(2px,-2px)
-  }
-  body .fv-video:is(:hover,:focus-visible) .fv-play {transform:scale(1.1)}
   body .fv-trip-day:not(.is-compact) .fv-stop-tip {animation:fv-arrive .2s ease-out}
 }
 
@@ -135,9 +120,9 @@ body .fv-map ~ .fv-card.fv-place:not(.has-photo) .fv-open {
 }
 body .fv-map ~ .fv-card.fv-place:not(.has-photo) .fv-open:after {font-size:18px}
 
-/* A lead story has a masthead and a wider measure than the compact results below. */
+/* Give the lead headline more room without switching typefaces. */
 body .fv-card.fv-news:first-child .fv-title {
-  font: 600 clamp(21px,5.3vw,28px)/1.14 "Iowan Old Style", Georgia, serif;
+  font: 620 clamp(19px,5vw,24px)/1.24 var(--oui3-font-ui);
   letter-spacing:-.022em; text-wrap:balance;
 }
 body :is(.fv-card.fv-news,.fv-card.fv-place,.fv-card.fv-video,.fv-stop).has-photo .fv-photo {
@@ -148,14 +133,9 @@ body :is(.fv-card.fv-news,.fv-card.fv-place,.fv-card.fv-video,.fv-stop).has-phot
     outline-color:oklch(1 0 0/.1);
   }
 }
-/* Perforations distinguish a missing film thumbnail from an empty image slot. */
+/* Without a poster, keep the play target and runtime legible. */
 body .fv-card.fv-video:not(.has-photo) .fv-thumb {
   width:74px; background:#243754; box-shadow:inset 0 0 0 1px #ffffff28;
-}
-body .fv-card.fv-video:not(.has-photo) .fv-thumb:before {
-  content:"";position:absolute;inset:5px;
-  background:repeating-linear-gradient(#a5b8d487 0 4px, transparent 4px 9px) left/4px 100% no-repeat,
-    repeating-linear-gradient(#a5b8d487 0 4px, transparent 4px 9px) right/4px 100% no-repeat;
 }
 body .fv-card.fv-video:not(.has-photo) .fv-play {background:white}
 body .fv-card.fv-video:not(.has-photo) .fv-play svg {fill:#243754;stroke:#243754}
@@ -192,7 +172,7 @@ body .fv-card.fv-place .fv-title {font-size:17px}
   border:0;font:inherit;color:var(--fv-accent);background:none;padding:7px 2px;
   cursor:pointer;pointer-events:auto;border-radius:7px;
 }
-.fv-day-progress .fv-day-next {padding-inline:9px;background:var(--d-tint)}
+.fv-day-progress .fv-day-next {padding-inline:9px;background:var(--fv-ink);color:var(--fv-surface)}
 .fv-day-progress button:focus-visible {outline:2px solid var(--fv-accent);outline-offset:2px}
 body .fv-tile.fv-trip-day .fv-stop.is-visited .fv-stop-rail:after {border-inline-start:2px solid var(--fv-accent)}
 .fv-stop.is-visited .fv-stop-name:after {
@@ -205,14 +185,10 @@ body .fv-tile.fv-trip-day .fv-stop.is-visited .fv-stop-rail:after {border-inline
   .fv-day-progress .fv-day-next {padding-inline:6px}
 }
 @media (hover:hover) {
-  .fv-day-progress button:hover {background:var(--fv-accent);color:var(--fv-surface)}
+  .fv-day-progress button:hover {text-decoration:underline;text-underline-offset:3px}
 }
 @media (prefers-reduced-motion:no-preference) {
   .fv-day-track:before {transition:transform .25s ease-out}
   .fv-stop.is-visited .fv-stop-name:after {animation:fv-tick .2s ease-out}
   @keyframes fv-tick {from {opacity:0;transform:translateY(-4px) rotate(-45deg) scale(.4)}}
-  .fv-video.has-photo .fv-photo {transition:transform .25s ease-out}
-  @media (hover:hover) {
-    .fv-video.has-photo:hover .fv-photo {transform:scale(1.045)}
-  }
 }

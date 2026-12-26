@@ -12,6 +12,11 @@ enum Snapshots {
   static func render(to folder: URL) {
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let controller = AppController(settings: SettingsStore(defaults: UserDefaults(suiteName: "app.mitra.snapshots")!, sampleKeys: ApiKeys()))
+    let example = "Could we move the design review to Friday at 3?"
+    save(DraftView(phase: .review(example, "Notes", false)), "draft-review", in: folder)
+    save(DraftView(phase: .review("क्या हम शुक्रवार को मिल सकते हैं?", nil, true), width: 320), "draft-copy", in: folder)
+    saveNative(DraftView(phase: .review(String(repeating:example + " ",count: 12), "Mail", false)), "draft-long", in: folder)
+    save(DraftView(phase: .listening, width: 320), "draft-listening", in: folder)
     let layout = NotchLayout()
     layout.isShowing = true
     let notchSize = CGSize(width: layout.size.width + NotchPanel.sideRoom * 2, height: layout.size.height + NotchPanel.bottomRoom)

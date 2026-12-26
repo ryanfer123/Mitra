@@ -39,6 +39,8 @@
  */
 import { runAbility, toTool } from "./abilities/index.ts";
 import { ResultMemory } from "./abilities/results.ts";
+import { clockCard } from "./drawing/clock.ts";
+import { conversionCard } from "./drawing/conversion.ts";
 import { forecastRequest, forecastSpeech } from "./abilities/weather.ts";
 import { fillInCards } from "./abilities/show.ts";
 import type { Ability } from "./abilities/types.ts";
@@ -554,6 +556,22 @@ export class TurnRunner {
       await this.speakLines(turn, this.deps.tts(), guide());
       return { type: "turn.done", turnId: turn.id };
     }
+    // Keep explicit calculations independent of screen, model and earlier tool results.
+    // Leave ambiguous units, marked selections and contextual requests to the normal path.
+    if (!turn.card && !turn.walk && !turn.focus && !turn.screen?.textBox?.selected &&
+        !turn.screen?.images.some(image => image.markedAt !== undefined) && !responseLanguage(question, this.history)) {
+      const instant = conversionCard(question) ?? clockCard(question);
+      if (instant) {
+        turn.instantDrawing = true;
+        this.logTime(turn, "first_text");
+        for (const code of instant.lines) {
+          this.send(turn, { type: "turn.drawing", turnId: turn.id, line: 0, code });
+          this.drawing.add(turn.id, 0, code);
+        }
+        await this.speakLines(turn, this.deps.tts(), linesOf([instant.speech]));
+        return { type: "turn.done", turnId: turn.id };
+      }
+    }
     // A direct forecast needs neither a screenshot nor two chat completions to call
     // the tool and rediscover its card. Only use words from the current transcript.
     const forecast = forecastRequest(question);
@@ -587,7 +605,7 @@ export class TurnRunner {
       if (assist?.kind === "translation") this.logTime(turn, "mayura_phrase");
       if (assist?.kind === "language") this.logTime(turn, "language_id");
       if (!assist && sample) {
-        await this.speakLines(turn,voice,linesOf(["I couldn't identify that language. Try a longer phrase."]));
+        await this.speakLines(turn,voice,linesOf(["I couldn’t identify the language. Try again or use a longer phrase."]));
         return {type:"turn.done",turnId:turn.id};
       }
       if (!assist && phrase) {

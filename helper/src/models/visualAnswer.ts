@@ -67,7 +67,8 @@ export function createVisualAssist(access:()=>string|undefined, transport:typeof
       const response = await transport("https://api.sarvam.ai/"+(sample?"text-lid":request?"translate":"v2/systemone"), {
         method:"POST", headers:{"api-subscription-key":key,"content-type":"application/json"},
         redirect:"error", body:JSON.stringify(body),
-        signal:AbortSignal.any([signal,AbortSignal.timeout(request?4500:3500)]),
+        // This request IS the answer. Give cold connections more time than an optional layout hint.
+        signal:AbortSignal.any([signal,AbortSignal.timeout(sample?7500:request?4500:3500)]),
       });
       if (!response.ok) { record?.(service+"_http_"+response.status); await response.body?.cancel(); return; }
       const data:unknown = await response.json();

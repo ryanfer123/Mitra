@@ -1,0 +1,26 @@
+.world-clock {box-sizing:border-box;width:100%;container-type:inline-size;background:var(--fv-surface);color:var(--fv-ink);padding:16px;font:15px/1.35 -apple-system,system-ui,sans-serif;pointer-events:auto}
+.clock-row {display:flex;align-items:center;justify-content:space-between;gap:14px}
+.clock-row+.clock-row {margin-top:16px}
+.clock-location {min-width:0;overflow-wrap:anywhere}
+.clock-city {font-weight:550}
+.clock-date {color:var(--fv-muted);font-size:13px;margin-top:2px}
+.clock-value {font-size:clamp(22px,10cqi,36px);font-variant-numeric:tabular-nums;letter-spacing:-.025em;user-select:text;-webkit-user-select:text}
+.clock-controls {
+  display:grid; grid-template-columns: 6ch minmax(0,1fr) auto;
+  align-items:center; gap:10px; margin-top:14px;
+}
+.clock-delta {font: 550 14px/1.3 -apple-system, system-ui, sans-serif; font-variant-numeric:tabular-nums; white-space:nowrap}
+.clock-offset {margin:0; width:100%; min-width:0; cursor:ew-resize; border-radius:8px; accent-color:var(--fv-accent); height:34px}
+.clock-now {
+  background:none; border:0; color:var(--fv-accent); font:inherit; font-weight:550;
+  cursor:pointer; min-height:34px; min-width:40px; padding:0 4px; border-radius:6px;
+}
+.clock-now:disabled {cursor:default; color:var(--fv-muted)}
+.clock-controls :focus-visible {outline:2px solid var(--fv-accent); outline-offset:2px}
+@media (hover:hover) {
+  .clock-now:enabled:hover {background:color-mix(in srgb, var(--fv-accent) 9%, transparent)}
+}
+@container (width < 244px) {
+  .clock-controls {grid-template-columns:1fr auto; gap:0; margin-top:10px}
+  .clock-offset {grid-row:1; grid-column:1 / -1}
+}

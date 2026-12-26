@@ -31,6 +31,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   await build({ ...scriptOptions, entryPoints: [`${here}src/clip/page.ts`], outfile: `${here}dist/clip.js` });
   cpSync(`${here}index.html`, `${here}dist/index.html`);
   cpSync(`${here}discovery.css`, `${here}dist/discovery.css`);
+  cpSync(`${here}conversion.css`, `${here}dist/conversion.css`);
+  cpSync(`${here}clock.css`, `${here}dist/clock.css`);
   cpSync(`${here}study.css`, `${here}dist/study.css`);
   cpSync(`${here}style.css`, `${here}dist/style.css`);
   cpSync(`${here}clip.html`, `${here}dist/clip.html`);
