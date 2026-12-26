@@ -13,7 +13,7 @@
 // Also in this file: the photo store (a photo may arrive before or after its card) and
 // watchNewestCard(), which scrolls the newest card into view.
 
-import { forecastHours, hourChart } from "./weatherChart.ts";
+import { forecastHours, forecastKeys, hourChart } from "./weatherChart.ts";
 import { forecastArt } from "./landscape.ts";
 import { z } from "zod/v4";
 import { defineComponent, type Component } from "../vendor/threejs-lang.mjs";
@@ -520,6 +520,9 @@ export const Weather = card<WeatherParts>({
     const rain = el("div", "fv-w-rain", right);
     const showHours = hourChart(el("div", "wx-chart", root));
     const days = el("div", "fv-days", root);
+    days.setAttribute("role", "group");
+    days.setAttribute("aria-label", "Forecast days");
+    forecastKeys(days);
     el("div", "fv-credit", root, "Weather data by Open-Meteo.com");
     return { root, showHours, place, art, iconHost, signature:"", now, words, feels, range, rain, days };
   },
@@ -534,7 +537,7 @@ export const Weather = card<WeatherParts>({
       fog:"Fog", drizzle:"Drizzle", rain:"Rain", storm:"Storms", snow:"Snow",
     };
     let selected: HTMLButtonElement | null = null;
-    function display(data:Record<string,unknown>, button:HTMLButtonElement|null) {
+    function display(data:Record<string,unknown>, button:HTMLButtonElement|null, reset = false) {
       selected?.setAttribute("aria-pressed","false");
       selected = button;
       selected?.setAttribute("aria-pressed","true");
@@ -553,13 +556,13 @@ export const Weather = card<WeatherParts>({
       const temperatures = [!forecast && high!==null && "High "+degrees(high), num(data.low)!==null && "Low "+degrees(data.low)];
       setLine(inst.range, temperatures.filter(Boolean).join(" · "));
       const source = forecast ? data : days[0];
-      inst.showHours(source?.hours,unit,text(source?.day));
+      inst.showHours(source?.hours,unit,text(source?.day), reset);
       const rain = num(data.rain);
       setLine(inst.rain, rain!==null ? "Precip. "+Math.round(rain)+"%" : "");
     }
     inst.days.replaceChildren();
     const days = Array.isArray(p.days) ? p.days.slice(0, MAX_DAYS) : [];
-    display(p,null);
+    display(p,null,true);
     const range = days.flatMap(d => [num(d?.low),num(d?.high)]).filter((t): t is number => t !== null);
     const min = Math.min(...range), max = Math.max(...range);
     for (const d of days) {
@@ -568,7 +571,7 @@ export const Weather = card<WeatherParts>({
       const col = el("button", "fv-day", inst.days);
       col.type = "button";
       col.setAttribute("aria-pressed","false");
-      col.title = "Select to preview, select again for current conditions";
+      col.title = "Use ← and → to compare days. Select again for current conditions.";
       col.onclick = () => selected === col ? display(p,null) : display(day,col);
       el("span", "fv-day-name", col, text(day.day));
       col.append(weatherIcon(text(day.icon) || "cloud", 30));

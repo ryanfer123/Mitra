@@ -49,3 +49,38 @@ it("omits missing metrics and selects the next available series",()=>{
   expect(root.querySelectorAll("button[hidden]")).toHaveLength(2);
   expect(root.querySelector("button[aria-pressed=true]")?.textContent).toBe("Wind");
 });
+
+it("pins only intentional input and compares the same hour across days and metrics",()=>{
+  const {root,show,hours}=chart();
+  const slider=root.querySelector("input")!;
+  slider.value="0";
+  slider.dispatchEvent(new Event("input"));
+  expect(root.querySelector(".wx-unpin")).not.toBeNull();
+  root.querySelectorAll("button")[2]!.click();
+  show({...hours,wind:[11,12]},"C","Monday");
+  expect(root.querySelector(".wx-value")?.textContent).toBe("00:00 · 11 km/h");
+  root.querySelector<HTMLButtonElement>(".wx-unpin")!.click();
+  expect(root.querySelector(".wx-value")?.textContent).toBe("01:00 · 12 km/h");
+  expect(root.querySelector(".wx-unpin")).toBeNull();
+});
+
+it("keeps a pinned hour through missing data but clears it on a new forecast",()=>{
+  const {root,show,hours}=chart();
+  root.querySelector("input")!.click();
+  show(undefined,"C","Tuesday");
+  show({...hours,hour:0,temp:[4,null]},"C","Wednesday");
+  expect(root.querySelector(".wx-value")?.textContent).toBe("01:00 · No data");
+  show({...hours,hour:0},"C","Today",true);
+  expect(root.querySelector(".wx-unpin")).toBeNull();
+  expect(root.querySelector(".wx-value")?.textContent).toBe("00:00 · 4°C");
+});
+
+it("skips unavailable metrics when moving with arrow keys",()=>{
+  const {root,show,hours}=chart();
+  show({...hours,precip:[]},"C","Today");
+  const [temp,,wind]=root.querySelectorAll("button");
+  temp!.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));
+  expect(wind!.getAttribute("aria-pressed")).toBe("true");
+  wind!.dispatchEvent(new KeyboardEvent("keydown",{key:"Home",bubbles:true}));
+  expect(temp!.getAttribute("aria-pressed")).toBe("true");
+});

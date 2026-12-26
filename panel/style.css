@@ -862,12 +862,31 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 .wx-line {fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .wx-fill {fill:currentColor;opacity:.105}
 .wx-bar {fill:currentColor;opacity:.75;transform-origin:center bottom;transform-box:fill-box}
-.wx-value {position:absolute;top:0;transform:translateX(-50%);font-size:13px;font-weight:600;white-space:nowrap}
+.wx-value {
+  position:absolute;top:0;left:clamp(59px,var(--hour-position),100% - 59px);
+  transform:translateX(-50%);font-size:13px;font-weight:600;white-space:nowrap
+}
 .wx-hours {position:absolute;left:0;right:0;bottom:0;color:var(--fv-muted);font-size:11px;height:18px}
 .wx-hours span {position:absolute;transform:translateX(-50%)}
 .wx-hours span:first-child {left:0!important;transform:none}
 .wx-hours span:last-child {left:auto!important;right:0;transform:none}
 .wx-plot input[type=range] {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:crosshair}
+.wx-plot .wx-unpin {
+  position:absolute;top:-7px;right:0;min-height:27px;padding:3px 7px;
+  font:550 12px/1.25 system-ui,sans-serif;color:inherit;cursor:pointer;
+  background:var(--fv-line-soft);border:0;border-radius:7px;pointer-events:auto;
+}
+.wx-plot .wx-unpin.wx-at-start {left:0;right:auto}
+.wx-plot .wx-unpin:focus-visible {outline:2px solid currentColor;outline-offset:1px}
+@media(hover:hover){.wx-plot .wx-unpin:hover {background:var(--fv-line)}}
+@container (max-width:325px) {
+  .wx-plot:has(.wx-unpin) .wx-value {left:0;transform:none;font-size:12px}
+  .wx-plot .wx-unpin.wx-at-start {left:auto;right:0}
+}
+@container (max-width:230px) {
+  .wx-hours span:is(:nth-child(2),:nth-child(4)) {display:none}
+  .wx-plot .wx-unpin {font-size:11px;padding-inline:4px}
+}
 .fv-weather:has(.wx-chart:not([hidden])) .fv-days {
   display:grid;grid-auto-flow:column;
   grid-auto-columns:minmax(0,1fr);gap:2px;margin:0;padding:8px 0 0;border-bottom:none;

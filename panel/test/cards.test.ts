@@ -581,3 +581,20 @@ describe("Guided study",()=>{
     expect(stage.querySelector<HTMLElement>(".study-question")?.hidden).toBe(true);
   });
 });
+
+it("navigates forecast days without following a link or toggling the selected day on repeated End", () => {
+  const [card] = draw('root = Stack([w])\nw = Weather(1, "Pune", 19, 20, "Clear", "clear", 23, 10, 0, "C", [{day:"Today",high:23},{day:"Sat",high:25},{day:"Sun",high:28}])');
+  const days = card!.querySelectorAll<HTMLButtonElement>(".fv-day");
+  function press(index: number, key: string) {
+    days[index]!.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles:true}));
+  }
+  press(0,"ArrowRight");
+  expect(document.activeElement).toBe(days[1]);
+  expect(days[1]!.getAttribute("aria-pressed")).toBe("true");
+  press(1,"End");
+  press(2,"End");
+  expect(card!.querySelector(".fv-w-place")!.textContent).toBe("Pune · Sun");
+  press(2,"Home");
+  expect(document.activeElement).toBe(days[0]);
+  expect(posted).toEqual([]);
+});
