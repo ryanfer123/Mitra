@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#dfe7f6">
 <meta name="description" content="Meet Mitra, a voice assistant for macOS. Explore interactive 3D models, hear answers in your language and ask follow-up questions from any app.">
-<title>Mitra · A voice assistant for your Mac</title>
-<meta property="og:title" content="Mitra · A voice assistant for your Mac">
+<title>Mitra for Mac</title>
+<meta property="og:title" content="Mitra for Mac">
 <meta property="og:description" content="Plan a trip, change a 3D model and switch languages by voice on macOS.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mitra-mac.vercel.app/">
@@ -20,10 +20,8 @@
 </head>
 <body>
 <svg aria-hidden="true" height="0" width="0" style="position:absolute">
- <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3c0-1.2 1.2-2 2.5-1.2l14 8.8a1.7 1.7 0 0 1 0 2.8l-14 8.8C6.2 23 5 22.2 5 21z"/></symbol>
  <symbol id="apple" viewBox="0 0 24 24"><path fill="currentColor" d="M16.9.5c.1 1.5-.5 3-1.4 4.1-1 1.1-2.4 1.9-3.9 1.8-.2-1.4.5-3 1.4-4C14 1.3 15.5.6 16.9.5ZM21 8.2c-2 1.2-2.8 3-2.8 4.7 0 2.6 1.5 4.3 3.5 5.1-.4 1.3-1.2 2.7-2.1 3.9-1 1.3-2 2.3-3.6 2.1-1.3-.1-2.1-1-4.1-1-1.9 0-2.9 1-4.2 1-1.5 0-2.6-1.3-3.5-2.5C1.4 17.6.1 10.9 3.8 7.8c1-.9 2.4-1.4 3.9-1.4 1.6 0 3.1 1.1 4.2 1.1s3-1.4 5.1-1.2c1.5.1 3 .7 4 1.9Z"/></symbol>
- <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v19m-8-8 8 8 8-8" stroke-width="1.7" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
  <symbol id="stop" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor"/></symbol>
 </svg>
 <a class="skip" href="#demo">Skip to demo</a>
@@ -32,20 +30,20 @@
   <header class="wrap">
     <a class="brand" href="#overview"><img width="46" height="46" src="mark.svg" alt="">Mitra</a>
     <nav aria-label="Main" id="links">
-      <a href="#examples">Examples</a><a href="#demo">Demo</a><a href="#languages">Languages</a><a href="#tools">Mac tools</a><a href="#shortcuts">Shortcuts</a><a href="#faq">FAQ</a>
+      <a href="#examples">Examples</a><a href="#demo">Demo</a><a href="#languages">Languages</a><a href="#tools">Mac tools</a><a href="#shortcuts">Shortcuts</a><a href="#faq">Help</a>
     </nav>
-    <button class="pill get" data-download>Get Mitra <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+    <a class="get" href="https://github.com/ryanfer123/Mitra">GitHub</a>
     <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="links"><span></span><span></span></button>
   </header>
   <div class="wrap stage">
     <div class="pitch">
-      <h1 id="title">Ask out loud.<br><em>See the answer.</em></h1>
-      <p>Hold <strong>Control + Option</strong> to talk to Mitra on your Mac. Hear the answer and explore a map, chart or 3D model alongside your work.</p>
+      <h1 id="title">A voice assistant<br>for your Mac</h1>
+      <p>Hold <strong>Control + Option</strong> to ask Mitra a question. Hear the answer and explore a map, chart or 3D model without switching apps.</p>
       <div class="actions">
-        <button class="pill" data-download><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac</button>
-        <button class="pill watch" data-start="0"><svg aria-hidden="true"><use href="#play"/></svg>Watch demo <span>0:59</span></button>
+        <button class="pill" data-download>Download for Mac</button>
+        <button class="pill watch" data-start="0"><svg aria-hidden="true"><use href="#play"/></svg>Watch demo</button>
       </div>
-      <span class="requirements">Apple silicon · macOS 26 or later · v0.5.0</span>
+      <span class="requirements">Requires Apple silicon and macOS 26 or later.</span>
     </div>
     <div class="sample">
       <div class="display-lid">
@@ -57,7 +55,7 @@
           <svg viewBox="0 0 26 13" fill="none"><rect x="1" y="1" rx="3" width="21" height="11" stroke="currentColor"/><rect x="3" y="3" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="4.5" rx="1" width="2" height="4" fill="currentColor"/></svg>
           9:41 AM
         </div>
-        <div class="tray"><img src="launcher.png" alt="Mitra on macOS with its question field, microphone and local tools" fetchpriority="high"></div>
+        <div class="tray"><img src="launcher.png" alt="Mitra opens from the camera notch with a question field, microphone and local tools" fetchpriority="high"></div>
         <div class="sky" aria-hidden="true">
           <img class="planet" draggable="false" alt="" src="saturn.webp" width="840" height="420">
         </div>
@@ -73,12 +71,10 @@
       <audio id="voice" src="saturn.m4a" preload="none"></audio>
     </div>
   </div>
-  <a class="scroll" href="#examples" aria-label="Explore the example answers"><svg aria-hidden="true"><use href="#down"/></svg></a>
 </section>
 <section class="examples wrap" id="examples" aria-labelledby="examples-title">
   <div class="examples-text" data-reveal>
-    <h2 id="examples-title">Answers you <br>can explore.</h2>
-    <p>Try the forecast, or pick a question to see how Mitra answers it.</p>
+    <h2 id="examples-title">Example questions</h2>
     <select id="choose-example" aria-label="Example question" aria-controls="answer"></select>
     <div class="prompts" role="group" aria-label="Example questions">
       <button aria-pressed="true" aria-controls="answer" data-example="weather">What’s the weather in Mumbai?</button>
@@ -103,14 +99,14 @@
           <svg aria-hidden="true" viewBox="0 0 345 76" preserveAspectRatio="none">
             <path d="M0 10H345 M0 40H345 M0 70H345" stroke="#ffffff30" stroke-dasharray="3 4"/>
             <polygon fill="currentColor" opacity=".12"/>
-            <polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+            <polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="miter"/>
           </svg>
           <span class="marker" aria-hidden="true"></span>
           <input aria-label="Hour in Mumbai" type="range" min="0" max="23" value="16">
         </div>
         <div class="forecast-times" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
         <div class="forecast-days" role="group" aria-label="Forecast day"></div>
-        <small>Sample forecast · <a href="https://open-meteo.com/" class="inline">Open-Meteo</a></small>
+        <small>Sample forecast from <a href="https://open-meteo.com/" class="inline">Open-Meteo</a></small>
       </div>
       <img hidden data-shot="cycle" src="water-cycle.png" width="672" height="920" alt="A four-stage water cycle quiz with an illustrated landscape">
       <img hidden data-shot="rainbow" src="rainbow.png" width="672" height="962" loading="lazy" alt="Illustrated light rays reflecting inside a droplet">
@@ -124,8 +120,8 @@
 </section>
 <section class="tour wrap" id="demo" aria-labelledby="tour-title">
   <div class="intro" data-reveal>
-    <h2 id="tour-title">Mitra in 59 seconds.</h2>
-    <a href="mitra.mp4" download="Mitra-Hackathon-Demo.mp4">Download video <svg aria-hidden="true"><use href="#down"/></svg></a>
+    <h2 id="tour-title">Video demo</h2>
+    <a href="mitra.mp4" download="Mitra-Hackathon-Demo.mp4">Download video</a>
   </div>
   <div class="screen" data-reveal>
     <video inert playsinline controls preload="none" poster="poster.jpg" aria-label="Mitra desktop walkthrough">
@@ -134,7 +130,6 @@
     </video>
     <button class="cover" data-start="0" aria-label="Play the Mitra demo, 59 seconds">
       <img src="mumbai.webp" width="1672" height="941" loading="lazy" alt="">
-      <span class="cover-title" aria-hidden="true">“Plan two days in Mumbai.”</span>
       <span class="play"><svg aria-hidden="true"><use href="#play"/></svg></span>
       <span class="runtime">0:59</span>
     </button>
@@ -145,9 +140,8 @@
 <section id="languages" aria-labelledby="languages-title">
   <div class="listening wrap">
     <div data-reveal>
-      <h2 id="languages-title">Ask in English.<br><em>Hear it in Hindi.</em></h2>
-      <p>Practise a phrase before you need it. Ask Mitra for a translation, listen to the pronunciation, then hide the answer and try saying it yourself.</p>
-      <p class="credit">Voice samples from Sarvam AI</p>
+      <h2 id="languages-title">Hindi translation</h2>
+      <p>Listen to the phrase in English and Hindi. Hide the translation to practise saying it yourself.</p>
     </div>
     <div class="conversation" data-reveal>
       <button data-sample="q" aria-pressed="false">
@@ -167,21 +161,21 @@
 </section>
 <section id="tools" class="utilities wrap" aria-labelledby="tools-title">
   <div class="utilities-heading" data-reveal>
-    <h2 id="tools-title">Work with <em>your files.</em></h2>
+    <h2 id="tools-title">Mac tools</h2>
     <p>Scan a folder for large files, copy text from an image, or listen to your notes. These tools run locally on your Mac.</p>
   </div>
   <div class="tool-picker" role="group" aria-label="Preview a Mac tool">
     <button type="button" data-tool="folder" aria-pressed="true" aria-controls="tool-preview">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7V5a2 2 0 0 1 2-2h5l2.5 3H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7ZM2 9h20"/></svg>Scan folder
+      Scan folder
     </button>
     <button type="button" data-tool="capture" aria-pressed="false" aria-controls="tool-preview">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M7 9h10M7 12h10M7 15h6"/></svg>Capture text
+      Capture text
     </button>
     <button type="button" data-tool="clipboard" aria-pressed="false" aria-controls="tool-preview">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="5" rx="1.5"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 12h8m-8 4h5"/></svg>Read clipboard
+      Read clipboard
     </button>
     <button type="button" data-tool="image" aria-pressed="false" aria-controls="tool-preview">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="1.7"/><path d="m3 18 5-4 3 2 6-6 5 5"/></svg>Copied image
+      Copied image
     </button>
   </div>
   <div id="tool-preview" aria-live="polite" aria-atomic="true">
@@ -206,8 +200,7 @@
 </section>
 <section class="learn wrap" aria-label="Using Mitra">
   <div id="shortcuts" data-reveal>
-    <h2>A shortcut away.</h2>
-    <p>Bring up Mitra from any app on your Mac.</p>
+    <h2>Keyboard shortcuts</h2>
 
     <dl>
       <div><dt><kbd>⌃ Control</kbd><kbd>⌥ Option</kbd></dt><dd>Hold to talk or interrupt</dd></div>
@@ -216,7 +209,7 @@
     </dl>
   </div>
   <div id="faq" data-reveal>
-    <h2>FAQs</h2>
+    <h2>Common questions</h2>
 <details><summary>What can I ask Mitra?</summary><p>Try “Open Calculator” or “Explain rainbows in Tamil.” To plot your own numbers, press ⌥ Space and type “Chart sales: Jan 32, Feb 48, Mar 41”.</p></details>
 <details><summary>Can I use it offline?</summary><p>Yes. Explore built-in 3D lessons and a water cycle quiz, scan a folder, or read copied text aloud. With Apple Intelligence enabled, you can also ask questions on your Mac.</p></details>
 <details><summary>What does Sarvam power?</summary><p>Connect your own Sarvam account for live speech, multilingual answers and follow-up edits to visuals. Approved cloud accounts can ask text questions. The website plays recorded samples and never uses your microphone.</p></details>
@@ -228,17 +221,17 @@
 <footer>
   <div class="wrap">
     <div><a class="brand" href="#overview"><img src="mark.svg" width="46" height="46" alt="">Mitra</a><p>A voice assistant for Mac, powered by Sarvam AI.</p></div>
-    <div><a href="https://github.com/ryanfer123/Mitra">GitHub <svg aria-hidden="true"><use href="#arrow"/></svg></a><button class="pill" data-download><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac</button></div>
+    <div><a href="https://github.com/ryanfer123/Mitra">GitHub</a><button class="pill" data-download>Download for Mac</button></div>
   </div>
 </footer>
 <dialog id="access" aria-labelledby="download-title">
 <form method="dialog"><button class="close" aria-label="Close">×</button></form>
-<img width="80" height="80" src="mark.svg" alt=""><h2 id="download-title">Mitra for Mac</h2>
-<p>Version 0.5.0 for Apple silicon Macs with macOS 26 or later. Includes the updated launcher, study cards and Mac tools.</p>
+<h2 id="download-title">Mitra for Mac</h2>
+<p>Version 0.5.0 for Apple silicon Macs with macOS 26 or later.</p>
 <p>Open the disk image, drag Mitra into Applications, then launch it from there. Press ⌥ Space to get started.</p>
 <p class="note">This build is ad hoc signed. Apple hasn’t notarized it, so macOS may block it.</p>
-<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.5.0/Mitra-0.5.0-macOS-arm64.dmg">Download DMG · 42 MB ↓</a>
-<p class="note"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.5.0">Release notes and checksum</a> · <a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
+<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.5.0/Mitra-0.5.0-macOS-arm64.dmg">Download DMG (42 MB)</a>
+<p class="note resources"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.5.0">Release notes and checksum</a><a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
 </dialog>
 </body>
 </html>
