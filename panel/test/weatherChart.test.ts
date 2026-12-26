@@ -12,7 +12,7 @@ function chart() {
 
 it("shows local time, leaving gaps in the curve for unknown measurements",()=>{
   const {root}=chart();
-  expect(root.querySelector(".wx-value")?.textContent).toBe("01:00 · 7°C");
+  expect(root.querySelector(".wx-value")?.textContent).toBe("01:00 7°C");
   expect(root.querySelectorAll(".wx-line")).toHaveLength(2);
   expect(root.querySelector("input")?.getAttribute("aria-valuetext")).toContain("7°C");
 });
@@ -21,7 +21,7 @@ it("switches to precipitation and remembers the metric across selected days",()=
   root.querySelectorAll("button")[1]!.click();
   expect(root.querySelectorAll(".wx-bar")).toHaveLength(3);
   show({...hours,hour:0},"F","Monday");
-  expect(root.querySelector(".wx-value")?.textContent).toBe("00:00 · 0%");
+  expect(root.querySelector(".wx-value")?.textContent).toBe("00:00 0%");
 });
 it("switches between miles and kilometres for wind",()=>{
   const {root,show,hours}=chart();
@@ -40,7 +40,7 @@ it("supports hourly scrubbing and labels missing samples",()=>{
   const slider = root.querySelector("input")!;
   slider.value="2";
   slider.dispatchEvent(new Event("input"));
-  expect(slider.getAttribute("aria-valuetext")).toBe("02:00 · No data");
+  expect(slider.getAttribute("aria-valuetext")).toBe("02:00 No data");
   expect(root.querySelector(".wx-point")?.getAttribute("visibility")).toBe("hidden");
 });
 it("omits missing metrics and selects the next available series",()=>{
@@ -58,9 +58,9 @@ it("pins only intentional input and compares the same hour across days and metri
   expect(root.querySelector(".wx-unpin")).not.toBeNull();
   root.querySelectorAll("button")[2]!.click();
   show({...hours,wind:[11,12]},"C","Monday");
-  expect(root.querySelector(".wx-value")?.textContent).toBe("00:00 · 11 km/h");
+  expect(root.querySelector(".wx-value")?.textContent).toBe("00:00 11 km/h");
   root.querySelector<HTMLButtonElement>(".wx-unpin")!.click();
-  expect(root.querySelector(".wx-value")?.textContent).toBe("01:00 · 12 km/h");
+  expect(root.querySelector(".wx-value")?.textContent).toBe("01:00 12 km/h");
   expect(root.querySelector(".wx-unpin")).toBeNull();
 });
 
@@ -69,10 +69,10 @@ it("keeps a pinned hour through missing data but clears it on a new forecast",()
   root.querySelector("input")!.click();
   show(undefined,"C","Tuesday");
   show({...hours,hour:0,temp:[4,null]},"C","Wednesday");
-  expect(root.querySelector(".wx-value")?.textContent).toBe("01:00 · No data");
+  expect(root.querySelector(".wx-value")?.textContent).toBe("01:00 No data");
   show({...hours,hour:0},"C","Today",true);
   expect(root.querySelector(".wx-unpin")).toBeNull();
-  expect(root.querySelector(".wx-value")?.textContent).toBe("00:00 · 4°C");
+  expect(root.querySelector(".wx-value")?.textContent).toBe("00:00 4°C");
 });
 
 it("skips unavailable metrics when moving with arrow keys",()=>{

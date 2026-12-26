@@ -11,41 +11,29 @@ struct MemoryPane: View {
     Form {
       Section {
         HStack(spacing: 14) {
-          Image(systemName: model.factCount == 0 ? "book.closed" : "book.pages")
-            .font(.system(size: 22, weight: .medium))
-            .foregroundStyle(Color.settingsAccent)
-            .frame(width: 28)
-            .accessibilityHidden(true)
-          VStack(alignment: .leading, spacing: 4) {
-            Text(model.factCount == 0 ? "No saved details yet" :
-                 (model.factCount == 1 ? "1 saved detail" : "\(model.factCount) saved details"))
-              .font(.title3.weight(.semibold)).monospacedDigit()
-            Text(model.factCount == 0 ? "Try “Remember that I prefer short answers.”" :
-                 "Open the text files to review or edit them.")
-              .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-          }
-          .accessibilityElement(children: .combine)
+          Text(model.factCount == 0 ? "No saved details" :
+               (model.factCount == 1 ? "1 saved detail" : "\(model.factCount) saved details"))
+            .monospacedDigit()
+            .help("Try “Remember that I prefer short answers.”")
           Spacer(minLength: 6)
           Button("Show in Finder", action: showFiles)
+            .help("Open the local text files to review or edit saved details.")
             .accessibilityHint("Opens your local memory folder")
         }
         .padding(.vertical, 6)
       } footer: {
-        Text("Mitra stores these details as plain text on this Mac. It can include them in questions sent to your selected model.")
+        Text("Mitra saves details as plain text on this Mac and may send them to your model with your questions.")
       }
       Section {
         Toggle(isOn: Bindable(model.store).learnsAboutMe) {
           Text("Learn from conversations")
-          Text(model.store.learnsAboutMe
-               ? "After each conversation, Sarvam 105B reviews your words for useful details to save."
-               : "Automatic learning is off. You can still ask Mitra to remember or forget a detail.")
+          Text("When enabled, Sarvam 105B reviews each conversation for details to save.")
         }
+        .help("You can always ask Mitra to remember or forget a detail.")
         // Learning always uses Sarvam 105B, whatever model answers.
         if model.store.learnsAboutMe { MissingKeyNotice(model: model, service: .sarvam, who: "Learning") }
-      } header: {
-        Text("Automatic learning")
       } footer: {
-        Text("Turning this off keeps saved details. Ask Mitra to forget a detail or delete its line in the file.")
+        Text("Turning this off keeps saved details. Ask Mitra to forget them or edit the files.")
       }
     }
   }

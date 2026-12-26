@@ -15,6 +15,34 @@ function control(parent:HTMLElement,label:string,action:()=>void) {
   button.onclick=action;
   return button;
 }
+const LanguageSample = defineComponent<StudyView>({
+  name:"LanguageSample", description:"A language and its writing system",
+  props:z.object({sample:z.string(),language:z.string(),script:z.string(),locale:z.string()}),
+  component:{...shared,kind:"html",update(view,p){
+    const signature=JSON.stringify(p);
+    if (view.signature===signature) return;
+    view.signature=signature;
+    const {root}=view;
+    root.replaceChildren();
+    const sample=el("div","study-source script-sample",root,text(p.sample));
+    sample.dir="auto";
+    if (/^[a-z]{2}-IN$/i.test(text(p.locale))) sample.lang=text(p.locale);
+    const result=el("div","script-result",root);
+    result.id="writing-"+(++instance);
+    el("div","study-title",result,text(p.language));
+    el("div","study-detail",result,text(p.script)+" script");
+    const toggle=control(root,"Hide answer",()=>{
+      const showing=toggle.getAttribute("aria-expanded")==="true";
+      result.style.visibility=showing?"hidden":"visible";
+      toggle.textContent=showing?"Show answer":"Hide answer";
+      toggle.setAttribute("aria-expanded",String(!showing));
+    });
+    toggle.classList.add("script-toggle");
+    toggle.setAttribute("aria-controls",result.id);
+    toggle.setAttribute("aria-expanded","true");
+  }},
+});
+
 const Phrase = defineComponent<StudyView>({
   name:"Phrase", description:"A source phrase and its spoken translation",
   props:z.object({source:z.string(),translation:z.string(),language:z.string(),locale:z.string()}),
@@ -24,10 +52,9 @@ const Phrase = defineComponent<StudyView>({
     if (view.signature===signature) return;
     view.signature=signature;
     root.replaceChildren();
-    el("div","study-kicker",root,"Original");
     el("div","study-source",root,text(p.source)).dir="auto";
     const region=el("div","study-translation",root);
-    el("div","study-kicker",region,text(p.language)).prepend(studyIcon("translation",17));
+    el("div","study-kicker",region,text(p.language));
     const slot=el("div","study-slot",region);
     const answer=el("div","study-title",slot,text(p.translation));
     answer.dir="auto";
@@ -233,7 +260,7 @@ const RainCycle=defineComponent<StudyView>({
       if(solved) note.prepend(studyIcon("check"));
     }
     const buttons=copy.stages.map((stage,i)=>{
-      const button=el("button","",choices,(i+1)+" · "+stage);
+      const button=el("button","",choices,(i+1)+". "+stage);
       button.type="button";
       button.onclick=()=>select(i);
       return button;
@@ -254,4 +281,4 @@ const RainCycle=defineComponent<StudyView>({
   }},
 });
 let instance=0;
-export const studyComponents:Component[]=[Pathway,Phrase,RainCycle];
+export const studyComponents:Component[]=[Pathway,Phrase,LanguageSample,RainCycle];

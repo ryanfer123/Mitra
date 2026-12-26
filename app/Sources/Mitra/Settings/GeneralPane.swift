@@ -25,19 +25,21 @@ struct GeneralPane: View {
           }
         } label: {
           Text("Model")
-          Text(choice.note)
         }
+        .help(choice.note)
+        .accessibilityHint(choice.note)
         // Unless the card above already says so.
         if model.nextStep != .addKey(choice.service) {
           MissingKeyNotice(model: model, service: choice.service, who: choice.label)
         }
         speedPicker(choice)
         LabeledContent {
-          Button("Choose Voice…") {
+          Button("Change…") {
             model.left(.general)
             model.pane = .voice
           }
-          .accessibilityHint("Preview voices and choose a different style")
+          .accessibilityLabel("Change voice")
+          .help("Preview voices and choose a style")
         } label: {
           Text("Voice")
           Text(model.voice.fullName)
@@ -58,7 +60,7 @@ struct GeneralPane: View {
       } header: {
         Text("Weather")
       } footer: {
-        Text("For forecasts, Mitra shares this city with your selected model and Open-Meteo.")
+        Text("Mitra shares this city with your model and Open-Meteo for forecasts.")
       }
     }
   }
@@ -73,7 +75,7 @@ struct GeneralPane: View {
         Text("Fast").tag(true)
       } label: {
         Text("Response speed")
-        Text("Fast mode costs twice as much per request.")
+        Text("Fast costs twice as much per request.")
       }
       .pickerStyle(.segmented)
     } else {

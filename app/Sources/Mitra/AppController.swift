@@ -112,7 +112,7 @@ final class AppController {
     timing.launcherReady(since: launch)
   }
 
-  func connect(_ commands: LocalCommands) {
+  func connect(_ commands: LocalCommands, openLauncher: Bool) {
     commands.cloud = settingsModel.cloud
     settingsModel.cloud.compose = { [weak commands] prompt in
       commands?.query = prompt
@@ -151,7 +151,7 @@ final class AppController {
     }
     commands.startingVoice = !settings.needsSetup
     commands.holdAvailable = hotkey.isMonitoring
-    commands.start(in: dock)
+    commands.start(in: dock, openLauncher: openLauncher)
   }
 
   func start() {
@@ -313,7 +313,6 @@ final class AppController {
     // Local push-to-talk is available before account setup.
     hotkey.start()
     if helper.isRunning { settingsChanged() } else { helper.start() }
-    if !settings.needsSetup { requestCloudMic() }
   }
 
   /// Only for the snapshot pictures (Snapshots.swift): show one look without a real turn.
@@ -409,16 +408,7 @@ final class AppController {
   }
 
   /// Send the current keys, model and voice. The helper keeps the conversation.
-  private var talkEnabled = false
-
-  private func requestCloudMic() {
-    guard !talkEnabled else { return }
-    talkEnabled = true
-    mic.askPermission()
-  }
-
   private func settingsChanged() {
-    if !settings.needsSetup { requestCloudMic() }
     let city = cleanCity(settings.city)
     helper.send(
       .configure(
@@ -522,8 +512,22 @@ final class AppController {
   }
 
   // Keep the same route through release even if setup changes during a hold.
+  @ObservationIgnored var training: () -> WelcomePractice? = { nil }
+  private var practiceHold: WelcomePractice?
+  private var permissionHold = false
   private var localHold = false
   private func hotkeyAction(_ action: HotkeyAction) {
+    // Pair a release with its original destination even if the tour closes mid-hold.
+    if action == .start { practiceHold = training() }
+    if let practiceHold {
+      practiceHold.practice(action)
+      if action != .start { self.practiceHold = nil }
+      return
+    }
+    if permissionHold && action != .start {
+      permissionHold = false
+      return
+    }
     if action == .start {
       localReading?.cancel()
       localHold = state == .idle && dock.answering == nil &&
@@ -549,6 +553,12 @@ final class AppController {
       case .cancel: local.cancelHold()
       }
       return
+    }
+    if action == .start {
+      permissionHold = mic.requestIfNeeded { [weak self] allowed in
+        self?.show(allowed ? "Hold Control and Option again to talk." : MicRecorder.deniedMessage)
+      }
+      if permissionHold { return }
     }
     lastWords?.cancel()
     guard action == .commit else {

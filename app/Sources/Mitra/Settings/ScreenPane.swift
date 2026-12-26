@@ -14,16 +14,16 @@ struct ScreenPane: View {
     case .allowed: return "Display access verified"
     case .denied: return "macOS denied display access"
     case .unavailable: return "Display check unavailable"
-    case nil: return model.permissions.screenRecording ? "Display access allowed" : "Check display access"
+    case nil: return model.permissions.screenRecording ? "Display access allowed" : "Display access unverified"
     }
   }
 
   private var accessHelp: String {
     switch model.permissions.screenCheck {
-    case .allowed: "macOS listed a display. The check took no screenshot."
+    case .allowed: "Mitra checked access without taking a screenshot."
     case .denied: "If Mitra is already enabled in Screen & System Audio Recording, remove the old entry and add this copy again."
-    case .unavailable: "macOS couldn’t list a display. Try again or use More → Explain a window."
-    case nil: "Check Access asks macOS for available displays without taking a screenshot. For one window, use More → Explain a window."
+    case .unavailable: "Try again or choose “Explain a window” under More."
+    case nil: "This check doesn’t capture your screen."
     }
   }
 
@@ -32,7 +32,7 @@ struct ScreenPane: View {
     Form {
       Section {
         HStack {
-          Label(accessLabel, systemImage: model.permissions.screenCheck == .denied ? "exclamationmark.triangle" : "display")
+          Text(accessLabel)
             .fixedSize(horizontal: false, vertical: true)
           Spacer()
           if model.permissions.checkingScreen {
@@ -42,14 +42,13 @@ struct ScreenPane: View {
               checkTask = Task { await model.permissions.checkScreenAccess() }
             }
             .fixedSize()
+            .help("After checking access, try “Point to Settings” or “Explain my screen”.")
           }
           if model.permissions.screenCheck == .denied ||
               (!model.permissions.screenRecording && model.permissions.screenCheck != .allowed) {
             Button("System Settings…") { model.permissions.openScreenRecording() }.fixedSize()
           }
         }
-        Label("Try “Point to Settings” or “Explain my screen”.", systemImage: "text.viewfinder")
-          .foregroundStyle(.secondary)
       } header: {
         Text("On-device text recognition")
       } footer: {
@@ -62,7 +61,7 @@ struct ScreenPane: View {
       }
       Section {
         if model.chosenModel.service == .sarvam {
-          Label("Mitra never sends screenshots to Sarvam", systemImage: "lock.shield")
+          Text("Mitra never sends screenshots to Sarvam.")
         } else {
           Toggle("Share screenshots with " + model.chosenModel.service.name, isOn: Bindable(model.store).sharesScreen)
           if store.canShareScreen && !model.permissions.screenRecording {
@@ -74,9 +73,9 @@ struct ScreenPane: View {
         Text("Model access")
       } footer: {
         if model.chosenModel.service == .sarvam {
-          Text("Voice requests can still send audio to Sarvam for transcription.")
+          Text("Mitra can send your audio to Sarvam for transcription.")
         } else {
-          Text("When enabled, Mitra sends screenshots with your spoken question and after each guided step. It does not save these screenshots.")
+          Text("Mitra sends screenshots with your question and after each guided step when sharing is on. It never saves them.")
         }
       }
       Section {
@@ -86,11 +85,11 @@ struct ScreenPane: View {
         if store.blockedApps.isEmpty {
           Text("No apps excluded").foregroundStyle(.secondary)
         }
-        Button("Add App…", systemImage: "plus", action: addApps).buttonStyle(.borderless)
+        Button("Add App…", action: addApps).buttonStyle(.borderless)
       } header: {
         Text("Excluded apps")
       } footer: {
-        Text("Mitra excludes these apps from screen questions and the window picker.")
+        Text("Screen questions and the window picker skip these apps.")
       }
     }
     .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: store.blockedApps)

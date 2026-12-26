@@ -95,7 +95,7 @@ export function hourChart(root: HTMLElement) {
       let section: string[] = [];
       const flush = (end: number) => {
         const begin = end+1-section.length;
-        if (section.length===1) svg(graph,"circle",{cx:x(begin),cy:y(values[begin]!),r:2.5,fill:"currentColor"});
+        if (section.length===1) svg(graph,"rect",{x:x(begin)-2.5,y:y(values[begin]!)-2.5,width:5,height:5,fill:"currentColor"});
         if (section.length>1) {
           const d = "M"+section.join(" L");
           svg(graph,"path",{class:"wx-fill", d:d+" L"+x(end)+" 76 L"+x(begin)+" 76Z"});
@@ -106,12 +106,12 @@ export function hourChart(root: HTMLElement) {
       for(let i=0;i<24;i++){
         const v=values[i];
         if(v==null) { flush(i-1); continue; }
-        if(key==="precip") svg(graph,"rect",{x:x(i)-4,y:y(v),width:8,height:Math.max(1,76-y(v)),rx:2,class:"wx-bar"});
+        if(key==="precip") svg(graph,"rect",{x:x(i)-4,y:y(v),width:8,height:Math.max(1,76-y(v)),class:"wx-bar"});
         else section.push(x(i)+" "+y(v));
       }
       flush(23);
       const rule = svg(graph,"line",{y1:16,y2:76,class:"wx-guide"});
-      const point = svg(graph,"circle",{r:4.5,class:"wx-point"});
+      const point = svg(graph,"rect",{width:9,height:9,class:"wx-point"});
       const hours = document.createElement("div");
       hours.className = "wx-hours";
       hours.setAttribute("aria-hidden","true");
@@ -128,7 +128,7 @@ export function hourChart(root: HTMLElement) {
       scrub.type="range";
       scrub.min="0";
       scrub.max="23";
-      scrub.setAttribute("aria-label",day+" · "+names[key]+" by local hour");
+      scrub.setAttribute("aria-label",day+" "+names[key]+" by local hour");
       scrub.title = "Click or use arrow keys to compare this hour across days";
       plot.append(hours,readout,scrub);
       const release = document.createElement("button");
@@ -143,8 +143,11 @@ export function hourChart(root: HTMLElement) {
       function show(i:number){
         hour = i;
         const value=values[i];
-        const label=clock(i)+" · "+(value==null?"No data":value+suffix[key]);
-        readout.textContent=label;
+        const label=clock(i)+" "+(value==null?"No data":value+suffix[key]);
+        const measurement=document.createElement("span");
+        measurement.className="fv-secondary-part";
+        measurement.textContent=value==null?"No data":value+suffix[key];
+        readout.replaceChildren(clock(i)+" ",measurement);
         readout.style.setProperty("--hour-position", x(i)/3.6+"%");
         scrub.value=String(i);
         scrub.setAttribute("aria-valuetext",label);
@@ -155,8 +158,8 @@ export function hourChart(root: HTMLElement) {
         rule.setAttribute("x1",String(x(i)));
         rule.setAttribute("x2",String(x(i)));
         point.setAttribute("visibility",value==null?"hidden":"visible");
-        point.setAttribute("cx",String(x(i)));
-        point.setAttribute("cy",String(y(value??low)));
+        point.setAttribute("x",String(x(i)-4.5));
+        point.setAttribute("y",String(y(value??low)-4.5));
       }
       // Hover is temporary. A click on the currently previewed value generates
       // no input event, so handle click as well as drag and keyboard input.

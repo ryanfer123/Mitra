@@ -83,7 +83,7 @@ export function makeSelection(stage:HTMLElement, program:()=>string, post:(id:st
       hint.textContent="Ask about “"+name+"”";
       post(found.id);
     } else {
-      hint.textContent="Ink only · Mark a label or card to ask about it";
+      hint.textContent="Mark a label or card to ask about it";
       post("");
     }
   };

@@ -720,7 +720,7 @@ private final class WidgetWindow: NSPanel {
       self?.movedByVoice = false
     }
     bar.onDoubleClick = { [weak self] in self?.onTile() }
-    bar.toolTip = "Drag to move · Double-click to arrange visuals"
+    bar.toolTip = "Drag to move. Double-click to arrange visuals."
     let handle = NSView(frame: CGRect(x: bar.bounds.midX-25, y: 17, width: 50, height: 5))
     handle.wantsLayer = true
     handle.layer?.cornerRadius = 2.5

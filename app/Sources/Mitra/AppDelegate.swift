@@ -1,17 +1,19 @@
 // Sets everything up at launch: the controller, the notch, the menu bar icon and the Settings window.
 
 import AppKit
+import MitraCore
 import ApplicationServices
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private let local = LocalCommands()
   private let settings = SettingsStore()
   private let helper = HelperProcess()
   private lazy var controller = AppController(settings: settings, helper: helper)
   private var notch: NotchPanel?
   private var welcomeWindow: NSWindow?
+  private var tour = WelcomePractice()
   private var statusItem: NSStatusItem?
   private lazy var settingsWindow = SettingsWindow(model: controller.settingsModel)
 
@@ -25,12 +27,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     notch = NotchPanel(controller: controller)
     makeMenu()
     controller.onSettings = { [weak self] in self?.openSettings() }
-    controller.start()
-    controller.connect(local)
-    controller.launcherReady(since: launchBegan)
-    if !UserDefaults.standard.bool(forKey: "MitraWelcomeShown") && SettingsStore.envFile == nil {
-      showWelcome()
+    let firstLaunch = !UserDefaults.standard.bool(forKey: "MitraWelcomeShown") && SettingsStore.envFile == nil
+    controller.settingsModel.openTour = { [weak self] in self?.showWelcome() }
+    controller.training = { [weak self] in
+      guard let self, self.welcomeWindow?.isVisible == true else { return nil }
+      return self.tour
     }
+    local.practiceShortcut = { [weak self] in
+      guard let self, self.welcomeWindow?.isVisible == true else { return false }
+      if self.tour.step == .open {
+        self.tour.next()
+        self.welcomeWindow?.makeKeyAndOrderFront(nil)
+      } else {
+        self.welcomeWindow?.close()
+        self.local.show()
+      }
+      return true
+    }
+    controller.start()
+    controller.connect(local, openLauncher: !firstLaunch)
+    controller.launcherReady(since: launchBegan)
+    if firstLaunch { showWelcome() }
   }
 
   func applicationWillTerminate(_ notification: Notification) {
@@ -56,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let hint = NSMenuItem(title: "Hold ⌃⌥ to talk", action: nil, keyEquivalent: "")
     hint.isEnabled = false
     menu.addItem(hint)
-    menu.addItem(withTitle: "Welcome to Mitra…", action: #selector(showWelcome), keyEquivalent: "").target = self
+    menu.addItem(withTitle: "Practice shortcuts…", action: #selector(showWelcome), keyEquivalent: "").target = self
     menu.addItem(withTitle: "Test microphone with spoken sample", action: #selector(testMic), keyEquivalent: "").target = self
     menu.addItem(.separator())
     menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
@@ -92,22 +109,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   @objc private func showWelcome() {
-    if welcomeWindow == nil {
+    if welcomeWindow?.isVisible != true {
+      tour = WelcomePractice()
+      local.closeLauncher()
       let view = WelcomeView(
+        tour: tour, shortcutAvailable: local.hint != "Menu bar",
         start: { [weak self] in self?.welcomeWindow?.close(); self?.local.show() },
         accounts: { [weak self] in
           self?.welcomeWindow?.close()
-          self?.controller.settingsModel.pane = .accounts
+          guard let model = self?.controller.settingsModel else { return }
+          model.left(model.pane)
+          model.pane = model.store.needsSetup ? .accounts : .voice
           self?.openSettings()
         },
-        demo: { [weak self] in self?.welcomeWindow?.close(); self?.local.run("Saturn") })
+        run: { [weak self] in
+          guard let self else { return }
+          welcomeWindow?.close()
+          guard !local.busy else { local.show(); return }
+          switch tour.activity {
+          case .lesson: local.tryLesson(tour.topic, hindi: tour.hindi)
+          case .type: local.show()
+          case .folder: local.startTool(.folder(nil))
+          case .capture: local.startTool(.capture)
+          }
+        })
       let window = NSWindow(contentViewController: NSHostingController(rootView: view))
       window.title = "Welcome to Mitra"
       window.titleVisibility = .hidden
       window.titlebarAppearsTransparent = true
       window.styleMask = [.titled, .closable, .fullSizeContentView]
       window.isMovableByWindowBackground = true
-      window.appearance = NSAppearance(named: .darkAqua)
+      window.delegate = self
       window.isReleasedWhenClosed = false
       window.center()
       welcomeWindow = window
@@ -117,7 +149,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     UserDefaults.standard.set(true, forKey: "MitraWelcomeShown")
   }
 
-  @objc private func toggleCommands() { local.toggle() }
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    if sender === welcomeWindow { local.show() }
+    return true
+  }
+
+  @objc private func toggleCommands() {
+    if welcomeWindow?.isVisible == true { welcomeWindow?.close(); local.show() }
+    else { local.toggle() }
+  }
   @objc private func testMic() { local.dictate(testing: true) }
   @objc private func openSettings() { settingsWindow.show() }
 }

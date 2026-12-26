@@ -1,4 +1,5 @@
 import AppKit
+import MitraCore
 import SwiftUI
 
 /// Partial input stays display-only. Spoken lines appear when the player reaches them.
@@ -8,8 +9,7 @@ import SwiftUI
     @Published var waiting = false
     @Published var level: Float = 0
     private var lastOrigin: CGPoint?
-    private var lines: [Int: String] = [:]
-    private var current: Int?
+    @Published private(set) var reply = CaptionTranscript()
     private var panel: NSPanel?
     var stop: () -> Void = {}
     var onReply: () -> Void = {}
@@ -46,20 +46,21 @@ import SwiftUI
     }
 
     func waitForAnswer() {
-        lines.removeAll()
-        current = nil
-        if listening { waiting = true; listening = false }
-        else { reset() }
+        guard listening else { reset(); return }
+        reply = CaptionTranscript()
+        waiting = true
+        listening = false
     }
 
     func received(_ line: Int, _ text: String) {
-        lines[line] = text
-        if current == line { show(text, input: false) }
+        let previous = reply.current
+        reply.receive(line, text)
+        if let current = reply.current, current != previous { show(current, input: false) }
     }
 
     func playing(_ line: Int) {
-        current = line
-        if let text = lines[line] { show(text, input: false) }
+        reply.start(line)
+        if let text = reply.current { show(text, input: false) }
     }
 
     func reset() {
@@ -69,8 +70,7 @@ import SwiftUI
         panel?.orderOut(nil)
         panel = nil
         words = ""
-        current = nil
-        lines.removeAll()
+        reply = CaptionTranscript()
     }
 }
 
@@ -93,7 +93,8 @@ private struct CaptionView: View {
     let resize: (CGFloat) -> Void
     var body: some View {
         CaptionStrip(words: model.words, listening: model.listening, waiting: model.waiting,
-                     level: model.level, stopLabel: "Stop Mitra", stop: model.stop, resize: resize)
+                     level: model.level, stopLabel: "Stop Mitra", stop: model.stop, resize: resize,
+                     reply: model.reply)
     }
 }
 
@@ -114,63 +115,114 @@ struct CaptionStrip: View {
     let stopLabel: String
     let stop: () -> Void
     let resize: (CGFloat) -> Void
+    var reply = CaptionTranscript()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var copied = false
     @Environment(\.colorSchemeContrast) private var contrast
-    private let accent = MitraMark.accent
+    @ScaledMetric(relativeTo: .body) private var typeSize: CGFloat = 17
+    @State private var reading = false
+    @State private var copied = false
+    @State private var contentHeight: CGFloat = 40
+
+    private var answering: Bool { !listening && !waiting }
+    private var expanded: Bool { answering && reading }
+    private var visibleText: String { expanded ? reply.transcript : words }
+    private var copyLabel: String { expanded ? "Copy transcript so far" : "Copy this sentence" }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Group {
-                if listening {
-                    HStack(spacing: 2) {
-                        ForEach(0..<5, id: \.self) { i in
-                            Capsule().fill(accent).frame(width: 2.5,
-                                height: 4 + CGFloat(3 - abs(2-i)) * min(1, CGFloat(level) * 2) * 5)
-                        }
-                    }.animation(reduceMotion ? nil : .linear(duration: 0.08), value: level)
-                } else if waiting {
-                    ProgressView().controlSize(.small)
-                } else {
-                    MitraMark(size: 17)
+        // Keep the controls on the same baseline as text wraps upward. In reading
+        // mode the speaker doubles as the drag handle so the text can scroll.
+        HStack(alignment: .bottom, spacing: 8) {
+            status
+                .frame(width: 30, height: 36)
+                .overlay(PanelDragHandle().accessibilityHidden(true))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(listening ? "Listening" : waiting ? "Thinking" : "Speaking")
+            caption
+                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .layoutPriority(1)
+            HStack(spacing: 2) {
+                if answering {
+                    control(expanded ? "chevron.down" : "chevron.up",
+                            expanded ? "Return to live captions" : "Read transcript so far") {
+                        reading.toggle()
+                        copied = false
+                    }
+                    control(copied ? "checkmark" : "doc.on.doc", copied ? "Copied" : copyLabel,
+                            tint: copied ? MitraMark.teal : .white) {
+                        NSPasteboard.general.clearContents()
+                        copied = NSPasteboard.general.setString(visibleText, forType: .string)
+                    }
                 }
-            }
-            .frame(width: 30, height: 32)
-            .accessibilityLabel(listening ? "Listening" : waiting ? "Thinking" : "Mitra")
-            Text(words).font(.system(size: 16, weight: .medium))
-                .foregroundStyle(.white.opacity(waiting ? 0.78 : 1))
-                .lineSpacing(3).lineLimit(5).truncationMode(listening || waiting ? .head : .tail)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
-                .overlay(PanelDragHandle().accessibilityHidden(true)).layoutPriority(1)
-            if !listening && !waiting {
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(words, forType: .string)
-                    copied = true
-                } label: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .foregroundStyle(copied ? accent : .white.opacity(0.76)).frame(width: 32, height: 32).contentShape(Rectangle())
-                }.buttonStyle(.plain).help("Copy this sentence").accessibilityLabel(copied ? "Copied" : "Copy this sentence")
-            }
-            Button(action: stop) {
-                Image(systemName: "stop.fill").font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(accent).frame(width: 34, height: 34).background(accent.opacity(0.15), in: Circle())
-            }.buttonStyle(.plain).accessibilityLabel(stopLabel).help(stopLabel)
+                control("stop.fill", stopLabel, tint: MitraMark.accent, emphasized: true, action: stop)
+            }.fixedSize()
         }
-        .onChange(of: words) { copied = false }
+        .onChange(of: visibleText) { copied = false }
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { copied = false }
+        }
         .foregroundStyle(.white)
-        .padding(.leading, 11).padding(.trailing, 9).padding(.vertical, 8)
+        .padding(.leading, 12).padding(.trailing, 9).padding(.vertical, 9)
         .background {
-            let shape = RoundedRectangle(cornerRadius: 25, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: 21, style: .continuous)
             shape.fill(MitraMark.surface)
-            shape.strokeBorder(.white.opacity(contrast == .increased ? 0.58 : 0.2))
+            shape.strokeBorder(.white.opacity(contrast == .increased ? 0.65 : 0.2))
         }
         .colorScheme(.dark)
-        .shadow(color: .black.opacity(0.3), radius: 7, y: 3)
+        .shadow(color: .black.opacity(0.23), radius: 6, y: 2)
         .padding(9)
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize($0) }
         .frame(maxHeight: .infinity, alignment: .bottom)
+    }
+
+    @ViewBuilder private var caption: some View {
+        if expanded {
+            ScrollView {
+                Text(verbatim: visibleText)
+                    .font(.system(size: typeSize + 2)).lineSpacing(6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            }
+            .frame(height: min(220, max(36, contentHeight + 2)))
+            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            Text(verbatim: words)
+                .font(.system(size: typeSize, weight: .medium)).lineSpacing(4)
+                .lineLimit(5).truncationMode(answering ? .tail : .head)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .overlay(PanelDragHandle().accessibilityHidden(true))
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        if listening && !reduceMotion {
+            HStack(spacing: 2) {
+                ForEach(0..<5, id: \.self) { i in
+                    Capsule().fill(MitraMark.teal).frame(width: 2.5,
+                        height: 4 + CGFloat(3 - abs(2 - i)) * min(1, max(0, CGFloat(level) * 2)) * 5)
+                }
+            }.animation(.linear(duration: 0.08), value: level)
+        } else {
+            Image(systemName: listening ? "mic.fill" : waiting ? "hourglass" : "speaker.wave.2.fill")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(listening ? MitraMark.teal : MitraMark.accent)
+        }
+    }
+
+    private func control(_ symbol: String, _ label: String, tint: Color = .white,
+                         emphasized: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: emphasized ? 12 : 14, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 36, height: 36)
+                .background(emphasized ? tint.opacity(0.16) : .clear, in: Circle())
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help(label).accessibilityLabel(label)
     }
 }

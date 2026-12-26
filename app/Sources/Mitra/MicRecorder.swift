@@ -23,9 +23,12 @@ final class MicRecorder {
   /// Goes up each time an engine starts, so news about an older one is ignored.
   private var generation = 0
 
-  /// Ask once at launch, so the first question isn't interrupted by a permission request.
-  func askPermission() {
-    Task { _ = await AVCaptureDevice.requestAccess(for: .audio) }
+  /// Ask on the first real voice action. A permission dialog can outlast the
+  /// shortcut, so never start recording automatically after the user responds.
+  func requestIfNeeded(_ done: @escaping (Bool) -> Void) -> Bool {
+    guard AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined else { return false }
+    Task { done(await AVCaptureDevice.requestAccess(for: .audio)) }
+    return true
   }
 
   // If the user has already paused, the tap has delivered the tail.

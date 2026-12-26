@@ -26,15 +26,10 @@ struct SettingsView: View {
       navigation
       Divider()
       VStack(alignment: .leading, spacing: 0) {
-        VStack(alignment: .leading, spacing: 5) {
-          Text(model.pane.title)
+        Text(model.pane.title)
             .font(.system(size: 24, weight: .semibold))
             .tracking(-0.5)
             .accessibilityAddTraits(.isHeader)
-          Text(model.pane.summary)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
         .padding(.horizontal, 22)
         .padding(.top, 16)
         .padding(.bottom, 3)
@@ -46,8 +41,7 @@ struct SettingsView: View {
           .id(model.pane)
           .transition(.opacity)
       }
-      .frame(maxWidth: 760, maxHeight: .infinity, alignment: .topLeading)
-      .frame(maxWidth: .infinity)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     .tint(Color.settingsAccent)
     .background(page)
@@ -69,26 +63,17 @@ struct SettingsView: View {
         MitraMark(size: 21)
         Text("Mitra").font(.system(size: 17, weight: .semibold))
         Spacer()
-        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-          Text(version).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
-        }
       }
       .padding(.horizontal, 20).padding(.top, 19).padding(.bottom, 24)
       ScrollView {
         VStack(alignment: .leading, spacing: 2) {
           ForEach(Array(SettingsPane.allCases.enumerated()), id: \.element) { index, item in
-            if item == .general || item == .accounts {
-              Text(item == .general ? "Preferences" : "Connections")
-                .font(.callout.weight(.medium)).foregroundStyle(.secondary)
-                .padding(.horizontal, 10).padding(.bottom, 5).padding(.top, index == 0 ? 0 : 18)
-                .accessibilityAddTraits(.isHeader)
-            }
             Button { selection.wrappedValue = item } label: {
               HStack(spacing: 10) {
                 Image(systemName: item.symbol)
                   .font(.system(size: 15, weight: .medium)).symbolRenderingMode(.monochrome)
                   .frame(width: 19)
-                Text(item.title).font(.system(size: 14, weight: model.pane == item ? .semibold : .regular))
+                Text(item.title).font(.system(size: 14))
                 Spacer(minLength: 3)
                 if item == .accounts && model.accountsNeedAttention {
                   Image(systemName: "exclamationmark.circle").accessibilityLabel("Needs attention")
@@ -97,6 +82,7 @@ struct SettingsView: View {
               .frame(height: 36).padding(.horizontal, 10).contentShape(Rectangle())
             }
             .buttonStyle(SettingsSidebarStyle(selected: model.pane == item, highContrast: contrast == .increased))
+            .padding(.top, item == .accounts ? 12 : 0)
             .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
             .accessibilityAddTraits(model.pane == item ? .isSelected : [])
             .help("Open " + item.title + "  ⌘" + String(index + 1))
@@ -104,30 +90,20 @@ struct SettingsView: View {
         }.padding(.horizontal, 11)
       }.scrollBounceBehavior(.basedOnSize)
       VStack(spacing: 10) {
-        Divider().padding(.bottom, 4)
-        shortcut("Type a question", ["⌥", "Space"], "Press Option and Space to type a question")
-        shortcut("Hold to talk", ["⌃", "⌥"], "Hold Control and Option to talk, then release")
+        Button { model.openTour() } label: {
+          HStack {
+            Text("Practice shortcuts")
+            Spacer()
+            Image(systemName: "chevron.right").font(.callout)
+          }.frame(height: 32).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.settingsAccent)
       }
       .padding(.horizontal, 18).padding(.bottom, 20).padding(.top, 8)
     }
     .frame(width: 204)
     .background(sidebar.ignoresSafeArea())
-  }
-
-  private func shortcut(_ title: String, _ keys: [String], _ description: String) -> some View {
-    HStack(spacing: 4) {
-      Text(title).font(.callout).foregroundStyle(.secondary)
-      Spacer(minLength: 0)
-      ForEach(keys, id: \.self) { key in
-        Text(key).font(.system(size: 11, weight: .medium))
-          .padding(.horizontal, 5).frame(minWidth: 22, minHeight: 21)
-          .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 5))
-          .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.11)) }
-      }
-    }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(description)
-    .help(description)
   }
 
   /// A click on the empty part of the sidebar would leave no pane at all, so that is ignored.
@@ -211,18 +187,5 @@ private struct SettingsSidebarStyle: ButtonStyle {
       .overlay { if selected && highContrast { shape.strokeBorder(Color.primary, lineWidth: 1.5) } }
       .onHover { hover = $0 }
       .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: hover)
-  }
-}
-
-private extension SettingsPane {
-  var summary: String {
-    switch self {
-    case .general: "Choose how Mitra answers and where to check the weather."
-    case .voice: "Play a sample, then select a voice for spoken replies."
-    case .screen: "Choose which windows Mitra can read when you ask for help."
-    case .memory: "Review the details Mitra remembers on this Mac."
-    case .accounts: "Connect the services you want to use with Mitra."
-    case .cloud: "Sync your preferences and explore shared prompts."
-    }
   }
 }

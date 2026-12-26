@@ -1,71 +1,150 @@
+import MitraCore
 import SwiftUI
 
-/// Shown once on installation and available from the menu bar afterwards.
+/// Uses the same shortcut listeners as the launcher, without recording during practice.
 struct WelcomeView: View {
+  @Bindable var tour: WelcomePractice
+  let shortcutAvailable: Bool
   let start: () -> Void
   let accounts: () -> Void
-  let demo: () -> Void
-  private let accent = MitraMark.accent
+  let run: () -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @AccessibilityFocusState private var headingFocused: Bool
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 15) {
-        MitraMark(size: 54).frame(width: 68, height: 68).accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 4) {
-          Text("Meet Mitra").font(.system(size: 30, weight: .semibold)).tracking(-0.8)
-          Text("Ask by voice or type. Keep the answer on your desktop.").foregroundStyle(.secondary)
+    VStack(spacing: 0) {
+      VStack(spacing: 18) {
+        Text(title)
+          .font(.system(size: 24, weight: .semibold))
+          .accessibilityAddTraits(.isHeader)
+          .accessibilityFocused($headingFocused)
+        switch tour.step {
+        case .open:
+          if shortcutAvailable {
+            keys("⌥ Option", "Space", label: "Option and Space")
+          } else {
+            Label("Open Mitra", systemImage: "menubar.arrow.up.rectangle")
+              .font(.title2).frame(height: 48)
+          }
+        case .talk:
+          keys("⌃ Control", "⌥ Option", label: "Control and Option")
+        case .tasks:
+          Picker("Task", selection: $tour.activity) {
+            Text("Lesson").tag(WelcomePractice.Activity.lesson)
+            Text("Question").tag(WelcomePractice.Activity.type)
+            Text("Folder").tag(WelcomePractice.Activity.folder)
+            Text("Capture").tag(WelcomePractice.Activity.capture)
+          }.pickerStyle(.segmented).controlSize(.large).labelsHidden().frame(width: 414)
+          if tour.activity == .lesson {
+            lessonOptions
+          }
         }
-      }.padding(.bottom, 24)
-      shortcut("Ask a question", "Type from any app.", "keyboard", "⌥ Space", "Option Space")
-      Divider().padding(.vertical, 14)
-      shortcut("Hold to talk", "Release to send. Hold again to interrupt.", "waveform", "⌃ ⌥", "Control Option")
-      Divider().padding(.vertical, 14)
-      HStack(spacing: 13) {
-        Image(systemName: "cube").foregroundStyle(accent).font(.title3).frame(width: 26)
-        VStack(alignment: .leading, spacing: 3) {
-          Text("Try a lesson offline").fontWeight(.semibold)
-          Text("Rotate Saturn, then switch to Hindi.").font(.callout).foregroundStyle(.secondary)
+        Text(instruction)
+          .font(.system(size: 15))
+          .foregroundStyle(.secondary)
+          .lineSpacing(3)
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .id(tour.step)
+      .transition(.opacity)
+      .frame(maxWidth: .infinity)
+      .padding(.top, 50)
+      Spacer()
+      HStack(spacing: 14) {
+        Button("Skip tour", action: start).keyboardShortcut(.cancelAction).buttonStyle(.link)
+        if tour.step == .talk {
+          Button("Set up voice", action: accounts).buttonStyle(.link)
         }
         Spacer()
-        Button("Try Saturn", action: demo).controlSize(.regular)
-      }
-      VStack(alignment: .leading, spacing: 7) {
-        Text("Ask Mitra by voice").fontWeight(.semibold)
-        Text("Connect Sarvam for voice questions and live visuals. Sarvam receives your audio and requests. For a free lesson, open More and try the water cycle quiz.")
-          .font(.callout).foregroundStyle(.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-        Button(action: accounts) {
-          Label("Set up Sarvam", systemImage: "arrow.up.right.circle")
-        }.buttonStyle(.plain).foregroundStyle(accent)
-      }
-      .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-      .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 15))
-      .padding(.vertical, 24)
-      HStack {
-        Text("Esc dismisses an answer").font(.callout).foregroundStyle(.secondary)
-        Spacer()
-        Button(action: start) {
-          Label("Open Mitra", systemImage: "arrow.right.circle.fill")
-            .font(.body.weight(.semibold)).padding(.horizontal, 16).frame(height: 36)
-            .foregroundStyle(.black).background(accent, in: Capsule())
-        }.buttonStyle(.plain).keyboardShortcut(.defaultAction)
-      }
+        if tour.step != .open {
+          Button("Back", action: tour.back)
+        }
+        Button(primaryAction) {
+          if tour.step == .tasks { run() } else { tour.next() }
+        }
+        .buttonStyle(.borderedProminent)
+        .keyboardShortcut(.defaultAction)
+      }.controlSize(.large)
     }
-    .foregroundStyle(.white).padding(.horizontal, 30).padding(.bottom, 26).padding(.top, 34)
-    .frame(width: 486)
-    .background(MitraMark.surface)
-    .environment(\.colorScheme, .dark)
+    .padding(.horizontal, 30)
+    .padding(.bottom, 22)
+    .frame(width: 520, height: 292)
+    .background(Color(nsColor: .windowBackgroundColor))
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: tour.step)
+    .onChange(of: tour.step) { headingFocused = true }
   }
 
-  private func shortcut(_ title: String, _ hint: String, _ icon: String, _ keys: String, _ spoken: String) -> some View {
-    HStack(spacing: 13) {
-      Image(systemName: icon).foregroundStyle(accent).font(.title3).frame(width: 26).accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 3) {
-        Text(title).fontWeight(.semibold)
-        Text(hint).font(.callout).foregroundStyle(.secondary)
+  private var lessonOptions: some View {
+    HStack(spacing: 14) {
+      Picker("Lesson", selection: $tour.topic) {
+        ForEach(OfflineLesson.topics, id: \.self) { Text($0).tag($0) }
       }
-      Spacer()
-      Text(keys).font(.system(size: 14, weight: .medium)).padding(.horizontal, 10).padding(.vertical, 6)
-        .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityLabel(spoken)
-    }.accessibilityElement(children: .combine)
+      .frame(width: 226)
+      Picker("Language", selection: $tour.hindi) {
+        Text("English").tag(false)
+        Text("हिन्दी").tag(true)
+      }
+      .pickerStyle(.segmented).frame(width: 174)
+    }
+    .labelsHidden().controlSize(.large)
+  }
+
+  private var primaryAction: String {
+    guard tour.step == .tasks else { return tour.step == .open ? "Practice voice shortcut" : "Choose a task" }
+    switch tour.activity {
+    case .lesson: return "Play lesson"
+    case .type: return "Type a question"
+    case .folder: return "Choose folder"
+    case .capture: return "Capture text"
+    }
+  }
+
+  private var title: String {
+    switch tour.step {
+    case .open: "Open Mitra from any app"
+    case .talk: "Hold to talk"
+    case .tasks: "Choose a task"
+    }
+  }
+
+  private var instruction: String {
+    switch tour.step {
+    case .open:
+      shortcutAvailable
+        ? "Press both keys to practice opening Mitra."
+        : "Option and Space are in use. Choose Open Mitra from the Mitra menu in the menu bar."
+    case .talk:
+      if tour.holding { "Now release both keys. Your microphone is off." }
+      else if tour.quickTap { "Hold both keys a little longer, then release. Your microphone is off." }
+      else { "Hold both keys, then release. Your microphone stays off during practice." }
+    case .tasks:
+      switch tour.activity {
+      case .lesson: "Your Mac reads this lesson aloud offline."
+      case .type: "Type your question in the launcher and press Return to send it."
+      case .folder: "Compare file sizes on your Mac. Mitra skips hidden files and subfolders."
+      case .capture: "Select text on screen to read it on your Mac. macOS may ask for Screen Recording permission."
+      }
+    }
+  }
+
+  private func keys(_ first: String, _ second: String, label: String) -> some View {
+    HStack(spacing: 10) {
+      ForEach([first, second], id: \.self) { key in
+        Text(key)
+          .font(.system(size: 19, weight: .medium))
+          .padding(.horizontal, 18)
+          .frame(height: 44)
+          .background(tour.holding ? Color.accentColor.opacity(0.16) : Color(nsColor: .controlBackgroundColor),
+                      in: RoundedRectangle(cornerRadius: 9))
+          .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.primary.opacity(0.18)))
+          .shadow(color: .black.opacity(0.15), radius: 0, y: tour.holding ? 0 : 2)
+      }
+    }
+    .frame(height: 48)
+    .offset(y: tour.holding ? 2 : 0)
+    .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 1), value: tour.holding)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(label)
   }
 }

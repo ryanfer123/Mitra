@@ -2307,3 +2307,11 @@ it.each(["Explain what's on my screen right now.", "What’s on my screen?", "Pl
     expect(t.modelCalls).toHaveLength(0);
     expect(said).not.toHaveBeenCalled();
   });
+
+it("shows the language card without a chat completion or tool call",async()=>{
+  const t=setup({modelService:()=>"Sarvam",visualAssist:async()=>({kind:"language",lines:["root = Stack([sample])",'sample = LanguageSample("नमस्ते", "Hindi", "Devanagari", "hi-IN")'],speech:["This looks like Hindi."]})});
+  await t.runner.reply("language","What language is this: नमस्ते");
+  expect(t.voiceCalls[0]?.text).toBe("This looks like Hindi.");
+  expect(t.modelCalls).toHaveLength(0);
+  expect(t.sent.some(v=>v.type==="turn.drawing" && v.code.includes("LanguageSample("))).toBe(true);
+});

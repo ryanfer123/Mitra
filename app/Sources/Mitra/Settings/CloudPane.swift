@@ -1,4 +1,5 @@
 import SwiftUI
+import MitraCore
 
 struct CloudPane: View {
   let model: SettingsModel
@@ -7,43 +8,60 @@ struct CloudPane: View {
   @State private var password = ""
   @State var register = false
 
+  private var address: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
+  private var valid: Bool { EmailConfirmation.validAddress(address) }
+  @State private var requested = ""
+  @State private var sentAt: Date?
+
   var body: some View {
     Form {
       Section {
         if cloud.signedIn {
-          LabeledContent("Signed in", value: cloud.email)
-          Button("Sign out") { cloud.perform { await cloud.signOut() } }
+          LabeledContent(cloud.email) {
+            Button("Sign out") { cloud.perform { await cloud.signOut() } }
+          }.help("Mitra signs out when you quit.")
         } else {
           TextField("Email", text: $email).textContentType(.emailAddress)
-          SecureField("Password", text: $password).onSubmit { signIn() }
-          HStack {
+            .onChange(of: email) { cloud.clearStatus() }
+          SecureField("Password", text: $password)
+            .textContentType(register ? .newPassword : .password)
+            .onSubmit { signIn() }
+          HStack(spacing: 12) {
             Button(register ? "Create account" : "Sign in", action: signIn)
-              .buttonStyle(.borderedProminent).disabled(email.isEmpty || password.isEmpty)
-            Button(register ? "Back to sign in" : "Create an account") { register.toggle() }
+              .buttonStyle(.borderedProminent).disabled(address.isEmpty || password.isEmpty)
+            Button(register ? "Back to sign in" : "Create an account") {
+              password = ""
+              cloud.clearStatus()
+              register.toggle()
+            }.buttonStyle(.link)
+            Spacer()
+            if cloud.busy { ProgressView().controlSize(.small).accessibilityLabel("Signing in") }
+          }
+          if !register && valid {
+            let waiting = requested == address && sentAt != nil
+            Button("Resend confirmation email") {
+              let destination = address
+              cloud.perform {
+                let result = try await cloud.resendConfirmation(destination)
+                requested = destination
+                sentAt = .now
+                return result
+              }
+            }
+            .disabled(waiting)
+            .help(waiting ? "Wait a minute before requesting another link." : "Open the newest email to confirm this address.")
           }
         }
         if !cloud.status.isEmpty {
-          Label(cloud.status, systemImage: "info.circle")
-            .font(.callout).fixedSize(horizontal: false, vertical: true)
-        }
-      } header: {
-        HStack {
-          Text(cloud.signedIn ? "Account" : (register ? "Create an account" : "Sign in"))
-          Spacer()
-          if cloud.busy { ProgressView().controlSize(.small).accessibilityLabel("Contacting Mitra Cloud") }
-        }
-      } footer: {
-        if cloud.signedIn {
-          Text("Your Supabase session lasts until you sign out or quit Mitra.")
-        } else {
-          Text("Sign in with Supabase to save your model and voice. Examples work without an account.")
+          Text(cloud.status).font(.callout).fixedSize(horizontal: false, vertical: true)
+            .onAppear { AccessibilityNotification.Announcement(cloud.status).post() }
         }
       }
       if cloud.signedIn {
         Section {
           Toggle("Use hosted Sarvam for questions", isOn:$cloud.hosted)
         } footer: {
-          Text("For approved accounts. Sends the current question as text to Render and Sarvam. No chat history or screen captures. Local commands and lessons stay on this Mac.")
+          Text("Approved accounts only. Sends your question to Render and Sarvam.")
         }
         Section {
           HStack {
@@ -51,41 +69,38 @@ struct CloudPane: View {
             Button("Restore on this Mac") { cloud.perform { try await cloud.restore(model.store) } }
           }
         } header: { Text("Model and voice") } footer: {
-          Text("Restore replaces these two preferences. Keys, personal details and permissions stay on this Mac.")
+          Text("Restoring replaces your model and voice on this Mac.")
         }
       }
       Section {
         if cloud.examples.isEmpty {
-          example("Interactive 3D", "Draw a 3D water molecule.", icon: "cube")
-          example("Hindi narration", "Show me how the Moon orbits Earth in Hindi.", icon: "moon.stars")
+          example("Show me Saturn in 3D.")
+          example("Show me how the Moon orbits Earth in Hindi.")
         } else {
           ForEach(cloud.examples) { item in
-            example(item.title, item.prompt, icon: "text.bubble")
+            example(item.prompt)
           }
         }
         Button { cloud.perform { try await cloud.loadExamples() } } label: {
-          Label(cloud.examples.isEmpty ? "Load shared examples" : "Refresh examples",
-                systemImage: cloud.examples.isEmpty ? "icloud.and.arrow.down" : "arrow.clockwise")
+          Text(cloud.examples.isEmpty ? "Load shared examples" : "Refresh examples")
         }
-      } header: { Text(cloud.examples.isEmpty ? "Built-in examples" : "Shared library") } footer: {
-        Text("Choose a prompt to edit it in the launcher. Press Return to send.")
-      }
+      } header: { Text(cloud.examples.isEmpty ? "Built-in examples" : "Shared library") }
     }
     .disabled(cloud.busy)
+    .task(id: sentAt) {
+      guard let sentAt else { return }
+      do {
+        try await Task.sleep(for: .seconds(max(0, 60 + sentAt.timeIntervalSinceNow)))
+        if !Task.isCancelled { self.sentAt = nil }
+      } catch {}
+    }
     .onDisappear { password = "" }
   }
 
-  private func example(_ title: String, _ prompt: String, icon: String) -> some View {
+  private func example(_ prompt: String) -> some View {
     Button { cloud.compose(prompt) } label: {
       HStack(spacing: 12) {
-        Image(systemName: icon).font(.system(size: 17, weight: .medium))
-          .foregroundStyle(Color.settingsAccent).frame(width: 23)
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 3) {
-          Text(verbatim: title).fontWeight(.medium)
-          Text(verbatim: prompt).font(.callout).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
+        Text(verbatim: prompt).fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 6)
         Image(systemName: "arrow.up.right").foregroundStyle(.secondary)
       }
@@ -93,17 +108,23 @@ struct CloudPane: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .accessibilityLabel("\(title). \(prompt)")
+    .accessibilityLabel(prompt)
     .accessibilityHint("Opens this prompt as an editable draft")
     .help("Edit in the launcher before sending")
   }
 
   private func signIn() {
     guard !email.isEmpty, !password.isEmpty, !cloud.busy else { return }
+    let destination = address
+    let creating = register
     let secret = password
-    password = ""
+    if valid { password = "" }
     cloud.perform {
-      let result = try await cloud.signIn(email, password:secret, register:register)
+      let result = try await cloud.signIn(destination, password:secret, register:creating)
+      if creating && !cloud.signedIn {
+        requested = destination
+        sentAt = .now
+      }
       register = false
       return result
     }

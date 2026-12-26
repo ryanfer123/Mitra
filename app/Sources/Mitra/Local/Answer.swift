@@ -103,7 +103,7 @@ final class AnswerSession: ObservableObject {
         if let chart = ChartRequest(question), let top = chart.bars.max(by: { $0.value < $1.value }) {
             card.chart = chart
             card.title = chart.title
-            card.summary = "Highest value · " + top.label + " (" + top.value.formatted() + ")"
+            card.summary = "Highest value for " + top.label + " (" + top.value.formatted() + ")"
             complete(read: read)
             return
         }

@@ -5,7 +5,7 @@
 //                                                           └──────┘
 //   open     the words, and under them the clip itself, playing:
 //            ┌───────────┐  Rocket engine
-//            │           │  0:24 · with voice and captions
+//            │           │  0:24 with voice and captions
 //            │   clip    │  [⤓ Download] [Copy] [Share]
 //            └───────────┘  Or drag it straight into a post.
 //
@@ -169,7 +169,7 @@ struct ClipCard: View {
     if item.failed { return "That didn't work. Try once more." }
     if item.saved != nil { return "Saved in Downloads" }
     if item.file == nil { return item.isWanted ? "Making your clip, then it goes to Downloads" : "Making your clip" }
-    return "\(item.length) · with voice and captions"
+    return "\(item.length) with voice and captions"
   }
 
   // ---- the picture ----

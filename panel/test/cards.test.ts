@@ -65,7 +65,7 @@ describe("News", () => {
     const [card] = draw(`root = Stack([n])\n${NEWS(1)}`);
     expect(card!.querySelector(".fv-title")!.textContent).toBe("Title 1");
     expect(card!.querySelector(".fv-text")!.textContent).toBe("Some text.");
-    expect(card!.querySelector(".fv-meta")!.textContent).toBe("The Source · 2 hours ago");
+    expect(card!.querySelector(".fv-meta")!.textContent).toBe("The Source 2 hours ago");
   });
 
   it("shows HTML in a headline as text and never makes elements from it", () => {
@@ -197,7 +197,7 @@ describe("Weather", () => {
     day.click();
     expect(day.getAttribute("aria-pressed")).toBe("true");
     expect(card!.querySelector(".fv-w-now")!.textContent).toBe("12°C");
-    expect(card!.querySelector(".fv-w-place")!.textContent).toBe("Pune · D2");
+    expect(card!.querySelector(".fv-w-place")!.textContent).toBe("Pune D2");
     expect(card!.querySelector(".fv-w-feels")!.hasAttribute("hidden")).toBe(true);
     expect(card!.querySelectorAll(".fv-sky svg")).toHaveLength(1);
     day.click();
@@ -494,6 +494,18 @@ describe("Study views",()=>{
     draw('root = Stack([a])\na = RainCycle("en")');
     expect(stage.textContent).toContain("Test yourself");
   });
+  it("renders the language sample as text and lets users practise recognition",()=>{
+    draw('root = Stack([a])\na = LanguageSample("<b>नमस्ते</b>", "Hindi", "Devanagari", "hi-IN")');
+    const toggle=stage.querySelector<HTMLButtonElement>(".script-toggle")!;
+    const result=stage.querySelector<HTMLElement>(".script-result")!;
+    expect(stage.querySelector(".script-sample")?.getAttribute("lang")).toBe("hi-IN");
+    expect(stage.querySelector(".script-sample b")).toBeNull();
+    expect(result.textContent).toContain("Devanagari script");
+    toggle.click();
+    expect(result.style.visibility).toBe("hidden");
+    toggle.click();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  });
   it("keeps translations as selectable text and sets pronunciation language",()=>{
     draw('root = Stack([a])\na = Phrase("<img src=x>", "नमस्ते", "Hindi", "hi-IN")');
     expect(stage.querySelector(".study img")).toBeNull();
@@ -593,7 +605,7 @@ it("navigates forecast days without following a link or toggling the selected da
   expect(days[1]!.getAttribute("aria-pressed")).toBe("true");
   press(1,"End");
   press(2,"End");
-  expect(card!.querySelector(".fv-w-place")!.textContent).toBe("Pune · Sun");
+  expect(card!.querySelector(".fv-w-place")!.textContent).toBe("Pune Sun");
   press(2,"Home");
   expect(document.activeElement).toBe(days[0]);
   expect(posted).toEqual([]);

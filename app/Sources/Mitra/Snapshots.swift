@@ -40,7 +40,30 @@ enum Snapshots {
         DictationStrip(model: local)
       }.frame(width: 580)
     }, "mitra-dictation", in: folder)
-    saveNative(WelcomeView(start: {}, accounts: {}, demo: {}), "mitra-welcome", in: folder)
+    let tour = WelcomePractice()
+    let welcome = WelcomeView(tour: tour, shortcutAvailable: true, start: {}, accounts: {}, run: {})
+    saveNative(welcome, "mitra-welcome", in: folder)
+    if ProcessInfo.processInfo.environment["MITRA_TOUR_MATRIX"] == "1" {
+      saveNative(welcome.environment(\.colorScheme, .light), "mitra-welcome-light", in: folder)
+      let unavailable = WelcomeView(tour: tour, shortcutAvailable: false, start: {}, accounts: {}, run: {})
+      saveNative(unavailable, "mitra-welcome-unavailable", in: folder)
+      tour.next()
+      saveNative(welcome, "mitra-welcome-voice", in: folder)
+      tour.practice(.start)
+      saveNative(welcome, "mitra-welcome-hold", in: folder)
+      tour.practice(.cancel)
+      saveNative(welcome, "mitra-welcome-retry", in: folder)
+      tour.practice(.start)
+      tour.practice(.commit)
+      for activity in WelcomePractice.Activity.allCases {
+        tour.activity = activity
+        saveNative(welcome, "mitra-welcome-\(activity)", in: folder)
+      }
+      tour.activity = .lesson
+      tour.topic = OfflineLesson.topics.max(by: { $0.count < $1.count }) ?? "Saturn"
+      tour.hindi = true
+      saveNative(welcome.environment(\.colorScheme, .light), "mitra-welcome-choice", in: folder)
+    }
     let account = SettingsModel(store: SettingsStore(sampleKeys: ApiKeys()))
     saveNative(VoicePane(model: account)
       .formStyle(.grouped).frame(width: 510, height: 565).environment(\.colorScheme, .dark), "mitra-voice", in: folder)

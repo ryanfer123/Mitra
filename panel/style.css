@@ -859,7 +859,7 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 .wx-plot .wx-rule {stroke:var(--fv-line-soft);stroke-dasharray:3 4}
 .wx-guide {stroke:currentColor;opacity:.58;stroke-width:1}
 .wx-point {fill:currentColor;stroke:var(--fv-surface);stroke-width:2}
-.wx-line {fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.wx-line {fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:miter;stroke-linecap:square;vector-effect:non-scaling-stroke}
 .wx-fill {fill:currentColor;opacity:.105}
 .wx-bar {fill:currentColor;opacity:.75;transform-origin:center bottom;transform-box:fill-box}
 .wx-value {
@@ -1402,3 +1402,4 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card-body:has(> .fv-fact + .fv-fact) > :not(.fv-fact),
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-tab-panel:has(> .fv-fact + .fv-fact) > :not(.fv-fact) {grid-column:1/-1}
 body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card-title button {overflow-wrap:anywhere;white-space:normal}
+.fv-secondary-part {margin-inline-start:.32em}

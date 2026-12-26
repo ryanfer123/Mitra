@@ -58,6 +58,7 @@ import { colorEdit, fixMaterial } from "./drawing/edit.ts";
 import { tripCity, tripDays, tripPrompt, parseDay, itinerary } from "./drawing/trip.ts";
 import { motorScene, motorMotion } from "./drawing/motor.ts";
 import { moleculeScene } from "./drawing/molecule.ts";
+import { languageSample } from "./models/languageCard.ts";
 import { needsLayout, phraseCard, translationRequest, type Assist } from "./models/visualAnswer.ts";
 import { comparisonCard, comparisonInstructions } from "./drawing/comparison.ts";
 import { cloudLesson, explicitProcess, processCard, stageInstructions } from "./drawing/processCard.ts";
@@ -575,14 +576,20 @@ export class TurnRunner {
     const model = this.deps.model();
     const service = this.deps.modelService();
     const phrase = translationRequest(question);
-    const process = service==="Sarvam" && !turn.walk && !turn.card && !turn.focus &&
+    const sample = languageSample(question);
+    const process = !sample && service==="Sarvam" && !turn.walk && !turn.card && !turn.focus &&
       !turn.screen?.textBox?.selected && !turn.screen?.images.length && explicitProcess(question) &&
       !waterCycle(question) && !orbitScene(question) && !motorScene(question) && !moleculeScene(question);
     if (!process && service === "Sarvam" && !turn.walk && !turn.card && this.deps.visualAssist &&
         !turn.focus && !turn.screen?.textBox?.selected && !turn.screen?.images.length &&
-        (phrase || (needsLayout(question) && !waterCycle(question) && !orbitScene(question)))) {
+        (phrase || sample || (needsLayout(question) && !waterCycle(question) && !orbitScene(question)))) {
       let assist = await unlessAborted(this.deps.visualAssist(question, signal), signal);
       if (assist?.kind === "translation") this.logTime(turn, "mayura_phrase");
+      if (assist?.kind === "language") this.logTime(turn, "language_id");
+      if (!assist && sample) {
+        await this.speakLines(turn,voice,linesOf(["I couldn't identify that language. Try a longer phrase."]));
+        return {type:"turn.done",turnId:turn.id};
+      }
       if (!assist && phrase) {
         // A question mark is part of the translation. Never turn it into a follow-up
         // or allow the quoted phrase to trigger tools, links, or generated UI.
@@ -602,7 +609,7 @@ export class TurnRunner {
         if (!assist) throw new ServiceError(service,"unavailable");
         this.logTime(turn,"chat_phrase");
       }
-      if (assist?.kind === "translation") {
+      if (assist?.kind === "translation" || assist?.kind === "language") {
         turn.instantDrawing = true;
         for (const code of assist.lines) {
           this.send(turn, { type:"turn.drawing", turnId:turn.id, line:0, code });

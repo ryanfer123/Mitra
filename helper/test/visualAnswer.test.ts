@@ -35,3 +35,27 @@ it("falls back when offline, aborted, throttled, or returned invalid data",async
     expect(await createVisualAssist(()=>"fixture",request)(q,signal)).toBeUndefined();
   }
 });
+
+it.each([
+  ["en-IN","Latn","English"],["hi-IN","Deva","Hindi"],["mr-IN","Deva","Marathi"],
+  ["te-IN","Telu","Telugu"],["ta-IN","Taml","Tamil"],["bn-IN","Beng","Bengali"],
+  ["gu-IN","Gujr","Gujarati"],["ml-IN","Mlym","Malayalam"],["kn-IN","Knda","Kannada"],
+  ["od-IN","Orya","Odia"],["pa-IN","Guru","Punjabi"]
+])("turns %s into a language and script card",async(language_code,script_code,name)=>{
+  const send=vi.fn(async(_url:unknown,options?:RequestInit)=>Response.json({language_code,script_code}));
+  const answer=await createVisualAssist(()=>"fixture",send)("What language is this: “A sample”",signal);
+  expect(send.mock.calls[0]?.[0]).toBe("https://api.sarvam.ai/text-lid");
+  expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toEqual({input:"A sample"});
+  expect(answer?.kind==="language" && answer.lines[1]).toContain(name);
+});
+
+it("avoids guessing missing language or script and ignores contextual commands",async()=>{
+  const send=vi.fn(async()=>Response.json({language_code:null,script_code:"Deva"}));
+  const identify=createVisualAssist(()=>"fixture",send);
+  for(const q of ["What language is this?", "Identify the language of my clipboard", "What language is this on my screen?", "Detect language: https://example.org"]) {
+    expect(await identify(q,signal)).toBeUndefined();
+  }
+  expect(send).not.toHaveBeenCalled();
+  expect(await identify("Detect language: नमस्कार",signal)).toBeUndefined();
+  expect(send).toHaveBeenCalledTimes(1);
+});

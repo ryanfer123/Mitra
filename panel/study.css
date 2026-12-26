@@ -130,3 +130,6 @@ body.planet:has(.study) #lesson:not([hidden]) {background:#1b2636;bottom:24px;bo
   .study-symbol {transition:background .18s ease}
   .study-hint:not([hidden]),.study-question:not([hidden]) {animation:fv-arrive .16s ease-out}
 }
+.study .script-sample {font-size:clamp(18px,6cqi,24px);line-height:1.55;text-wrap:pretty}
+.script-result {margin:18px 0 12px}
+.study button.script-toggle {min-inline-size:8.5em;text-align:center}

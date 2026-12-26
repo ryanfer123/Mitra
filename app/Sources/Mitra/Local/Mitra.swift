@@ -92,7 +92,13 @@ final class LocalCommands: NSObject, ObservableObject {
     @Published var holdAvailable = false
     @Published var hint = "⌥ Space"
 
-    func start(in dock: DockPanel) {
+    var practiceShortcut: () -> Bool = { false }
+
+    private func openFromKeyboard() {
+        if !practiceShortcut() { toggle() }
+    }
+
+    func start(in dock: DockPanel, openLauncher: Bool) {
         self.dock = dock
         dock.model.local = self
         answers.onSpeech = { [weak self] text, start in
@@ -128,7 +134,7 @@ final class LocalCommands: NSObject, ObservableObject {
         InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
             guard let context else { return noErr }
             let owner = Unmanaged<LocalCommands>.fromOpaque(context).takeUnretainedValue()
-            Task { @MainActor in owner.toggle() }
+            Task { @MainActor in owner.openFromKeyboard() }
             return noErr
         }, 1, &event, Unmanaged.passUnretained(self).toOpaque(), nil)
         let id = EventHotKeyID(signature: 0x4d495452, id: 1)
@@ -141,10 +147,21 @@ final class LocalCommands: NSObject, ObservableObject {
             guard event.keyCode == kVK_Space,
                   event.modifierFlags.intersection([.option, .command, .control, .shift]) == .option
             else { return event }
-            if !event.isARepeat { self?.toggle() }
+            if !event.isARepeat { self?.openFromKeyboard() }
             return nil
         }
-        show()
+        if openLauncher { show() }
+    }
+
+    func closeLauncher() { dock?.closeHome() }
+
+    /// An explicit offline example always uses the bundled scene, even with a connected provider.
+    func tryLesson(_ topic: String, hindi: Bool) {
+        guard !busy else { show(); return }
+        answers.close()
+        offlineLesson = OfflineLesson.match(topic)?.0
+        guard topic == "Saturn" || offlineLesson != nil else { show(); return }
+        playLesson(hindi: hindi)
     }
 
     func show() {
@@ -314,7 +331,7 @@ final class LocalCommands: NSObject, ObservableObject {
                     let mic = signal ? "Input detected" : "No input detected"
                     let result = error ?? (self.query.isEmpty ? "No transcript" : self.query)
                     self.query = ""
-                    self.finish("\(mic) · \(partials) live updates\n\(result)")
+                    self.finish("\(mic)\n\(partials) live updates\n\(result)")
                     self.finishDictation()
                 } else if let error {
                     self.finish(error)

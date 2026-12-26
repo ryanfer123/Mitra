@@ -123,7 +123,7 @@ private final class RegionPanel: NSPanel {
 }
 
 private final class SelectionCanvas: NSView {
-    static let instruction = "Drag over text to capture it   ·   Esc to cancel"
+    static let instruction = "Drag over text to capture it. Press Esc to cancel."
     var finish: (CGRect?) -> Void = { _ in }
     private var start: CGPoint?
     private var rect: CGRect?

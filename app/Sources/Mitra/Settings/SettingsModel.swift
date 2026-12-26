@@ -29,6 +29,7 @@ final class SettingsModel {
   let keys: KeyChecker
   let preview = VoicePreview()
   let permissions = Permissions()
+  @ObservationIgnored var openTour: () -> Void = {}
   @ObservationIgnored var disconnectGmail: () -> Void = {}
 
   var pane = SettingsPane.general

@@ -244,7 +244,7 @@ window.mitra = {
     stage.lang = bar.lang;
     caption.textContent = text || (stage.querySelector(".study")
       ? (hindi ? "चरण चुनें या खुद को परखें" : "Choose a stage or try the quiz")
-      : hindi ? "घुमाने के लिए खींचें · ज़ूम करने के लिए स्क्रॉल करें" : "Drag to rotate · Scroll to zoom");
+      : hindi ? "घुमाने के लिए खींचें। ज़ूम करने के लिए स्क्रॉल करें" : "Drag to rotate. Scroll to zoom.");
     playback.textContent = text
       ? (hindi ? "■  रोकें" : "■  Stop")
       : (hindi ? "▶  फिर सुनें" : "▶  Replay");

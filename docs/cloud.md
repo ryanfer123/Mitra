@@ -36,3 +36,9 @@ In the Supabase table editor, add a unique integer ID, title and prompt to `publ
 - The gateway accepts a single question of up to 2,000 UTF-16 units. It caps responses at 512 tokens and accepts no provider key, audio, files, tool instructions or model selection in the API payload. Missing sessions return 401, unapproved accounts 403 and exhausted allowances 429.
 
 The app keeps sessions in memory, refreshes an expired access token on demand and signs out locally even if remote revocation is unavailable. The Mac’s direct provider configuration is independent of this service.
+
+### Email confirmation
+
+Set the [Supabase Site URL](https://supabase.com/dashboard/project/tnbtkvoxbhonpkqawvsy/auth/url-configuration) to `https://mitra-mac.vercel.app/confirmed.html`. Older clients rely on this default. New clients also set it explicitly for sign-up and resend. The page discards the URL parameters and fragment. Only a successful sign-in in the Mac app creates a usable app session.
+
+If an email opened localhost, try signing in before requesting another message. An email may already be confirmed. Use the latest link once. Supabase’s [default mail service](https://supabase.com/docs/guides/auth/auth-smtp) restricts recipients to project team members. Configure custom SMTP before offering email registration to everyone.

@@ -111,7 +111,7 @@ struct FolderReportView: View {
             Rectangle().fill(style(group.id).color)
               .opacity(selection == nil || selection == group.id ? 1 : 0.24)
               .frame(width: geo.size.width * CGFloat(group.bytes) / CGFloat(bytes))
-              .help("\(group.id) · \(size(group.bytes))")
+              .help("\(group.id) \(size(group.bytes))")
           }
         } else {
           Rectangle().fill(.white.opacity(0.14))

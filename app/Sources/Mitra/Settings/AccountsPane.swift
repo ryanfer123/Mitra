@@ -25,7 +25,7 @@ struct AccountsPane: View {
           model.pane = .cloud
         } label: {
           HStack {
-            Label("Shared examples and hosted answers", systemImage: "cloud")
+            Text("Mitra Cloud")
             Spacer()
             Image(systemName: "chevron.right").font(.callout).foregroundStyle(.secondary)
           }.contentShape(Rectangle())
@@ -34,13 +34,9 @@ struct AccountsPane: View {
       Section {
         ForEach(model.neededKeys, id: \.self) { KeyRow(service: $0, model: model) }
       } header: {
-        Text("Direct provider access")
-      } footer: {
-        Text(
-          SettingsStore.envFile == nil
-            ? "Mitra saves your provider keys in Keychain on this Mac."
-            : "Mitra uses Keychain first, then checks your .env file for missing keys.")
+        Text("API keys")
       }
+      .help("Keys are saved in Keychain on this Mac.")
       Section("Optional") {
         ForEach(model.optionalKeys, id: \.self) { KeyRow(service: $0, model: model) }
       }
@@ -53,14 +49,8 @@ struct AccountsPane: View {
           }
         } label: {
           Text("Gmail")
-          Text("Reads your mail when you ask, and writes drafts. It never sends.")
         }
-      } footer: {
-        Text(
-          model.gmailConnected
-            ? "Disconnecting signs Mitra out and removes its access at Google."
-            : "To connect, ask Mitra about your mail and sign in on the page it opens.")
-      }
+      }.help(model.gmailConnected ? "Mitra can read mail and write drafts when asked." : "Ask Mitra about your mail to connect Gmail.")
     }
     .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: model.editing)
     .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: model.keys.results)
@@ -81,7 +71,7 @@ private struct KeyRow: View {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
           Text(service.name).fontWeight(.medium)
-          Text(service.purpose).font(.callout).foregroundStyle(.secondary)
+            .help(service.purpose)
         }
         Spacer()
         if !isOpen { state }

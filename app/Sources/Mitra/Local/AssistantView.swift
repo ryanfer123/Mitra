@@ -94,7 +94,7 @@ struct AssistantView: View {
                     } else if model.cloud?.useHosted == true && !answers.screenSession {
                         Label("Hosted Sarvam", systemImage: "cloud").foregroundStyle(accent)
                     } else if answers.screenSession {
-                        Label("Screen text · On Mac", systemImage: "lock").foregroundStyle(accent)
+                        Label("Screen text on this Mac", systemImage: "lock").foregroundStyle(accent)
                     } else if model.startingVoice {
                         Image(systemName: "desktopcomputer").foregroundStyle(accent)
                         Text(model.startupDelayed ? "On this Mac" : "Local tools ready")
@@ -219,8 +219,8 @@ struct AssistantView: View {
             Spacer(minLength: 2)
             Menu {
                 Section("Learn something new") {
-                    Button("Water cycle · interactive quiz", systemImage: "cloud.rain") { model.run("Show the water cycle") }
-                    Button("जल चक्र · हिन्दी", systemImage: "cloud.rain") { model.run("Show the water cycle in Hindi") }
+                    Button("Water cycle quiz", systemImage: "cloud.rain") { model.run("Show the water cycle") }
+                    Button("जल चक्र हिन्दी में", systemImage: "cloud.rain") { model.run("Show the water cycle in Hindi") }
                     Button("Translate a phrase…", systemImage: "character.bubble") { compose("Translate Where is the nearest station? into Hindi") }
                     Button("Make a visual guide…", systemImage: "rectangle.3.group") { compose("Explain visually how a rainbow forms") }
                 }

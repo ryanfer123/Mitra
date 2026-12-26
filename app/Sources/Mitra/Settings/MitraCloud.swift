@@ -57,9 +57,12 @@ final class MitraCloud {
     let (data, response) = try await http.data(for: req)
     try Task.checkCancellation()
     let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+    if path.hasPrefix("/auth/"), [400, 422, 429].contains(code) {
+      let fields = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+      throw Failure.message(EmailConfirmation.message(code: fields?["error_code"] as? String, status: code))
+    }
     switch code {
     case 200...299: return data
-    case 400 where path.hasPrefix("/auth/"), 422 where path.hasPrefix("/auth/"): throw Failure.message("Check your email, confirmation and password.")
     case 401: throw Failure.message("Sign in again to continue.")
     case 403: throw Failure.message("Hosted answers require approval from the project owner.")
     case 429: throw Failure.message(gateway ? "Daily allowance reached. It resets at midnight UTC." : "Too many requests. Try again later.")
@@ -84,9 +87,19 @@ final class MitraCloud {
     expires = Date().addingTimeInterval(Double(value.expires_in) - 60)
   }
 
+  func resendConfirmation(_ email: String) async throws -> String {
+    let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard EmailConfirmation.validAddress(address) else { throw Failure.message("Enter a valid email address.") }
+    _ = try await send(EmailConfirmation.path(resend: true), method: "POST", body: ["type":"signup", "email":address])
+    return "If confirmation is pending, open the newest email and then sign in."
+  }
+
+  func clearStatus() { if !busy { status = "" } }
+
   func signIn(_ email: String, password: String, register: Bool) async throws -> String {
     let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
-    let data = try await send(register ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password",
+    guard EmailConfirmation.validAddress(address) else { throw Failure.message("Enter a valid email address.") }
+    let data = try await send(register ? EmailConfirmation.path(resend: false) : "/auth/v1/token?grant_type=password",
                               method: "POST", body: ["email": address, "password": password])
     if register, (try? JSONDecoder().decode(Session.self, from: data)) == nil {
       return "Check your email to confirm your account, then sign in here."

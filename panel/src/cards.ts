@@ -214,8 +214,16 @@ export function setLine(line: HTMLElement, value: string): void {
   line.hidden = value === "";
 }
 
-/** Source and age on one grey line: "Example Times · 2 hours ago". */
-const meta = (source: unknown, age?: unknown): string => [text(source), text(age)].filter(Boolean).join(" · ");
+/** Keep metadata separate visually and give screen readers a natural space. */
+function setParts(line: HTMLElement, parts: (string | false)[]) {
+  const words=parts.filter((item): item is string=>!!item);
+  line.replaceChildren();
+  words.forEach((item,index)=>{
+    if (index) line.append(" ");
+    el("span",index?"fv-secondary-part":"",line,item);
+  });
+  line.hidden=!words.length;
+}
 
 // ---------- News ----------
 
@@ -249,12 +257,12 @@ export const News = card<NewsParts>({
   fill(inst, p) {
     setLine(inst.title, text(p.title));
     setLine(inst.text, text(p.text));
-    setLine(inst.meta, meta(p.source, p.age));
+    setParts(inst.meta, [text(p.source),text(p.age)]);
     inst.title.title = text(p.title);
     const initial = Array.from(text(p.source).trim())[0] ?? "";
     // Do not lop the vowel signs off Indic names to make a monogram.
     inst.meta.dataset.initial = /^[a-z]$/i.test(initial) ? initial.toUpperCase() : "";
-    inst.slot.root.title = "Read article · " + text(p.title);
+    inst.slot.root.title = "Read article " + text(p.title);
   },
 });
 
@@ -292,7 +300,7 @@ export const Video = card<VideoParts>({
     setLine(inst.title, text(p.title));
     setLine(inst.meta, text(p.source));
     setLine(inst.length, text(p.length));
-    inst.slot.root.title = "Watch · " + text(p.title);
+    inst.slot.root.title = "Watch " + text(p.title);
   },
 });
 
@@ -309,7 +317,7 @@ interface PlaceParts extends Instance {
 function trip(parent: HTMLElement, icon: SVGSVGElement | null, words: string, mode: string): void {
   if (!words) return;
   const t = el("span", "fv-trip", parent);
-  t.title = mode + " · " + words;
+  t.title = mode + " " + words;
   t.setAttribute("aria-label", t.title);
   if (icon) t.append(icon);
   t.append(document.createTextNode(words));
@@ -420,7 +428,7 @@ export const MapCard = card<MapParts>({
       if (root.classList.contains("is-zoomed")) return reset();
       root.classList.add("is-zoomed");
       zoom.setAttribute("aria-pressed", "true");
-      zoom.setAttribute("aria-label", zoom.title = "Zoom out · Arrow keys to pan, Home to centre");
+      zoom.setAttribute("aria-label", zoom.title = "Zoom out. Use arrow keys to pan and Home to centre.");
       zoom.textContent = "−";
     };
     surface.onpointermove = event => {
@@ -544,17 +552,17 @@ export const Weather = card<WeatherParts>({
       const icon = text(data.icon) || "cloud";
       const forecast = Boolean(button);
       const condition = Object.hasOwn(conditions, icon) ? conditions[icon]! : "";
-      setLine(inst.place,[text(p.place), forecast && text(data.day)].filter(Boolean).join(" · "));
+      setParts(inst.place,[text(p.place), forecast && text(data.day)]);
       const high = num(data.high);
       const temp = forecast ? high : num(p.now);
       inst.now.replaceChildren(document.createTextNode(temp===null ? "—" : degrees(temp).slice(0,-1)));
       if(temp!==null) el("span","fv-w-unit",inst.now,"°"+unit);
-      setLine(inst.words,forecast ? [high!==null?"High":"",condition].filter(Boolean).join(" · ") : text(p.words));
+      setParts(inst.words,forecast ? [high!==null?"High":"",condition] : [text(p.words)]);
       inst.iconHost.replaceChildren(weatherIcon(icon, 42));
       inst.art.replaceChildren(forecastArt(icon));
       setLine(inst.feels, forecast || num(p.feels) === null ? "" : "Feels like "+degrees(p.feels));
       const temperatures = [!forecast && high!==null && "High "+degrees(high), num(data.low)!==null && "Low "+degrees(data.low)];
-      setLine(inst.range, temperatures.filter(Boolean).join(" · "));
+      setParts(inst.range, temperatures);
       const source = forecast ? data : days[0];
       inst.showHours(source?.hours,unit,text(source?.day), reset);
       const rain = num(data.rain);

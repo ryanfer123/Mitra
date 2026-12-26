@@ -17,6 +17,8 @@ struct OfflineLesson: Decodable {
         return (try? JSONDecoder().decode([OfflineLesson].self, from: data)) ?? []
     }()
 
+    static var topics: [String] { ["Saturn"] + library.map(\.title) }
+
     static func match(_ input: String) -> (OfflineLesson, Bool)? {
         let text = input.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         let subject = text.replacingOccurrences(of: "जल चक्र", with: "water cycle").replacingOccurrences(of: "explain the water cycle", with: "water cycle")

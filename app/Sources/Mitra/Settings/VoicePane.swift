@@ -10,7 +10,6 @@ struct VoicePane: View {
   private var search: Binding<String> {
     Binding(get: { model.voiceSearch }, set: { model.voiceSearch = $0 })
   }
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   private var voices: [VoiceChoice] {
     let query = filter.trimmingCharacters(in: .whitespaces)
     return VoiceChoice.all.filter {
@@ -22,28 +21,21 @@ struct VoicePane: View {
     Form {
       Section {
         HStack(spacing: 14) {
-          Image(systemName: "waveform")
-            .font(.system(size: 22, weight: .medium))
-            .foregroundStyle(Color.settingsAccent)
-            .symbolEffect(.variableColor, isActive: !reduceMotion && model.preview.playing != nil)
-            .frame(width: 28)
-            .accessibilityHidden(true)
-          VStack(alignment: .leading, spacing: 4) {
-            Text("Selected voice").font(.callout).foregroundStyle(.secondary)
-            Text(model.voice.fullName).font(.system(size: 17, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-          }
+          Text(model.voice.fullName)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel("Selected voice, \(model.voice.fullName)")
           Spacer()
           Button {
             model.preview.toggle(model.voice.id)
           } label: {
             if model.preview.loading == model.voice.id {
-              Label("Cancel", systemImage: "xmark")
+              Text("Cancel")
             } else if model.preview.playing == model.voice.id {
-              Label("Stop", systemImage: "stop.fill")
+              Text("Stop")
             } else {
-              Label("Listen", systemImage: "play.fill")
+              Text("Listen")
             }
-          }.controlSize(.regular)
+          }.buttonSizing(.flexible).frame(width: 76)
             .accessibilityLabel(model.preview.loading == model.voice.id ? "Cancel voice preview" :
               (model.preview.playing == model.voice.id ? "Stop selected voice" : "Preview selected voice"))
         }.padding(.vertical, 6)
@@ -59,9 +51,7 @@ struct VoicePane: View {
       }
       if voices.isEmpty {
         ContentUnavailableView {
-          Label("No matching voices", systemImage: "magnifyingglass")
-        } description: {
-          Text("Try a name like Ishita or a style like Social.")
+          Text("No matching voices")
         } actions: {
           Button("Show all voices") { model.voiceSearch = "" }
         }
@@ -81,7 +71,7 @@ struct VoicePane: View {
             Text(group.rawValue)
           } footer: {
             if group == .narration {
-              Text("May take longer to start. Mitra uses the standard voice if access ends.")
+              Text("Requires access to Sarvam’s latest TTS model. Mitra uses the standard voice if access ends.")
             }
           }
         }
@@ -106,12 +96,12 @@ private struct VoiceRow: View {
       Button(action: choose) {
         HStack {
           VStack(alignment: .leading, spacing: 2) {
-            Text(voice.style ?? voice.name).fontWeight(isChosen ? .semibold : .regular)
+            Text(voice.style ?? voice.name)
             if let problem = preview.problem, problem.voiceId == voice.id {
               Label(problem.message, systemImage: "exclamationmark.triangle")
                 .font(.callout).foregroundStyle(.primary)
-            } else if let note = voice.note {
-              Text(note).font(.callout).foregroundStyle(.secondary)
+            } else if voice.service == .fish {
+              Text("Fish Audio").font(.callout).foregroundStyle(.secondary)
             }
           }
           Spacer()
@@ -120,6 +110,7 @@ private struct VoiceRow: View {
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
+      .help(voice.group == .narration ? "This voice may take longer to start." : (voice.note ?? voice.fullName))
       .accessibilityLabel(voice.fullName)
       .accessibilityHint(preview.problem?.voiceId == voice.id ? (preview.problem?.message ?? "") : (voice.note ?? ""))
       .accessibilityAddTraits(isChosen ? .isSelected : [])

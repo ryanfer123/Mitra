@@ -89,7 +89,7 @@ struct VoiceChoice: Identifiable {
       note: "American English, from Fish Audio. Starts a little later.", service: .fish),
   ] + (narrationModel == nil ? [] : [
     VoiceChoice(id: "narration", name: "Mitra", style: "Expressive", group: .narration,
-                note: "Sarvam’s latest TTS model · Access required")
+                note: "Requires access to Sarvam’s latest TTS model.")
   ])
 
   static func with(id: String) -> VoiceChoice { all.first { $0.id == id } ?? all[0] }
