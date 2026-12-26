@@ -82,7 +82,7 @@ describe("VoiceBackup", () => {
     expect(macSaid).toEqual(["The whole line."]);
   });
 
-  it("takes over after 12 silent seconds", async () => {
+  it("starts the backup after 3.5 seconds without a first packet", async () => {
     vi.useFakeTimers();
     let stopped = false;
     const { voice, told } = setup((_text, signal) => ({
@@ -92,6 +92,7 @@ describe("VoiceBackup", () => {
       },
     }));
     const heard = listen(voice.speak("One.", live()));
+    expect(SILENCE_MS).toBe(3500);
     await vi.advanceTimersByTimeAsync(SILENCE_MS - 1);
     expect(told).toEqual([]);
     await vi.advanceTimersByTimeAsync(1);
@@ -193,4 +194,13 @@ describe("createMacVoice", () => {
     setTimeout(() => stop.abort(), 50);
     await expect(sound).rejects.toThrow();
   });
+});
+
+it("matches installed speech voices without guessing unavailable names", async () => {
+  const {matchingVoice} = await import("../src/speech/macVoice.ts");
+  const list = "Lekha (Hindi (India)) hi_IN   # नमस्ते\nVani ta_IN  # Hi\nOther mr_IN # नमस्कार";
+  expect(matchingVoice(list, "hi")).toBe("Lekha (Hindi (India))");
+  expect(matchingVoice(list, "hi", "mr-IN")).toBe("Other");
+  expect(matchingVoice(list, "ta")).toBe("Vani");
+  expect(matchingVoice(list, "kn")).toBeUndefined();
 });

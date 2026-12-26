@@ -7,9 +7,9 @@
  *
  *   text ──stdin──▶ say ──▶ line.wav ──▶ pieces of 24 kHz 16-bit mono sound
  *
- * It speaks with the voice chosen in System Settings > Accessibility > Read & Speak.
+ * Use the system default unless an installed voice matches an Indian script.
  */
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,21 +19,48 @@ const SAY = "/usr/bin/say";
 const PIECE = 24_000;
 
 export interface MacVoice {
-  speak(text: string, signal: AbortSignal): AsyncIterable<Uint8Array>;
+  speak(text: string, signal: AbortSignal, language?: string): AsyncIterable<Uint8Array>;
+}
+
+const scripts: [RegExp, string][] = [
+  [/\p{Script=Devanagari}/u, "hi"], [/\p{Script=Tamil}/u, "ta"], [/\p{Script=Telugu}/u, "te"],
+  [/\p{Script=Bengali}/u, "bn"], [/\p{Script=Malayalam}/u, "ml"], [/\p{Script=Gujarati}/u, "gu"],
+  [/\p{Script=Kannada}/u, "kn"], [/\p{Script=Gurmukhi}/u, "pa"], [/\p{Script=Oriya}/u, "or"],
+];
+
+function installedVoices(): Promise<string> {
+  return new Promise(resolve => {
+    execFile(SAY, ["-v", "?"], {timeout: 3500, encoding: "utf8"}, (error, result) => resolve(error ? "" : result));
+  });
+}
+
+export function matchingVoice(voices: string, locale: string, requested?: string) {
+  const known = new Map<string, string>();
+  for (const line of voices.split("\n")) {
+    const match = /^(.+?)\s+([a-z]{2})_IN\s+#/.exec(line);
+    if (match && !known.has(match[2]!)) known.set(match[2]!, match[1]!);
+  }
+  if (locale === "hi" && requested === "mr-IN" && known.has("mr")) return known.get("mr");
+  return known.get(locale) ?? (!voices && locale === "hi" ? "Lekha" : undefined);
 }
 
 export function createMacVoice(tool = SAY): MacVoice {
+  let voices: Promise<string> | undefined;
   return {
-    async *speak(text, signal) {
+    async *speak(text, signal, language) {
       if (signal.aborted) return;
       if (!/[\p{L}\p{N}]/u.test(text)) return; // nothing to say, such as "...": a silent line
       const folder = await mkdtemp(join(tmpdir(), "mitra-voice-"));
       try {
         const file = join(folder, "line.wav");
-        await run(tool, ["-o", file, "--file-format=WAVE", "--data-format=LEI16@24000", "-f", "-"], plainWords(text), signal);
+        const locale = scripts.find(([pattern]) => pattern.test(text))?.[1];
+        const voice = locale && tool === SAY
+          ? matchingVoice(await (voices ??= installedVoices()), locale, language) : undefined;
+        if (signal.aborted) return;
+        await run(tool, ["-o", file, ...(voice ? ["-v", voice] : []), "--file-format=WAVE", "--data-format=LEI16@24000", "-f", "-"], plainWords(text), signal);
         if (signal.aborted) return;
         const sound = samplesIn(await readFile(file));
-        if (sound.length === 0) throw new Error("say made no sound");
+        if (!sound.some(byte => byte !== 0)) throw new Error("say made no sound");
         for (let at = 0; at < sound.length; at += PIECE) yield sound.subarray(at, at + PIECE);
       } finally {
         await rm(folder, { recursive: true, force: true }).catch(() => {});

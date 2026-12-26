@@ -850,7 +850,7 @@ final class AppController {
         let text: String
         let matches: [FoundWords]
         do {
-          guard !chooseWindow, ScreenCapturer.isAllowed else { throw ScreenCapturer.Failure.notAllowed }
+          guard !chooseWindow else { throw ScreenCapturer.Failure.notAllowed }
           self?.show("Reading text on this Mac…")
           (text, matches) = try await ScreenWatcher.localRead(request, display: id, hidden: excluded)
         } catch ScreenCapturer.Failure.notAllowed {

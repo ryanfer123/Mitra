@@ -34,9 +34,6 @@ body .fv-card.fv-video.has-photo:first-child .fv-thumb {width:100%; max-height:2
 body .fv-card.fv-video.has-photo:first-child .fv-play {width:48px;height:48px;margin:-24px;background:#121a2edb}
 body .fv-card.fv-video.has-photo:first-child .fv-play svg {height:19px;width:19px}
 body .fv-card.fv-video.has-photo:first-child .fv-length {font-size:12px;bottom:9px;right:9px;padding:3px 7px}
-body .fv-card.fv-video:not(.has-photo) .fv-thumb {background:var(--d-tint); width:74px}
-body .fv-card.fv-video:not(.has-photo) .fv-play {background:var(--fv-accent)}
-body .fv-card.fv-video:not(.has-photo) .fv-play svg {fill:var(--fv-surface);stroke:var(--fv-surface)}
 body .fv-card.fv-video:not(.has-photo) .fv-thumb:has(.fv-length[hidden]) .fv-play {top:50%}
 body .fv-card.fv-video:not(.has-photo) .fv-length:not([hidden]) {bottom:4px;line-height:15px}
 
@@ -51,7 +48,7 @@ body .fv-card.fv-place .fv-place-head {align-items:flex-start}
 body .fv-card.fv-place .fv-trips {font-size:13px;gap:4px 12px; margin-top:1px}
 body .fv-card.fv-place .fv-trip {color:inherit}
 body .fv-card.fv-place .fv-trip svg {width:17px; height:17px;color:var(--fv-muted)}
-body .fv-card.fv-place .fv-open {margin-top:1px}
+body .fv-card.fv-place .fv-open {margin-top:4px}
 body .fv-card.fv-place .fv-open svg {display:none}
 
 body .fv-card.fv-map {
@@ -82,7 +79,9 @@ body .fv-route-zoom {
 body .fv-map.has-photo .fv-route-zoom {display:block}
 body .fv-map.has-photo.is-zoomed .fv-photo {transform:scale(2)}
 body .fv-toggle-tips:not([hidden]) {display:block; flex:none; padding:7px 9px}
-body :is(.fv-route-zoom,.fv-toggle-tips):hover {background:var(--fv-accent);color:var(--fv-surface)}
+@media (hover:hover) {
+  body :is(.fv-route-zoom,.fv-toggle-tips):hover {background:var(--fv-accent);color:var(--fv-surface)}
+}
 body .fv-route:focus-visible {outline:2px solid var(--fv-accent);outline-offset:-3px;border-radius:15px}
 body :is(.fv-route-zoom,.fv-toggle-tips):focus-visible {outline:2px solid var(--fv-accent);outline-offset:2px}
 body .fv-tile.fv-trip-day .fv-day-words {flex:1; min-width:0; border:none;padding:0}
@@ -135,3 +134,85 @@ body .fv-map ~ .fv-card.fv-place:not(.has-photo) .fv-open {
   position:absolute; right:15px; top:50%; margin:0; font-size:0; transform:translateY(-50%);
 }
 body .fv-map ~ .fv-card.fv-place:not(.has-photo) .fv-open:after {font-size:18px}
+
+/* A lead story has a masthead and a wider measure than the compact results below. */
+body .fv-card.fv-news:first-child .fv-title {
+  font: 600 clamp(21px,5.3vw,28px)/1.14 "Iowan Old Style", Georgia, serif;
+  letter-spacing:-.022em; text-wrap:balance;
+}
+body :is(.fv-card.fv-news,.fv-card.fv-place,.fv-card.fv-video,.fv-stop).has-photo .fv-photo {
+  outline:1px solid oklch(0 0 0/.1); outline-offset:-1px;
+}
+@media (prefers-color-scheme:dark) {
+  body :is(.fv-card.fv-news,.fv-card.fv-place,.fv-card.fv-video,.fv-stop).has-photo .fv-photo {
+    outline-color:oklch(1 0 0/.1);
+  }
+}
+/* Perforations distinguish a missing film thumbnail from an empty image slot. */
+body .fv-card.fv-video:not(.has-photo) .fv-thumb {
+  width:74px; background:#243754; box-shadow:inset 0 0 0 1px #ffffff28;
+}
+body .fv-card.fv-video:not(.has-photo) .fv-thumb:before {
+  content:"";position:absolute;inset:5px;
+  background:repeating-linear-gradient(#a5b8d487 0 4px, transparent 4px 9px) left/4px 100% no-repeat,
+    repeating-linear-gradient(#a5b8d487 0 4px, transparent 4px 9px) right/4px 100% no-repeat;
+}
+body .fv-card.fv-video:not(.has-photo) .fv-play {background:white}
+body .fv-card.fv-video:not(.has-photo) .fv-play svg {fill:#243754;stroke:#243754}
+body .fv-card.fv-video:not(.has-photo) .fv-length {color:white;font-size:11px}
+body .fv-card.fv-video.has-photo .fv-thumb .fv-play {box-shadow:0 0 0 1px #ffffff65}
+
+/* Matched scales give walking and driving times a shared visual reference. */
+body .fv-card.fv-place .fv-trip:has(.fv-trip-meter) {position:relative;padding-bottom:7px;min-width:64px}
+.fv-trip-meter,.fv-day-track {
+  height:4px;background:var(--fv-line);border-radius:3px;overflow:hidden;
+}
+.fv-trip-meter {position:absolute;bottom:0;inset-inline:0;width:64px;max-width:100%}
+.fv-trip-meter:before,.fv-day-track:before {
+  content:"";display:block;height:100%;width:100%;background:var(--fv-accent);
+  transform:scaleX(var(--fraction));transform-origin:left;
+}
+body .fv-card.fv-place .fv-title {font-size:17px}
+.fv-route-locator {
+  display:none;position:absolute;top:52px;right:10px;
+  background:#111d30b8;border:1px solid white;border-radius:4px;
+  width:42px;aspect-ratio:696/300;pointer-events:none;
+}
+.fv-map.has-photo.is-zoomed .fv-route-locator {display:block}
+.fv-route-viewport {width:50%;height:50%;border-radius:2px;background:#fff}
+
+/* Keep the original map numbers while tracking progress through the day. */
+.fv-day-progress:not([hidden]) {
+  display:flex;align-items:center;gap:9px;margin-top:16px;padding-top:12px;
+  border-top:1px solid var(--fv-line);font-size:12px;font-weight:550;
+}
+.fv-day-track {flex:1;min-width:0}
+.fv-day-count {font-variant-numeric:tabular-nums;color:var(--fv-muted)}
+.fv-day-progress button {
+  border:0;font:inherit;color:var(--fv-accent);background:none;padding:7px 2px;
+  cursor:pointer;pointer-events:auto;border-radius:7px;
+}
+.fv-day-progress .fv-day-next {padding-inline:9px;background:var(--d-tint)}
+.fv-day-progress button:focus-visible {outline:2px solid var(--fv-accent);outline-offset:2px}
+body .fv-tile.fv-trip-day .fv-stop.is-visited .fv-stop-rail:after {border-inline-start:2px solid var(--fv-accent)}
+.fv-stop.is-visited .fv-stop-name:after {
+  content:"";display:inline-block;width:10px;height:5px;margin-inline-start:8px;
+  border-inline-start:2px solid var(--fv-accent);border-bottom:2px solid var(--fv-accent);
+  transform:translateY(-4px) rotate(-45deg);
+}
+@media (max-width:339px) {
+  .fv-day-progress:not([hidden]) {gap:6px}
+  .fv-day-progress .fv-day-next {padding-inline:6px}
+}
+@media (hover:hover) {
+  .fv-day-progress button:hover {background:var(--fv-accent);color:var(--fv-surface)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .fv-day-track:before {transition:transform .25s ease-out}
+  .fv-stop.is-visited .fv-stop-name:after {animation:fv-tick .2s ease-out}
+  @keyframes fv-tick {from {opacity:0;transform:translateY(-4px) rotate(-45deg) scale(.4)}}
+  .fv-video.has-photo .fv-photo {transition:transform .25s ease-out}
+  @media (hover:hover) {
+    .fv-video.has-photo:hover .fv-photo {transform:scale(1.045)}
+  }
+}

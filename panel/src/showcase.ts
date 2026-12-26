@@ -57,6 +57,7 @@ interface DayParts extends Record<string, unknown> {
   stops: HTMLElement;
   credit: HTMLElement;
   slots: Slot[];
+  resetProgress: () => void;
   /** The stops now on the page, as text. They are only rebuilt when they really change. */
   shown: string;
 }
@@ -118,9 +119,39 @@ export const Day = defineComponent<DayParts>({
         tips.setAttribute("aria-expanded", String(!compact));
         tips.textContent = compact ? "Show tips" : "Hide tips";
       };
+      const stops = el("div", "fv-stops", root);
+      // Session-only checklist. Keep these controls outside the links that open Maps.
+      const tracker = el("div", "fv-day-progress", root);
+      const count = el("span", "fv-day-count", tracker);
+      count.setAttribute("role", "status");
+      const rail = el("div", "fv-day-track", tracker);
+      rail.setAttribute("aria-hidden", "true");
+      const undo = el("button", "fv-day-undo", tracker, "Undo");
+      const next = el("button", "fv-day-next", tracker, "Mark visited");
+      next.type = undo.type = "button";
+      function progress(done: number) {
+        const rows = Array.from(stops.children);
+        tracker.hidden = !rows.length;
+        rows.forEach((row, index) => row.classList.toggle("is-visited", index < done));
+        count.textContent = done + " of " + rows.length + " visited";
+        rail.style.setProperty("--fraction", String(done / (rows.length || 1)));
+        const place = rows[done]?.querySelector(".fv-stop-name")?.textContent || "stop " + (done + 1);
+        next.setAttribute("aria-label", next.title = "Mark " + place + " visited");
+        next.hidden = done === rows.length;
+        undo.hidden = done === 0;
+        next.onclick = () => {
+          progress(done + 1);
+          if (next.hidden) undo.focus();
+        };
+        undo.onclick = () => {
+          progress(done - 1);
+          if (undo.hidden) next.focus();
+        };
+      }
       return {
         root, badge, tips, title: el("h3", "fv-day-title", words), about: el("p", "fv-day-about", words),
-        stops: el("div", "fv-stops", root), credit: el("div", "fv-credit", root, "Photos from Wikipedia"), slots: [], shown: "",
+        stops, resetProgress: () => progress(0),
+        credit: el("div", "fv-credit", root, "Photos from Wikipedia"), slots: [], shown: "",
       };
     },
     update(inst, p, ctx) {
@@ -130,7 +161,7 @@ export const Day = defineComponent<DayParts>({
       setLine(inst.title, text(p.title));
       setLine(inst.about, text(p.about));
       const stops = (Array.isArray(p.stops) ? p.stops : []).filter((s) => s && typeof s === "object").slice(0, MAX_STOPS);
-      const shown = JSON.stringify(stops);
+      const shown = JSON.stringify([day, stops]);
       // Each stop can be pointed at by the pen as `day1.1`, `day1.2` ...
       inst.stops.querySelectorAll<HTMLElement>(":scope > .fv-stop").forEach((stop, i) => {
         const name = partName(ctx, i + 1);
@@ -146,6 +177,7 @@ export const Day = defineComponent<DayParts>({
         if (name) root.setAttribute("data-anchor", name);
       });
       inst.stops.replaceChildren(...built.map(({ root }) => root));
+      inst.resetProgress();
       inst.tips.hidden = !inst.stops.querySelector(".fv-stop-tip");
     },
     dispose: (inst) => inst.slots.forEach(untrack),

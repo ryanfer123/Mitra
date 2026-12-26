@@ -6,25 +6,59 @@ import SwiftUI
 struct ScreenPane: View {
   let model: SettingsModel
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var checkTask: Task<Void, Never>?
+
+  private var accessLabel: String {
+    if model.permissions.checkingScreen { return "Checking display access…" }
+    switch model.permissions.screenCheck {
+    case .allowed: return "Display access verified"
+    case .denied: return "macOS denied display access"
+    case .unavailable: return "Display check unavailable"
+    case nil: return model.permissions.screenRecording ? "Display access allowed" : "Check display access"
+    }
+  }
+
+  private var accessHelp: String {
+    switch model.permissions.screenCheck {
+    case .allowed: "macOS listed a display. The check took no screenshot."
+    case .denied: "If Mitra is already enabled in Screen & System Audio Recording, remove the old entry and add this copy again."
+    case .unavailable: "macOS couldn’t list a display. Try again or use More → Explain a window."
+    case nil: "Check Access asks macOS for available displays without taking a screenshot. For one window, use More → Explain a window."
+    }
+  }
 
   var body: some View {
     let store = model.store
     Form {
       Section {
-        LabeledContent {
-          if !model.permissions.screenRecording {
-            Button("Open System Settings") { model.permissions.openScreenRecording() }
+        HStack {
+          Label(accessLabel, systemImage: model.permissions.screenCheck == .denied ? "exclamationmark.triangle" : "display")
+            .fixedSize(horizontal: false, vertical: true)
+          Spacer()
+          if model.permissions.checkingScreen {
+            ProgressView().controlSize(.small)
+          } else {
+            Button("Check Access") {
+              checkTask = Task { await model.permissions.checkScreenAccess() }
+            }
+            .fixedSize()
           }
-        } label: {
-          Label(model.permissions.screenRecording ? "Display access allowed" : "Choose a window each time",
-                systemImage: model.permissions.screenRecording ? "display" : "macwindow")
+          if model.permissions.screenCheck == .denied ||
+              (!model.permissions.screenRecording && model.permissions.screenCheck != .allowed) {
+            Button("System Settings…") { model.permissions.openScreenRecording() }.fixedSize()
+          }
         }
         Label("Try “Point to Settings” or “Explain my screen”.", systemImage: "text.viewfinder")
           .foregroundStyle(.secondary)
       } header: {
         Text("On-device text recognition")
       } footer: {
-        Text("Use More → Explain a window to share one window. Reading the full display requires Screen Recording permission.")
+        Text(accessHelp).fixedSize(horizontal: false, vertical: true)
+        if model.permissions.screenCheck == .denied {
+          Button("Show this copy of Mitra in Finder") {
+            NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+          }.buttonStyle(.link)
+        }
       }
       Section {
         if model.chosenModel.service == .sarvam {
@@ -32,7 +66,7 @@ struct ScreenPane: View {
         } else {
           Toggle("Share screenshots with " + model.chosenModel.service.name, isOn: Bindable(model.store).sharesScreen)
           if store.canShareScreen && !model.permissions.screenRecording {
-            Text("Allow Screen Recording in System Settings, then reopen Mitra.")
+            Text("Automatic sharing is paused until macOS confirms screen access.")
               .font(.callout).foregroundStyle(.secondary)
           }
         }
@@ -61,6 +95,10 @@ struct ScreenPane: View {
     }
     .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: store.blockedApps)
     .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: store.sharesScreen)
+    .onDisappear {
+      checkTask?.cancel()
+      model.permissions.clearScreenCheck()
+    }
   }
 
   /// Lets the user pick one or more apps, starting in /Applications.

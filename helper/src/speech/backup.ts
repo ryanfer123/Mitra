@@ -6,7 +6,7 @@
  * is stuck.
  *
  *   line 1 ──▶ Sarvam ──▶ sound
- *   line 2 ──▶ Sarvam ──✗ fails or stays silent for 5 seconds
+ *   line 2 ──▶ Sarvam ──✗ fails or stays silent for 3.5 seconds
  *                       └─▶ Mac voice: line 2 again from its start ──▶ sound
  *   line 3 ──────────────▶ Mac voice, at once
  *   (a minute later, or new settings: Sarvam gets another try)
@@ -21,8 +21,8 @@ import type { MacVoice } from "./macVoice.ts";
 import type { TextToSpeech } from "./types.ts";
 
 /** After this long without sound, the Mac's voice takes over. Leaves room for slower free voices while staying under turn.ts's 15 s cap. */
-export const SILENCE_MS = 5_000;
-/** How long the backup stays before the chosen voice is tried again. Each try can cost 5 seconds. */
+export const SILENCE_MS = 3_500;
+/** How long the backup stays before the chosen voice is tried again. */
 export const STAY_MS = 60_000;
 /** A short breath between half a line and the same line again: 0.3 s of silence at 24 kHz, 16 bits. */
 const BREATH = new Uint8Array(24_000 * 2 * 0.3);
@@ -56,7 +56,7 @@ export class VoiceBackup {
 
   private async *speak(chosen: TextToSpeech, text: string, signal: AbortSignal, language?:string): AsyncGenerator<Uint8Array> {
     if (this.now() < this.until) {
-      yield* this.mac.speak(text, signal);
+      yield* this.mac.speak(text, signal, language);
       return;
     }
     let started = false;
@@ -82,7 +82,7 @@ export class VoiceBackup {
 
     let spoke = false;
     try {
-      for await (const piece of this.mac.speak(text, signal)) {
+      for await (const piece of this.mac.speak(text, signal, language)) {
         if (!spoke) {
           // Only now is it certain that the backup works.
           spoke = true;

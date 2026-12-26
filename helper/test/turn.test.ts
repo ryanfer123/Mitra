@@ -2271,3 +2271,39 @@ it.each(["How do I read my clipboard?", "Tell me what Capture Text does", "Do no
   expect(t.sent.some(message => message.type === "turn.localTool")).toBe(false);
   expect(t.modelCalls).toHaveLength(1);
 });
+
+it("speaks only the takeaway and builds matched columns from plain model output", async () => {
+  const t = setup({modelService: () => "Sarvam"});
+  await t.converse("table", "Compare ceramic and steel by durability.",
+    "Steel resists impacts better than ceramic.\n| Property | Ceramic | Steel |\n|--|--|--|\n| Impact | Can shatter | May bend |\n| Scratches | Resists wear | Can scratch |");
+  expect(t.modelCalls[0]!.system).toContain("English only");
+  expect(t.voiceCalls.map(c => c.text)).toEqual(["Steel resists impacts better than ceramic."]);
+  expect(t.sent.some(m => m.type === "turn.drawing" && m.code.includes('Col("Ceramic", ["Can shatter","Resists wear"])'))).toBe(true);
+});
+
+it("uses a single visual completion for explicit step-by-step processes", async () => {
+  const t = setup({modelService: () => "Sarvam"});
+  await t.converse("steps", "Show me how a rainbow forms step by step.",
+    "Rainbow\nRefraction | Water bends light. | water\nReflection | Light bounces inside a drop. | reflect");
+  expect(t.modelCalls).toHaveLength(1);
+  expect(t.modelCalls[0]!.toolsOff).toBe(true);
+  expect(t.sent.some(m => m.type === "turn.drawing" && m.code.includes("Pathway("))).toBe(true);
+});
+
+it("explicitly answers independent English facts in English", async () => {
+  const t = setup({modelService: () => "Sarvam"});
+  await t.converse("fact", "What is the capital of Japan?", "Tokyo.");
+  expect(t.modelCalls[0]!.system).toContain("English only");
+});
+
+it.each(["Explain what's on my screen right now.", "What’s on my screen?", "Please describe my screen now."])(
+  "keeps a direct spoken display request on the Mac after transcription: %s", async text => {
+    const said = vi.fn();
+    const t = setup({said});
+    t.script.transcript = async () => text;
+    t.runner.start("screen");
+    await t.runner.end("screen");
+    expect(t.sent).toContainEqual({type:"turn.localScreen", turnId:"screen", text});
+    expect(t.modelCalls).toHaveLength(0);
+    expect(said).not.toHaveBeenCalled();
+  });

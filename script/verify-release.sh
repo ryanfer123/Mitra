@@ -25,11 +25,16 @@ from pathlib import Path
 app = Path(sys.argv[1])
 assert not any(f.name.startswith(".env") for f in app.rglob("*"))
 lessons = json.loads((app / "Resources/lessons.json").read_text())
-assert len(lessons) == 5
+expected = {"Electric motor", "Water molecule", "Methane molecule", "Carbon dioxide molecule", "Earth and Moon", "Water cycle"}
+assert len(lessons) == len(expected) and {lesson["title"] for lesson in lessons} == expected, "Unexpected lesson catalog"
 for lesson in lessons:
     for language in ["hi", "en"]:
-        assert lesson[language]["lines"][0].startswith("root = Figure(")
-        assert len(lesson[language]["speech"]) >= 1
+        scene = lesson[language]
+        if lesson["title"] == "Water cycle":
+            assert scene["lines"] == ["root = Stack([cycle])", f'cycle = RainCycle("{language}")'], language
+        else:
+            assert scene["lines"][0].startswith("root = Figure("), (lesson["title"], language)
+        assert scene["speech"] and all(line.strip() for line in scene["speech"]), (lesson["title"], language)
 times = []
 for _ in range(5):
     start = time.monotonic()

@@ -23,7 +23,8 @@ import { searchAbility } from "./abilities/search.ts";
 import { weatherAbility } from "./abilities/weather.ts";
 import { AppActions } from "./actions/appActions.ts";
 import { createGitHub } from "./builds/github.ts";
-import { messageFor } from "./errors.ts";
+import { messageFor, ServiceError } from "./errors.ts";
+import { withTimeLimit } from "./streams.ts";
 import { checkKey } from "./settings/keyCheck.ts";
 import { sampleFor } from "./settings/voiceSample.ts";
 import { createGoogleAuth } from "./google/auth.ts";
@@ -330,12 +331,25 @@ async function tryVoice(id: string, voice: string) {
   sample?.abort();
   const mine = (sample = new AbortController());
   try {
-    for await (const pcm of createVoice(voice, keys, true).speak(sampleFor(voice), mine.signal)) {
+    const speaker = createVoice(voice, keys, true);
+    // Auditions should never silently substitute another speaker. Bound the wait
+    // even if a provider stalls after delivering the first part of a sample.
+    const sound = withTimeLimit({
+      open: (signal) => speaker.speak(sampleFor(voice), signal),
+      signal: mine.signal,
+      firstMs: 14_000,
+      gapMs: 8_000,
+      tooLate: new ServiceError(speaker.service, "unavailable"),
+    });
+    for await (const pcm of sound) {
+      if (mine.signal.aborted) return;
       send({ type: "voice.sample", id, pcm: Buffer.from(pcm).toString("base64") });
     }
     if (!mine.signal.aborted) send({ type: "voice.sampleEnd", id });
   } catch (error) {
     if (!mine.signal.aborted) send({ type: "voice.sampleEnd", id, message: messageFor(error) });
+  } finally {
+    if (sample === mine) sample = undefined;
   }
 }
 
@@ -357,6 +371,7 @@ function handle(message: AppMessage): void {
       backup.reset(); // perhaps there is a new key
       break;
     case "turn.start":
+      sample?.abort();
       runner.start(message.turnId, message.jobId);
       break;
     case "turn.audio":
@@ -367,6 +382,7 @@ function handle(message: AppMessage): void {
       void runner.end(message.turnId, message.focus);
       break;
     case "turn.text":
+      sample?.abort();
       void runner.reply(message.turnId, message.text, message.focus);
       break;
     case "turn.card":

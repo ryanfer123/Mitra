@@ -104,7 +104,7 @@ export class Pacer {
     if (line <= this.startedUpTo) this.revealThrough(this.parts.length - 1);
   }
 
-  // Show the first usable table or solid once. Leave the speech clock untouched,
+  // Show the first usable card or solid once. Leave the speech clock untouched,
   // so later geometry and labels still land with their narration.
   preview(): boolean {
     if (!this.active || this.startedUpTo >= 0) return false;
@@ -120,7 +120,7 @@ export class Pacer {
       this.revealThrough(this.parts.length - 1);
       return true;
     }
-    const immediate = last.line === 0 && /^\$?\w+\s*=\s*(?:Table|RainCycle|Phrase|Pathway)\(/.test(last.code);
+    const immediate = last.line === 0 && /^\$?\w+\s*=\s*(?:Table|RainCycle|Phrase|Pathway|Weather|News|Video|Place|Map|Day)\(/.test(last.code);
     const solid = this.parts.some(p => /=\s*Figure\(/.test(p.code)) &&
       /=\s*(?:Box|Cyl|Sphere|Torus|Tube|Lathe|Extrude|Gear|Helix)\(/.test(last.code);
     if ((!immediate && !solid) || !this.parts.slice(0,-1).every(p => FREE.test(p.code))) return false;

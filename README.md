@@ -7,8 +7,8 @@
 </p>
 <p align="center">
   <a href="https://mitra-mac.vercel.app/#demo"><strong>Watch the demo</strong></a> ·
-  <a href="https://github.com/ryanfer123/Mitra/releases/tag/v0.4.0"><strong>Download 0.4.0 for Apple silicon</strong></a> ·
-  <a href="docs/releases/0.4.0.md">Release notes</a> ·
+  <a href="https://github.com/ryanfer123/Mitra/releases/tag/v0.5.0"><strong>Download 0.5.0 for Apple silicon</strong></a> ·
+  <a href="docs/releases/0.5.0.md">Release notes</a> ·
   <a href="#mitra-cloud">Mitra Cloud</a> ·
   <a href="#development">Build from source</a>
 </p>
@@ -21,12 +21,11 @@
 
 **Apple silicon · macOS 26 or later** · Mitra runs in the menu bar.
 
-| Choose a version | First thing to try |
-| --- | --- |
-| [**Download the 0.4.0 DMG**](https://github.com/ryanfer123/Mitra/releases/tag/v0.4.0) | Drag Mitra to Applications and launch it. Press **⌥ Space → Visuals** and choose a 3D lesson. Node is bundled. |
-| [**Build from source**](#development) | Press **⌥ Space → Water cycle** to try the interactive quiz. Open **More** for additional lessons, examples and Mac tools. |
+1. [**Download the 0.5.0 DMG**](https://github.com/ryanfer123/Mitra/releases/download/v0.5.0/Mitra-0.5.0-macOS-arm64.dmg), drag Mitra into Applications and open it. The installer includes Node.
+2. Press **⌥ Space** and choose **Water in 3D**, **Water cycle** or **Moon in Hindi**. All three work offline without an account. Open **More** for the other lessons and Mac tools.
+3. For online questions, voice conversations and follow-up edits, [connect Sarvam](#direct-sarvam-and-privacy). [Mitra Cloud](#mitra-cloud) also offers text answers for approved accounts.
 
-The app screenshots show the **source build**. The 0.4.0 installer and video predate the new dashboard, quiz, interactive cards and redesigned Mac tools. The installer is ad hoc signed and lacks Apple notarization. If macOS blocks it, see [Apple’s guidance on downloaded apps](https://support.apple.com/en-us/102445).
+The installer is ad hoc signed and lacks Apple notarization. If macOS blocks it, see [Apple’s guidance on downloaded apps](https://support.apple.com/en-us/102445).
 
 | To do this | Use |
 | --- | --- |
@@ -42,7 +41,7 @@ The app screenshots show the **source build**. The 0.4.0 installer and video pre
 
 ## A two-minute learning break
 
-For a New Year’s goal of learning one idea a day, start with a question you can check for yourself. **Which stage of the water cycle forms clouds?** The first three steps work in the source build without an account.
+For a New Year’s goal of learning one idea a day, start with a question you can check for yourself. **Which stage of the water cycle forms clouds?** The first three steps work without an account.
 
 1. Press **⌥ Space** and choose **Water cycle**. Select a stage or click its number on the diagram.
 2. Click **Test yourself**. Try **Evaporation**, then **Condensation**. The first answer gives a hint and the second explains why clouds form. Choose **Next question** to continue the four-question quiz.
@@ -65,29 +64,44 @@ For a New Year’s goal of learning one idea a day, start with a question you ca
 
 Built-in diagrams and 3D lessons use authored scenes so they open without waiting for a chat completion. Sightseeing photos come from external sources. Mitra does not synthesize photorealistic images.
 
-## Interactive cards in the source build
+## Interactive cards
 
-These screenshots use example content. Try the three prompts below in a direct Sarvam session. The forecast needs a network connection, and place photos depend on availability.
+### Find a dry hour for a walk
 
-- **“Show me the weather in Mumbai this week.”** Select a day and switch between hourly temperature, precipitation and wind when available. Select it again to return to current conditions. Open the illustrated header to visit the source.
-- **“Plan two days in Mumbai. Show me the stops on a map.”** Match each stop to its map number. A time-of-day illustration holds the photo’s place while it loads. Zoom the map, drag to explore and use **Hide tips** for a compact itinerary. Select a linked stop to open directions.
-- **“Explain visually how a rainbow forms.”** On a step-by-step card, select a heading to fold or reveal its explanation. Tab and Space work on the controls too.
+Ask **“Show me the weather in Mumbai this week.”** Choose **Precipitation**, then drag across the chart to compare hours. Pick another day to see its forecast. Select that day again to return to current conditions. The header opens the source.
 
-| Forecast preview | How a rainbow forms |
+| Hourly rain chance in Mumbai | Temperature through the day in Kyoto |
 | :---: | :---: |
-| ![Illustrated forecast with daily temperature ranges, using sample weather data](docs/images/forecast.png) | ![Example step-by-step card showing a light ray entering a raindrop](docs/images/rainbow.png) |
+| ![Mumbai sample with a 70% chance of rain at 10 am](docs/images/mumbai-forecast.png) | ![Kyoto sample showing 20°C at 11 am on the temperature curve](docs/images/forecast.png) |
+
+These cards show sample data. Live forecasts use Open-Meteo and need an internet connection. Hourly detail depends on availability.
+
+### Plan a trip or work through a question
+
+Try these prompts in a direct Sarvam session.
+
+- **“Plan two days in Mumbai. Show me the stops on a map.”** Match each stop to its map number. Zoom the map, drag to explore and use **Hide tips** for a compact itinerary. Select a linked stop to open directions. Photos appear when available.
+- **“Explain visually how a rainbow forms.”** On a step-by-step card, select a heading to fold or reveal its explanation. Tab and Space work on the controls too.
+- **“Compare ceramic and steel by durability.”** Mitra can put their properties side by side in a table and speak the main tradeoff.
+
+| Explore a route | How a rainbow forms |
+| :---: | :---: |
+| ![Mumbai itinerary with photos and collapsible tips](docs/images/trip.png) | ![Example step-by-step card showing a light ray entering a raindrop](docs/images/rainbow.png) |
+
+### Work with your own numbers
 
 - Type `Chart sales: Jan 32, Feb 48, Mar 41, Apr 67` and choose **Highest first**. The speaker beside a row starts reading from that month.
 - When facts share a unit, select a nonzero value to compare the others against it. In a table, use the small bar icon in a numeric header to switch the highlighted column.
-- **Hide translation** lets you practice recalling a phrase before revealing it. In a diagram, the arrows move through the labels. On a 3D model, select a label to highlight it and use the arrow keys to move between parts.
 
-| Sort monthly changes | Explore a route |
+| Sort monthly changes | Compare quantities |
 | :---: | :---: |
-| ![Monthly chart with positive and negative values, sorting and speech](docs/images/chart.png) | ![Mumbai itinerary with photos and collapsible tips](docs/images/trip.png) |
+| ![Monthly chart with positive and negative values, sorting and speech](docs/images/chart.png) | ![Choose a baseline to compare pages read](docs/images/comparison.png) |
 
-| Compare quantities | Practice a translation |
-| :---: | :---: |
-| ![Choose a baseline to compare pages read](docs/images/comparison.png) | ![Translation from English to Hindi with a recall control](docs/images/translation.png) |
+### Practice a translation
+
+Choose **More → Translate a phrase…**, edit the example and press **Return**. The phrase card lets you hide the answer and check your pronunciation against the spoken translation.
+
+<p align="center"><img src="docs/images/translation.png" width="460" alt="English and Hindi versions of a question about the nearest station, with a recall control"></p>
 
 ## Choose a voice
 
@@ -97,14 +111,14 @@ Open **Settings → Voice**. Search for a speaker or style. Click the play butto
 
 ## Explore in 3D
 
-Choose **More → Earth and Moon**. Drag to rotate, scroll to zoom and choose **हिन्दी** to switch the explanation. The six built-in 3D lessons cover Saturn, Earth and Moon, an electric motor, water, methane and carbon dioxide. They work offline with the voices installed on your Mac.
+Choose **More → Earth and Moon**. Drag to rotate, scroll to zoom and choose **हिन्दी** to switch the explanation. Select a label to highlight it and use the arrow keys to move between parts. The six built-in 3D lessons cover Saturn, Earth and Moon, an electric motor, water, methane and carbon dioxide. They work offline with the voices installed on your Mac.
 
 | Electric motor | Water in Hindi | Earth and Moon |
 | :---: | :---: | :---: |
 | [![Cutaway showing the motor shaft, winding, rotor and stator](docs/images/motor.png)](docs/images/motor.png) | [![Water molecule with oxygen and hydrogen labeled in Hindi](docs/images/water-hi.png)](docs/images/water-hi.png) | [![Earth and the Moon with a schematic orbital path](docs/images/orbit.png)](docs/images/orbit.png) |
 | See how the rotor turns. | Inspect the bent molecule. | Follow the orbit. |
 
-In the source build, double-click a handle to arrange related visuals, or use the split rectangle to snap one window. Toggle the label icon for an unobstructed model. Drag a visual by its handle. Resize it from the lower-right corner or use the diagonal arrows to fit it again. In a direct Sarvam session, select the pencil and circle a part. An orange outline confirms the selection. Ask **“Make this green.”** The assistant receives the selected part reference. Unmatched ink stays on the widget.
+Double-click a handle to arrange related visuals, or use the split rectangle to snap one window. Toggle the label icon for an unobstructed model. Drag a visual by its handle. Resize it from the lower-right corner or use the diagonal arrows to fit it again. In a direct Sarvam session, select the pencil and circle a part. An orange outline confirms the selection. Ask **“Make this green.”** The assistant receives the selected part reference. Unmatched ink stays on the widget.
 
 ## Things to try
 
@@ -119,7 +133,7 @@ In the source build, double-click a handle to arrange related visuals, or use th
 
 ## Work with files and text on your Mac
 
-Press **⌥ Space** to open the launcher. These tools run locally in the source build without a Sarvam account.
+Press **⌥ Space** to open the launcher. These tools run locally without a Sarvam account.
 
 <p>
   <img src="docs/images/folder-scan.png" width="49%" alt="Folder report with a proportional storage bar, file counts and sizes by category">
@@ -158,13 +172,15 @@ For live Sarvam transcription, speech and conversational visual edits, select Sa
 
 For local dictation, grant Microphone and Speech Recognition. Accessibility enables broader keyboard handling. Without it, global Escape may be unavailable. Right-click the launcher microphone for a spoken test. For **Capture text** and full-display reading, allow Screen Recording. For a single window, choose **More → Explain a window…** when macOS offers a picker. Review excluded apps in **Settings → Screen**. Mitra keeps screen summaries on the Mac. A spoken command can still go through the configured transcription provider.
 
+If macOS shows Mitra enabled but Capture Text fails, choose **Settings → Screen → Check Access**. This asks macOS for a list of displays without taking a screenshot. If macOS declines, use **Show this copy of Mitra in Finder** to identify the running app. Remove the old Mitra entry from Screen & System Audio Recording and add this copy, then reopen it. You can also press **⇧⌃⌘4**, drag over text and choose **Read copied image**.
+
 ## Demo video
 
 [![Watch the Mitra demo showing a Mumbai itinerary with a map and two day cards](site/poster.jpg)](https://mitra-mac.vercel.app/#demo)
 
-[Watch the 72-second walkthrough](https://mitra-mac.vercel.app/#demo) · [Open the MP4](https://mitra-mac.vercel.app/mitra.mp4)
+[Watch the 59-second walkthrough](https://mitra-mac.vercel.app/#demo) · [Open the MP4](https://mitra-mac.vercel.app/mitra.mp4)
 
-The walkthrough combines staged desktop scenes, native sample screens and Mitra’s 3D renderer. It shows a Mumbai itinerary, an edit to a water molecule, two background jobs, voice selection and an explanation in Hindi. Timing is edited.
+Plan two days in Mumbai, explore the forecast, change the oxygen atom in a water molecule and hear a Moon orbit lesson in Hindi. This edited demo uses Mitra’s renderer, staged desktop scenes, a schematic map and sample weather. Its timings do not measure response latency.
 
 ## Development
 

@@ -32,3 +32,20 @@ it("never replays failed or incomplete lines and respects cancellation on hits",
   expect(await play("a", AbortSignal.abort())).toEqual([]);
   expect(calls).toEqual(["error","error","a","a"]);
 });
+
+it("keeps automatic, Hindi and Marathi pronunciation separate for identical text", async () => {
+  const calls: (string | undefined)[] = [];
+  const voice = cachedVoice({
+    service: "Sarvam",
+    async *speak(_text, _signal, language) {
+      calls.push(language);
+      yield Uint8Array.of(calls.length, 0);
+    },
+  });
+  const heard: number[] = [];
+  for (const language of [undefined, "hi-IN", "mr-IN", "hi-IN", undefined, "mr-IN"]) {
+    for await (const pcm of voice.speak("१२", new AbortController().signal, language)) heard.push(pcm[0]!);
+  }
+  expect(calls).toEqual([undefined, "hi-IN", "mr-IN"]);
+  expect(heard).toEqual([1, 2, 3, 2, 1, 3]);
+});

@@ -7,7 +7,10 @@ public enum LocalScreen: Equatable, Sendable {
 
   public init?(_ command: String) {
     let line = command.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-    if ["explain my screen", "explain this screen", "summarize my screen", "summarise my screen"].contains(line.lowercased()) {
+    // Match only direct requests. A translation, quotation or a question about
+    // permissions must never start a local display read.
+    let phrase = line.lowercased().replacingOccurrences(of: "’", with: "'")
+    if phrase.wholeMatch(of: /(?:please )?(?:(?:explain|summari[sz]e|describe) (?:my|this) screen|(?:(?:explain|summari[sz]e|describe) )?what(?:'s| is) on my screen)(?: right now| now)?/) != nil {
       self = .explain
       return
     }

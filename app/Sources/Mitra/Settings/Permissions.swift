@@ -1,4 +1,4 @@
-// What macOS allows Mitra to do, for Settings. Looking never shows a pop-up.
+// Refresh is always silent. Explicit access checks can trigger Apple's permission dialog.
 
 import AVFoundation
 import AppKit
@@ -11,6 +11,8 @@ final class Permissions {
   /// Needed to notice the talk keys while another app is in front.
   private(set) var accessibility = true
   private(set) var screenRecording = true
+  private(set) var screenCheck: ScreenCapturer.Access?
+  private(set) var checkingScreen = false
   @ObservationIgnored private var isSample = false
 
   init() { refresh() }
@@ -22,7 +24,26 @@ final class Permissions {
     // Set only what changed, so the window isn't drawn again every second.
     if microphone != mic { microphone = mic }
     if accessibility != AXIsProcessTrusted() { accessibility.toggle() }
-    if screenRecording != ScreenCapturer.isAllowed { screenRecording.toggle() }
+    let preflight = ScreenCapturer.isAllowed
+    if screenRecording != preflight {
+      screenRecording = preflight
+      screenCheck = nil
+    }
+  }
+
+  /// A successful manual check is not a grant for passive screen sharing.
+  func checkScreenAccess() async {
+    guard !isSample, !checkingScreen else { return }
+    checkingScreen = true
+    defer { checkingScreen = false }
+    let access = await ScreenCapturer.checkAccess()
+    guard !Task.isCancelled else { return }
+    screenRecording = ScreenCapturer.isAllowed
+    screenCheck = access
+  }
+
+  func clearScreenCheck() {
+    screenCheck = nil
   }
 
   /// macOS asks about the microphone once. After a no, only System Settings can change it.

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#dfe7f6">
 <meta name="description" content="Meet Mitra, a voice assistant for macOS. Explore interactive 3D models, hear answers in your language and ask follow-up questions from any app.">
-<title>Mitra · Your Mac, out loud.</title>
-<meta property="og:title" content="Mitra · Your Mac, out loud.">
+<title>Mitra · A voice assistant for your Mac</title>
+<meta property="og:title" content="Mitra · A voice assistant for your Mac">
 <meta property="og:description" content="Plan a trip, change a 3D model and switch languages by voice on macOS.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mitra-mac.vercel.app/">
@@ -32,32 +32,37 @@
   <header class="wrap">
     <a class="brand" href="#overview"><img width="46" height="46" src="mark.svg" alt="">Mitra</a>
     <nav aria-label="Main" id="links">
-      <a href="#examples">Examples</a><a href="#demo">Demo</a><a href="#playground">Playground</a><a href="#tools">Mac tools</a><a href="#shortcuts">Shortcuts</a><a href="#faq">FAQ</a>
+      <a href="#examples">Examples</a><a href="#demo">Demo</a><a href="#languages">Languages</a><a href="#tools">Mac tools</a><a href="#shortcuts">Shortcuts</a><a href="#faq">FAQ</a>
     </nav>
     <button class="pill get" data-download>Get Mitra <svg aria-hidden="true"><use href="#arrow"/></svg></button>
     <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="links"><span></span><span></span></button>
   </header>
   <div class="wrap stage">
     <div class="pitch">
-      <h1 id="title">Your Mac,<br><em>out loud.</em></h1>
-      <p>Hold Control and Option to ask a question. Mitra answers by voice and draws a map, a diagram or a 3D model right on your Mac.</p>
+      <h1 id="title">Ask out loud.<br><em>See the answer.</em></h1>
+      <p>Mitra is a voice assistant for Mac. Hold <strong>Control + Option</strong> to ask a question and get a spoken answer with a map, chart or 3D model beside your work.</p>
       <div class="actions">
         <button class="pill" data-download><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac</button>
-        <button class="pill watch" data-start="0"><svg aria-hidden="true"><use href="#play"/></svg>Watch demo</button>
+        <button class="pill watch" data-start="0"><svg aria-hidden="true"><use href="#play"/></svg>Watch demo <span>0:59</span></button>
       </div>
-      <span class="requirements">Apple silicon · macOS 26 or later · v0.4.0</span>
+      <span class="requirements">Apple silicon · macOS 26 or later · v0.5.0</span>
     </div>
     <div class="sample">
-      <div class="sky" aria-hidden="true">
-
-        <div class="float"><img fetchpriority="high" class="planet" draggable="false" alt="" src="saturn.webp" width="840" height="420"></div>
-      </div>
+      <div class="desktop">
+        <div class="menubar" aria-hidden="true"><svg><use href="#apple"/></svg><b>Finder</b> <span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span>
+          <img src="mark.svg" alt="">9:41 AM
+        </div>
+        <div class="tray"><img src="launcher.png" alt="Mitra on macOS with its question field, microphone and local tools" fetchpriority="high"></div>
+        <div class="sky" aria-hidden="true">
+          <img class="planet" draggable="false" alt="" src="saturn.webp" width="840" height="420">
+        </div>
       <button id="listen" class="sound" type="button" aria-label="Play Mitra’s Saturn answer" aria-pressed="false">
         <span class="sound-icon"><svg aria-hidden="true"><use href="#play"/></svg></span>
         <span class="wave" aria-hidden="true"></span>
-        <span class="question" aria-live="polite">Show me Saturn in 3D</span>
+        <span class="question" aria-live="polite">Hear Mitra explain Saturn</span>
         <span class="time" aria-hidden="true">0:08</span>
       </button>
+      </div>
       <audio id="voice" src="saturn.m4a" preload="none"></audio>
     </div>
   </div>
@@ -65,32 +70,54 @@
 </section>
 <section class="examples wrap" id="examples" aria-labelledby="examples-title">
   <div class="examples-text" data-reveal>
-    <h2 id="examples-title">What would <br>you ask?</h2>
-    <p>Choose a prompt to preview its answer.</p>
+    <h2 id="examples-title">Answers you <br>can explore.</h2>
+    <p>Try the forecast, or pick a question to see how Mitra answers it.</p>
     <select id="choose-example" aria-label="Example question" aria-controls="answer"></select>
     <div class="prompts" role="group" aria-label="Example questions">
-      <button aria-pressed="true" aria-controls="answer" data-example="cycle">Show me the water cycle</button>
+      <button aria-pressed="true" aria-controls="answer" data-example="weather">What’s the weather in Mumbai?</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="cycle">Show me the water cycle</button>
       <button aria-pressed="false" aria-controls="answer" data-example="rainbow">How does a rainbow form?</button>
       <button aria-pressed="false" aria-controls="answer" data-example="translate">Ask for the station in Hindi</button>
       <button aria-pressed="false" aria-controls="answer" data-example="motor">Show me inside a motor</button>
       <button aria-pressed="false" aria-controls="answer" data-example="trip">Plan a day in South Mumbai</button>
     </div>
   </div>
-  <figure id="answer" aria-live="polite">
+  <figure id="answer">
     <div class="capture">
-      <img data-shot="cycle" src="water-cycle.png" width="672" height="920" alt="A four-stage water cycle quiz with an illustrated landscape">
+      <div data-shot="weather" class="forecast" aria-label="Mumbai sample forecast" role="group">
+        <img class="forecast-sky" src="mumbai-0.webp" width="700" height="272" loading="lazy" alt="Mumbai, India. Mainly clear, 27°C.">
+        <div class="forecast-metrics" role="group" aria-label="Chart metric">
+          <button type="button" aria-pressed="true" data-unit="temp">Temperature</button>
+          <button type="button" aria-pressed="false" data-unit="precip">Rain chance</button>
+          <button type="button" aria-pressed="false" data-unit="wind">Wind</button>
+        </div>
+        <div class="forecast-plot">
+          <span class="reading" aria-hidden="true"></span>
+          <svg aria-hidden="true" viewBox="0 0 345 76" preserveAspectRatio="none">
+            <path d="M0 10H345 M0 40H345 M0 70H345" stroke="#ffffff30" stroke-dasharray="3 4"/>
+            <polygon fill="currentColor" opacity=".12"/>
+            <polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+          </svg>
+          <span class="marker" aria-hidden="true"></span>
+          <input aria-label="Hour in Mumbai" type="range" min="0" max="23" value="16">
+        </div>
+        <div class="forecast-times" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+        <div class="forecast-days" role="group" aria-label="Forecast day"></div>
+        <small>Sample forecast · <a href="https://open-meteo.com/" class="inline">Open-Meteo</a></small>
+      </div>
+      <img hidden data-shot="cycle" src="water-cycle.png" width="672" height="920" alt="A four-stage water cycle quiz with an illustrated landscape">
       <img hidden data-shot="rainbow" src="rainbow.png" width="672" height="962" loading="lazy" alt="Illustrated light rays reflecting inside a droplet">
       <img hidden data-shot="translate" src="translation.png" width="672" height="554" loading="lazy" alt="Where is the nearest station? In Hindi, निकटतम स्टेशन कहाँ है?">
       <img hidden data-shot="motor" src="motor.png" width="906" height="765" loading="lazy" alt="A 3D cutaway of a motor with labeled parts">
       <img hidden data-shot="trip" src="trip.png" width="886" height="776" loading="lazy" alt="A Mumbai route with photos of the Gateway of India and Marine Drive">
     </div>
-    <figcaption>Pick a stage, then test yourself in English or Hindi.</figcaption>
+    <figcaption aria-live="polite">Pick a day and drag across the chart to explore each hour.</figcaption>
   </figure>
-  <p class="note provenance">Screenshots from the <a class="inline" href="https://github.com/ryanfer123/Mitra#development">source build</a>. The quiz, visual steps and bilingual phrase cards are newer than the v0.4.0 download. <a class="inline" href="answers.mp4">Watch the cards in motion (15s)</a></p>
+  <p class="note provenance"><a class="inline" href="answers.mp4">See more interactive answers (15s)</a></p>
 </section>
 <section class="tour wrap" id="demo" aria-labelledby="tour-title">
   <div class="intro" data-reveal>
-    <h2 id="tour-title">Watch the walkthrough.</h2>
+    <h2 id="tour-title">Mitra in 59 seconds.</h2>
     <a href="mitra.mp4" download="Mitra-Hackathon-Demo.mp4">Download video <svg aria-hidden="true"><use href="#down"/></svg></a>
   </div>
   <div class="screen" data-reveal>
@@ -98,52 +125,43 @@
       <source src="mitra.mp4" type="video/mp4">
       <track kind="captions" label="English & Hindi" srclang="en" src="captions.vtt">
     </video>
-    <button class="cover" data-start="0" aria-label="Play the Mitra demo, 1 minute 12 seconds">
+    <button class="cover" data-start="0" aria-label="Play the Mitra demo, 59 seconds">
       <img src="mumbai.webp" width="1672" height="941" loading="lazy" alt="">
       <span class="cover-title" aria-hidden="true">“Plan two days in Mumbai.”</span>
       <span class="play"><svg aria-hidden="true"><use href="#play"/></svg></span>
-      <span class="runtime">1:12</span>
+      <span class="runtime">0:59</span>
     </button>
   </div>
   <div class="chapters" role="group" aria-label="Jump to a chapter"></div>
-  <p class="note" id="production">This edited walkthrough combines Mitra’s 3D renderer, staged desktop scenes and voices generated with Sarvam’s latest TTS model.</p>
+  <p class="note" id="production">This edited demo uses Mitra’s renderer, staged desktop scenes, a schematic map, sample weather and speech generated with Sarvam’s latest TTS model.</p>
 </section>
-<section id="playground" aria-labelledby="lab-title">
-  <div class="lab wrap">
-    <div class="model" data-reveal>
-      <canvas id="water" width="1200" height="900" tabindex="0" aria-label="Water molecule. Drag or use arrow keys to rotate. Press Home to reset.">A water molecule has one oxygen and two hydrogen atoms.</canvas>
-      <div class="model-tools"><span>Drag to rotate</span><button id="reset" aria-label="Reset rotation" title="Reset rotation"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4v6h6M3.5 10A8.5 8.5 0 1 1 5 17" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<section id="languages" aria-labelledby="languages-title">
+  <div class="listening wrap">
+    <div data-reveal>
+      <h2 id="languages-title">Ask in English.<br><em>Hear it in Hindi.</em></h2>
+      <p>Practise a phrase before you need it. Ask Mitra for a translation, listen to the pronunciation, then hide the answer and try saying it yourself.</p>
+      <p class="credit">Voice samples from Sarvam AI</p>
     </div>
-    <div class="controls" data-reveal>
-      <h2 id="lab-title">Change it<br><em>as you go.</em></h2>
-      <p>Drag the molecule, change the oxygen atom’s color and play a recorded explanation in English or Hindi.</p>
-      <div class="options">
-        <div class="colors" role="group" aria-label="Oxygen color">
-          <span>Oxygen</span>
-          <button aria-label="Red" aria-pressed="true" data-color="#f45042"></button>
-          <button aria-label="Purple" aria-pressed="false" data-color="#a47aff"></button>
-          <button aria-label="Blue" aria-pressed="false" data-color="#459fff"></button>
-          <button aria-label="Green" aria-pressed="false" data-color="#54cf90"></button>
-        </div>
-        <div class="languages" role="group" aria-label="Language">
-          <button data-lang="en" aria-pressed="true">English</button>
-          <button data-lang="hi" lang="hi" aria-pressed="false">हिन्दी</button>
-        </div>
-      </div>
-      <button class="sound" id="explain" type="button" aria-pressed="false">
+    <div class="conversation" data-reveal>
+      <button data-sample="q" aria-pressed="false">
         <span class="sound-icon"><svg aria-hidden="true"><use href="#play"/></svg></span>
-        <span class="audio-title">Play explanation</span>
-        <span class="wave" aria-hidden="true"></span>
+        <span><small>English</small>Where is the nearest station?</span>
       </button>
-      <audio id="lesson" preload="none" src="water-en.m4a"></audio>
-      <p class="caption" aria-live="polite"></p>
+      <audio id="audio-q" preload="none" src="station-q.m4a"></audio>
+      <button data-sample="a" aria-pressed="false">
+        <span class="sound-icon"><svg aria-hidden="true"><use href="#play"/></svg></span>
+        <span><small>Hindi</small><span lang="hi">निकटतम स्टेशन कहाँ है?</span></span>
+      </button>
+      <audio id="audio-a" preload="none" src="station-a.m4a"></audio>
+      <button class="recall" aria-expanded="true">Hide translation</button>
+      <div class="audio-error" role="status"></div>
     </div>
   </div>
 </section>
 <section id="tools" class="utilities wrap" aria-labelledby="tools-title">
   <div class="utilities-heading" data-reveal>
-    <h2 id="tools-title">Right on <em>your Mac.</em></h2>
-    <p>Find what’s taking up space or lift text from a screenshot. Mitra handles the files, pictures and words on your Mac.</p>
+    <h2 id="tools-title">Work with <em>your files.</em></h2>
+    <p>Scan a folder for large files, copy text from an image, or listen to your notes. These tools run locally on your Mac.</p>
   </div>
   <div class="tool-picker" role="group" aria-label="Preview a Mac tool">
     <button type="button" data-tool="folder" aria-pressed="true" aria-controls="tool-preview">
@@ -177,13 +195,13 @@
       <figcaption>Copy a screenshot, then choose More → Read text in copied image. Copy the figures into your notes.</figcaption>
     </figure>
   </div>
-  <p class="note tools-source">These previews show local build 15. The updated reports, text search and copied image reader are newer than the v0.4.0 download. <a class="inline" href="https://github.com/ryanfer123/Mitra#development">Build instructions</a></p>
+  <p class="note tools-source">Screen capture needs macOS permission. You can also copy a selection with ⇧⌃⌘4 and choose Read copied image.</p>
 </section>
 <section class="learn wrap" aria-label="Using Mitra">
   <div id="shortcuts" data-reveal>
     <h2>A shortcut away.</h2>
     <p>Bring up Mitra from any app on your Mac.</p>
-    <figure class="launcher"><img src="launcher.png" loading="lazy" alt="Mitra’s Mac launcher in the source build with a question field and quick actions"><figcaption>Launcher in the source build</figcaption></figure>
+
     <dl>
       <div><dt><kbd>⌃ Control</kbd><kbd>⌥ Option</kbd></dt><dd>Hold to talk or interrupt</dd></div>
       <div><dt><kbd>⌥ Option</kbd><kbd>Space</kbd></dt><dd>Type a question</dd></div>
@@ -209,11 +227,11 @@
 <dialog id="access" aria-labelledby="download-title">
 <form method="dialog"><button class="close" aria-label="Close">×</button></form>
 <img width="80" height="80" src="mark.svg" alt=""><h2 id="download-title">Mitra for Mac</h2>
-<p>Version 0.4.0 for Apple silicon Macs with macOS 26 or later. The updated launcher, study cards and Mac tools shown here are from a newer source build.</p>
+<p>Version 0.5.0 for Apple silicon Macs with macOS 26 or later. Includes the updated launcher, study cards and Mac tools.</p>
 <p>Open the disk image, drag Mitra into Applications, then launch it from there. Press ⌥ Space to get started.</p>
 <p class="note">This build is ad hoc signed. Apple hasn’t notarized it, so macOS may block it.</p>
-<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.4.0/Mitra-0.4.0-macOS-arm64.dmg">Download DMG · 42 MB ↓</a>
-<p class="note"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.4.0">Release notes and checksum</a> · <a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
+<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.5.0/Mitra-0.5.0-macOS-arm64.dmg">Download DMG · 42 MB ↓</a>
+<p class="note"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.5.0">Release notes and checksum</a> · <a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
 </dialog>
 </body>
 </html>

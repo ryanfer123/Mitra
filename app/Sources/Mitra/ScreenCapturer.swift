@@ -7,12 +7,13 @@
 
 import CoreGraphics
 import Foundation
+import MitraCore
 import ScreenCaptureKit
 import Synchronization
 
 struct ScreenCapturer {
   enum Failure: Error {
-    /// Screen Recording is off for Mitra in System Settings.
+    /// The system declined this operation, or passive capture isn't authorized.
     case notAllowed
     /// Anything else: display gone, macOS error, cancelled.
     case failed
@@ -21,8 +22,31 @@ struct ScreenCapturer {
   /// The longer side of a snapshot, in pixels. Matches the plan's limit for the model's image input.
   static let maxSide: CGFloat = 2048
 
-  /// Asks macOS (without any pop-up) whether Screen Recording is on for Mitra.
+  /// Passive hint only. Keep background capture conservative even if an explicit check succeeds.
   static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
+
+  enum Access: Sendable, Equatable { case allowed, denied, unavailable }
+
+  /// Explicit user requests only. ScreenCaptureKit may prompt. Discard the list immediately
+  /// and never start a stream, request an image, or change automatic sharing preferences.
+  @concurrent
+  static func checkAccess() async -> Access {
+    guard !Task.isCancelled else { return .unavailable }
+    let check = Task<Access, Never> {
+      do {
+        try Task.checkCancellation()
+        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        return content.displays.isEmpty ? .unavailable : .allowed
+      } catch let error as SCStreamError where error.code == .userDeclined {
+        return .denied
+      } catch {
+        return .unavailable
+      }
+    }
+    defer { check.cancel() }
+    let result = await results(of: [check], within: .seconds(30))
+    return result[0] ?? .unavailable
+  }
 
   /// A flag that can be safely read and changed from any thread.
   private static let hasAsked = Mutex(false)
@@ -41,10 +65,13 @@ struct ScreenCapturer {
   /// `menuBar`: keep the menu bar, for a walkthrough whose next step may be in an app's menus.
   func capture(
     display: CGDirectDisplayID, hiding blocked: Set<String>, showing widgets: Set<CGWindowID>, menuBar: Bool = false,
-    sourceRect: CGRect? = nil
+    sourceRect: CGRect? = nil, explicitLocal: Bool = false
   ) async throws(Failure) -> CGImage {
-    guard Self.isAllowed else { throw .notAllowed }
+    // An explicit on-device read goes through Apple's permission check in grab() itself.
+    // A negative preflight can be stale after a rebuild or permission change.
+    guard explicitLocal || Self.isAllowed else { throw .notAllowed }
     do {
+      try Task.checkCancellation()
       return try await grab(display: display, hiding: blocked, showing: widgets, menuBar: menuBar, sourceRect: sourceRect)
     } catch let error as Failure {
       throw error
@@ -61,6 +88,7 @@ struct ScreenCapturer {
   ) async throws -> CGImage {
     // Ask macOS for the running apps every time, so an app opened a second ago is left out too.
     let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
+    try Task.checkCancellation()
     guard let display = content.displays.first(where: { $0.displayID == displayID }) else { throw Failure.failed }
 
     // Bundle IDs are matched ignoring case. Mitra itself is always left out.
@@ -110,6 +138,9 @@ struct ScreenCapturer {
     config.height = max(1, Int((pixelHeight * shrink).rounded()))
     config.showsCursor = false
     config.captureDynamicRange = .SDR
-    return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+    try Task.checkCancellation()
+    let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+    try Task.checkCancellation()
+    return image
   }
 }

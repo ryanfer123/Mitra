@@ -1,12 +1,9 @@
-import { waterModel } from './molecule.js';
-
 const $ = selector => document.querySelector(selector);
 const all = selector => document.querySelectorAll(selector);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const water = waterModel($('#water'), reduced);
 const video = $('video');
 const voice = $('#voice');
-const lesson = $('#lesson');
+const speechSamples = Array.from(all('[data-sample]'), el => $('#audio-' + el.dataset.sample));
 const cover = $('.cover');
 function showCover(show) {
   cover.hidden = !show;
@@ -17,7 +14,7 @@ const format = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padSta
 
 // One voice at a time. Leave the movie at its current position when interrupted.
 function silenceExcept(active) {
-  for (const media of [video, voice, lesson]) {
+  for (const media of [video, voice, ...speechSamples]) {
     if (media === active || media.paused) continue;
     media.pause();
     if (media !== video) media.currentTime = 0;
@@ -66,27 +63,19 @@ bindSample(voice, $('#listen'), question, (playing, t) => {
   if (question.textContent !== line) question.textContent = line;
 });
 
-// Cues use the timestamps of the two prerecorded explanations.
-const cues = {
-  en: [
-    [0, 'O', 'That’s oxygen.'],
-    [1.77, 'H', 'The two smaller ones are hydrogen.']
-  ],
-  hi: [
-    [0, 'both', 'पानी के एक अणु में'],
-    [1.55, 'H', 'दो हाइड्रोजन'],
-    [2.65, 'O', 'और एक ऑक्सीजन परमाणु होते हैं।'],
-    [5.2, 'angle', 'इनके बीच का कोण लगभग १०४.५ डिग्री है।']
-  ]
-};
-let language = 'en';
-const caption = $('.caption');
-const startLesson = bindSample(lesson, $('#explain'), caption, (playing, t) => {
-  const [, atom, line] = cues[language].findLast(([at]) => t >= at) ?? cues[language][0];
-  const text = playing ? line : '';
-  if (caption.textContent !== text) caption.textContent = text;
-  $('.audio-title').textContent = playing ? 'Stop explanation' : 'Play explanation';
-  water.highlight(playing ? atom : '');
+for (const button of all('[data-sample]')) {
+  const audio = $('#audio-' + button.dataset.sample);
+  bindSample(audio, button, $('.audio-error'), () => { $('.audio-error').textContent = ''; });
+}
+const recall = $('.recall');
+recall.addEventListener('click', () => {
+  const shown = recall.getAttribute('aria-expanded') === 'true';
+  recall.setAttribute('aria-expanded', String(!shown));
+  recall.textContent = shown ? 'Reveal translation' : 'Hide translation';
+  const text = $('.conversation [lang=hi]');
+  text.hidden = shown;
+  if (shown) text.before(Object.assign(document.createElement('span'), {className:'hint', textContent:'Play to listen'}));
+  else $('.conversation .hint')?.remove();
 });
 
 function select(button) {
@@ -94,7 +83,87 @@ function select(button) {
     other.setAttribute('aria-pressed', other === button);
   }
 }
+// Recorded Open-Meteo data and seven matching header captures from Mitra.
+// Keep the example offline. Its values describe the sample, not current conditions.
+function setupForecast() {
+  const days = [
+    {"day":"Today","high":29,"low":21,"label":"Mumbai, India, 27°C, Mainly clear, Feels like 28°, High 29° · Low 21°, Precip. 0%","temp":[24,24,23,23,23,22,22,21,22,25,27,28,29,29,29,28,27,26,25,25,25,24,24,24],"precip":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"wind":[2,2,2,1,3,2,1,2,2,1,2,3,4,8,9,10,12,12,10,10,9,8,7,7]},
+    {"day":"Sat","high":28,"low":22,"label":"Mumbai, India · Sat, 28°C, High · Cloudy, Low 22°, Precip. 0%","temp":[23,23,23,23,23,23,22,22,23,25,26,28,28,28,28,27,26,25,24,24,24,24,23,23],"precip":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"wind":[6,5,7,8,8,8,8,8,10,10,11,10,11,14,16,16,17,16,16,16,15,13,11,10]},
+    {"day":"Sun","high":28,"low":21,"label":"Mumbai, India · Sun, 28°C, High · Clear, Low 21°, Precip. 2%","temp":[23,22,22,22,22,22,22,21,22,24,26,27,28,28,27,27,26,25,24,24,24,24,23,23],"precip":[0,0,0,1,1,2,2,2,2,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0],"wind":[9,10,9,9,11,11,11,11,9,10,12,15,16,18,19,19,18,17,16,13,11,11,12,13]},
+    {"day":"Mon","high":29,"low":21,"label":"Mumbai, India · Mon, 29°C, High · Cloudy, Low 21°, Precip. 0%","temp":[23,22,22,22,22,21,21,21,21,23,25,27,28,29,28,28,27,25,24,24,23,23,23,22],"precip":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"wind":[13,12,11,11,12,11,11,13,11,10,10,11,13,14,15,15,15,14,13,13,13,13,13,12]},
+    {"day":"Tue","high":30,"low":20,"label":"Mumbai, India · Tue, 30°C, High · Clear, Low 20°, Precip. 0%","temp":[22,22,21,21,21,20,20,20,21,23,26,28,29,30,30,29,27,26,25,25,24,24,24,23],"precip":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"wind":[12,11,10,9,9,8,8,7,7,7,7,7,8,10,12,12,12,12,12,13,13,12,9,8]},
+    {"day":"Wed","high":32,"low":21,"label":"Mumbai, India · Wed, 32°C, High · Clear, Low 21°, Precip. 0%","temp":[23,23,22,22,22,22,22,22,23,25,29,31,32,32,31,30,29,28,27,26,25,25,25,25],"precip":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"wind":[7,7,6,5,4,5,5,6,7,6,5,4,5,7,9,10,11,11,11,10,9,7,6,5]},
+    {"day":"Thu","high":31,"low":22,"label":"Mumbai, India · Thu, 31°C, High · Clear, Low 22°, Precip. 0%","temp":[25,24,24,22,22,22,23,25,27,29,30,31,31,31,30,29,28,28,27,26,26,25,25,24],"precip":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"wind":[4,4,4,4,5,5,4,4,3,3,3,4,4,6,7,8,10,10,10,10,9,8,7,7]}
+  ];
+  const units = {temp: '°C', precip: '%', wind: ' km/h'};
+  const sky = $('.forecast-sky');
+  const plot = $('.forecast-plot');
+  const slider = plot.querySelector('input');
+  const dayList = $('.forecast-days');
+  let day = 0, metric = 'temp';
+  let points;
+
+  function readHour() {
+    const i = slider.valueAsNumber;
+    const value = days[day][metric][i];
+    const label = String(i).padStart(2,'0') + ':00 · ' + value + units[metric];
+    plot.style.setProperty('--x', (100 * i / 23) + '%');
+    plot.style.setProperty('--y', (100 * points[i] / 76) + '%');
+    plot.querySelector('.reading').textContent = label;
+    slider.setAttribute('aria-valuetext', label);
+  }
+  function draw() {
+    const values = days[day][metric];
+    const min = metric === 'temp' ? Math.min(...values) - 1 : 0;
+    const max = metric === 'precip' ? 100 : Math.max(...values) + 1;
+    points = values.map(v => 70 - 60 * (v - min) / (max - min));
+    const coords = points.map((v,i) => i * 15 + ',' + v).join(' ');
+    plot.querySelector('polyline').setAttribute('points', coords);
+    plot.querySelector('polygon').setAttribute('points', '0,70 ' + coords + ' 345,70');
+    slider.setAttribute('aria-label', days[day].day + ' · ' + $('.forecast-metrics [aria-pressed=true]').textContent + ' by local hour');
+    readHour();
+  }
+  slider.oninput = readHour;
+  slider.onpointermove = e => {
+    if (e.pointerType !== 'mouse' || e.buttons) return;
+    const rect = slider.getBoundingClientRect();
+    slider.value = Math.round((e.clientX - rect.left) / rect.width * 23);
+    readHour();
+  };
+  for (const button of all('.forecast-metrics button')) {
+    button.onclick = () => {
+      select(button);
+      metric = button.dataset.unit;
+      draw();
+    };
+  }
+  days.forEach((entry, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', i === 0);
+    button.setAttribute('aria-label', entry.day + ', high ' + entry.high + '°, low ' + entry.low + '°');
+    button.textContent = entry.day;
+    const high = document.createElement('strong');
+    high.textContent = entry.high + '°';
+    const low = document.createElement('span');
+    low.textContent = entry.low + '°';
+    button.append(high,low);
+    dayList.append(button);
+    button.onclick = () => {
+      if (day === i) return;
+      day = i;
+      select(button);
+      sky.src = 'mumbai-' + day + '.webp';
+      sky.alt = entry.label;
+      draw();
+    };
+  });
+  draw();
+}
+setupForecast();
+
 const examples = {
+  weather: 'Pick a day and drag across the chart to explore each hour.',
   cycle: 'Pick a stage, then test yourself in English or Hindi.',
   rainbow: 'Follow a light ray and expand each step to read more.',
   translate: 'Read both phrases together while Mitra speaks the translation.',
@@ -127,29 +196,7 @@ for (const button of all('[data-tool]')) {
   });
 }
 
-for (const button of all('[data-color]')) {
-  const color = button.dataset.color;
-  button.style.setProperty('--swatch', color);
-  button.addEventListener('click', () => {
-    select(button);
-    water.color(color);
-  });
-}
-$('#reset').addEventListener('click', water.reset);
-for (const button of all('[data-lang]')) {
-  button.addEventListener('click', () => {
-    if (button.dataset.lang === language) return;
-    const resume = !lesson.paused;
-    select(button);
-    language = button.dataset.lang;
-    water.language(language);
-    caption.lang = language;
-    lesson.src = 'water-' + language + '.m4a';
-    if (resume) startLesson();
-  });
-}
-
-const chapters = [[0, 'Plan a trip'], [15, 'Edit in 3D'], [28, 'Run two tasks'], [39, 'Find a setting'], [51, 'Ask in Hindi']];
+const chapters = [[0, 'Plan a trip'], [15, 'Check the weather'], [25, 'Edit in 3D'], [38, 'Ask in Hindi']];
 const jumps = chapters.map(([seconds, title]) => {
   const button = document.createElement('button');
   const stamp = document.createElement('small');
@@ -163,7 +210,7 @@ function updateProgress() {
   const time = video.ended ? 0 : video.currentTime;
   jumps.forEach((button, i) => {
     const start = chapters[i][0];
-    const end = chapters[i + 1]?.[0] ?? (video.duration || 72);
+    const end = chapters[i + 1]?.[0] ?? (video.duration || 58.567);
     if (start <= time && time < end) button.setAttribute('aria-current','time');
     else button.removeAttribute('aria-current');
     button.style.setProperty('--progress', Math.min(1, Math.max(0, (time - start) / (end - start))));
@@ -214,7 +261,7 @@ document.addEventListener('keydown', e => {
     showMenu(false);
     menu.focus();
   }
-  if (!voice.paused || !lesson.paused) silenceExcept();
+  if (!voice.paused || speechSamples.some(audio => !audio.paused)) silenceExcept();
 });
 for (const button of all('[data-download]')) {
   button.addEventListener('click', () => {

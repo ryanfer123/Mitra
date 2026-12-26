@@ -10,6 +10,7 @@
  *   4. LOOKUP_GUIDE       how to look things up, then one rule per ability (abilities/)
  *   5. DRAWING_LANGUAGE   the renderer's list of shapes and cards (drawing/language.txt)
  */
+import { comparisonInstructions } from "./drawing/comparison.ts";
 import type { Ability } from "./abilities/types.ts";
 import { CARD_GUIDE, LOOKUP_GUIDE } from "./drawing/cards.ts";
 import { DRAWING_GUIDE, DRAWING_LANGUAGE, PRIORITY } from "./drawing/guide.ts";
@@ -122,10 +123,10 @@ export function shortInstructions(input: string): string | undefined {
     return "You are Mitra on Mac. Greet the user in their language in one short spoken sentence. Use native script. No markup.";
   const request = q.replace(/,\s+/g, " ");
   if (q.length > 140 || /[\n:;.@/]|https?|\b(?:me|my|this|that|these|those|it|them|our|your|above|below|current|updated|newest|sources?|citations?|check|verify|look up|ceo|president|prime minister|governor|mayor|nowadays|leader|now|live|today|latest|price|prices|cost|rates?|stocks?|personal|market|availability|scores?|rankings?|sales|weather|news|search|look up|recent|files?|screen|clipboard|calendar|email|open|run|send|set|save|read|delete|create|remind|also|then|showcase|tomorrow|forecast|yesterday|week|month|year|temperature|trending|nearby|reviews?|recently|online|flight|hotels?)\b/i.test(q)) return;
-  const voice = "You are Mitra on Mac. Use the requested language, otherwise use English for English questions. Write Hindi in Devanagari. Start with a specific answer in one short spoken sentence under 14 words. No markup, URLs or follow-up questions.";
+  const voice = (requestedLanguage(q) || /[^\p{Script=Latin}\p{N}\p{P}\s]/u.test(q) ? "Match the requested language. " : "Reply in English only. ") + "You are Mitra on Mac. Start with a specific answer in one short spoken sentence under 14 words. No markup, URLs or follow-up questions.";
   if (/^(?:compare [\p{L} -]+ (?:and|with|vs) [\p{L} -]+|what is the difference between [\p{L} -]+ and [\p{L} -]+)$/iu.test(request)
       && !/\b(?:draw|diagram|model|chart|explain|why|research|find|buy|recommend|local|latest|best|book|available|new|top|traffic|web|trains?|buses|restaurants?|sources?|plans?|maps?|translate|dates?|products?|versions?|specs|download|play|video|photos?|order|call|schedule|remember|forget|launch|move|close|switch|quit|windows?|messages?|github|gmail|notes?|contacts?|accounts?|settings|device|near|here|us|his|her|their)\b/i.test(request))
-    return voice + '\nGive the practical difference first. Then show a compact table with two to four useful distinctions. Use equal length columns and replace the example text.\nroot = Stack([comparison])\ncomparison = Table([Col("Feature", ["Use", "Tradeoff"]), Col("A", ["value", "value"]), Col("B", ["value", "value"])])';
+    return comparisonInstructions;
   if (/^(?:show |make |give |draw )?(?:a |the )?(?:comparison )?table (?:comparing|of|for|to compare) [\p{L} -]+ (?:by|on|based on|in terms of) [\p{L} -]+$/iu.test(request))
     return voice + '\nThen output exactly two OpenUI lines, each on its own line. Replace the example labels and values with the requested data. Use one column per attribute, equal row counts and short cell text.\nroot = Stack([comparison])\ncomparison = Table([Col("Item", ["A", "B"]), Col("Attribute", ["value A", "value B"])])';
   if (/^(?:define [\p{L} -]+|what (?:does [\p{L} -]+ mean|is (?:a|an) [\p{L} -]+|is the (?:capital|meaning|definition|formula|symbol|plural|opposite|square root|chemical formula) of [\p{L}\d -]+)|who (?:invented|discovered|wrote) [\p{L} -]+|what is the (?:highest|largest|tallest|deepest|longest|smallest) [\p{L} -]+ in the world)$/iu.test(q)

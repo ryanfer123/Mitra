@@ -156,7 +156,7 @@ extension LocalCommands {
         switch capture {
         case .cancelled: return nil
         case .permissionRequired:
-            return .notice("Allow screen recording", "Enable Mitra in Screen & System Audio Recording. Reopen Mitra if macOS asks, then select the text again.", permission: true)
+            return .notice("macOS declined screen access", "Check Mitra in Screen & System Audio Recording. If it’s already on, remove the old entry and add this copy of Mitra again. Or press ⇧⌃⌘4 to copy a selection.", permission: true)
         case .empty:
             switch source {
             case .clipboard: return .notice("No copied text", "Copy text with ⌘C, then retry. If you copied a screenshot, read the image instead.")
@@ -164,6 +164,9 @@ extension LocalCommands {
             default: return .notice("No text in this selection", "Zoom in or select a larger area. Apps excluded in Screen settings stay hidden.")
             }
         case .unavailable:
+            if case .capture = source {
+                return .notice("Couldn’t capture the display", "Try again, or press ⇧⌃⌘4 to copy a selection and read the image here.")
+            }
             if case .clipboard = source {
                 return .notice("Couldn’t read the clipboard", "Copy the text again, then retry.")
             }
@@ -208,10 +211,13 @@ struct MacToolView: View {
                             .foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 18) {
                             if permission {
-                                Button("Open System Settings") { Permissions().openScreenRecording() }
+                                Button("System Settings…") { Permissions().openScreenRecording() }
                             }
                             if case .folder = tool {
                                 Button("Choose folder…") { model.startTool(.folder(nil)) }
+                            }
+                            if isScreen {
+                                Button("Read copied image") { model.startTool(.clipboardImage) }
                             }
                             if case .clipboard = tool {
                                 Button("Read image") { model.startTool(.clipboardImage) }

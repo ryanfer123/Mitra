@@ -294,13 +294,30 @@ describe("Pacer with the saved real replies", () => {
 });
 
 describe("early visuals", () => {
-  it.each(['RainCycle("en")', 'Phrase("Hi","नमस्ते","Hindi","hi-IN")', 'Pathway("Flow",[])'])("opens %s before slow narration", (component) => {
+  it.each([
+    'RainCycle("en")', 'Phrase("Hi","नमस्ते","Hindi","hi-IN")', 'Pathway("Flow",[])',
+    'Weather(1,"Mumbai",29,31,"Clear","sun",[])', 'News(1,"Title","Source",null,"Text")',
+    'Video(1,"Name","Source",null)', 'Place(1,"Park","Address",null,null,null,null)',
+    'Map(1,"Mumbai")', 'Day(1,"Morning","Plan",[])',
+  ])("opens %s before slow narration", (component) => {
     const t = setup();
     t.pacer.draw(0,"root = Stack([panel])");
     t.pacer.draw(0,"panel = "+component);
     expect(t.pacer.preview()).toBe(true);
     t.pacer.lineStarted(0, 4);
     expect(t.shown).toHaveLength(1);
+  });
+  it("keeps a later forecast hidden until its own sentence starts", () => {
+    const t = setup();
+    t.pacer.draw(0, "root = Stack([a,b])");
+    t.pacer.draw(0, 'a = Map(1,"Mumbai")');
+    expect(t.pacer.preview()).toBe(true);
+    t.pacer.draw(1, 'b = Weather(2,"Mumbai",29,31,"Clear","sun",[])');
+    expect(t.pacer.preview()).toBe(false);
+    t.pacer.lineStarted(0, 3);
+    expect(t.names()).toEqual(["root", "a"]);
+    t.pacer.lineStarted(1, 3);
+    expect(t.names()).toEqual(["root", "a", "b"]);
   });
   it("previews a table only when its data arrives, without replay on speech", () => {
     const t = setup();

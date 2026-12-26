@@ -150,7 +150,7 @@ final class ScreenWatcher {
   // A one-shot local request. These pixels and OCR results never enter the helper.
   @concurrent
   nonisolated static func localRead(_ request: LocalScreen, display: CGDirectDisplayID, hidden: Set<String>) async throws -> (String, [FoundWords]) {
-    let image = try await ScreenCapturer().capture(display: display, hiding: hidden, showing: [])
+    let image = try await ScreenCapturer().capture(display: display, hiding: hidden, showing: [], explicitLocal: true)
     return try await recognize(request, in: image)
   }
 

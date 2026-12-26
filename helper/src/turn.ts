@@ -59,7 +59,8 @@ import { tripCity, tripDays, tripPrompt, parseDay, itinerary } from "./drawing/t
 import { motorScene, motorMotion } from "./drawing/motor.ts";
 import { moleculeScene } from "./drawing/molecule.ts";
 import { needsLayout, phraseCard, translationRequest, type Assist } from "./models/visualAnswer.ts";
-import { explicitProcess, processCard, stageInstructions } from "./drawing/processCard.ts";
+import { comparisonCard, comparisonInstructions } from "./drawing/comparison.ts";
+import { cloudLesson, explicitProcess, processCard, stageInstructions } from "./drawing/processCard.ts";
 import { waterCycle } from "./drawing/waterCycle.ts";
 import { orbitScene } from "./drawing/orbit.ts";
 import { systemPrompt, shortInstructions, directScene, responseLanguage, independentFact } from "./prompt.ts";
@@ -537,7 +538,7 @@ export class TurnRunner {
       return { type: "turn.done", turnId: turn.id };
     }
     // Only the direct transcript may request local OCR. No model output or tool can trigger it.
-    if (!turn.card && question.length <= 120 && /^(?:(?:point to|circle the words|find on screen) .{1,80}|(?:explain (?:my|this)|summari[sz]e my) screen)[.!?]*$/iu.test(question)) {
+    if (!turn.card && question.length <= 120 && /^(?:(?:point to|circle the words|find on screen) .{1,80}|(?:please )?(?:(?:explain|summari[sz]e|describe) (?:my|this) screen|(?:(?:explain|summari[sz]e|describe) )?what(?:['’]s| is) on my screen)(?: right now| now)?)[.!?]*$/iu.test(question)) {
       turn.question = ""; // Do not save a local screen query in conversation history.
       this.send(turn, {type:"turn.localScreen", turnId:turn.id, text:question});
       return {type:"turn.done", turnId:turn.id};
@@ -616,20 +617,23 @@ export class TurnRunner {
       }
     }
     if (process) {
-      const stream=withTimeLimit({
-        open:(stop,alive)=>model.stream({
-          system:stageInstructions(responseLanguage(question,this.history)),
-          messages:[{role:"user",content:question}],toolsOff:true,effort:"low",signal:stop,onActivity:alive,
-        }),
-        signal,firstMs:FIRST_TEXT_MS,gapMs:TEXT_GAP_MS,tooLate:new ServiceError(service,"unavailable"),
-      });
-      let response="";
-      for await (const token of stream) {
-        if (typeof token!=="string" || response.length+token.length>5000) throw new ServiceError(service,"unavailable");
-        if(!response) this.logTime(turn,"first_text");
-        response+=token;
+      let card = cloudLesson(question);
+      if (!card) {
+        const stream=withTimeLimit({
+          open:(stop,alive)=>model.stream({
+            system:stageInstructions(responseLanguage(question,this.history), question),
+            messages:[{role:"user",content:question}],toolsOff:true,effort:"low",signal:stop,onActivity:alive,
+          }),
+          signal,firstMs:FIRST_TEXT_MS,gapMs:TEXT_GAP_MS,tooLate:new ServiceError(service,"unavailable"),
+        });
+        let response="";
+        for await (const token of stream) {
+          if (typeof token!=="string" || response.length+token.length>5000) throw new ServiceError(service,"unavailable");
+          if(!response) this.logTime(turn,"first_text");
+          response+=token;
+        }
+        card=processCard(question,response);
       }
-      const card=processCard(question,response);
       if(!card) throw new ServiceError(service,"unavailable");
       turn.instantDrawing=true;
       for(const code of card.lines) {
@@ -804,8 +808,9 @@ export class TurnRunner {
       this.instructions = systemPrompt(abilities);
       this.toolList = abilities.map(toTool);
     }
+    const comparing = brief === comparisonInstructions;
     const language = service === "Sarvam" && !turn.card && !turn.walk
-      ? responseLanguage(turn.question, past) : undefined;
+      ? responseLanguage(turn.question, past) ?? (comparing && !/[^\p{Script=Latin}\p{N}\p{P}\s]/u.test(turn.question) ? "English only" : undefined) : undefined;
     const system = (brief ?? this.instructions) + (turn.layoutHint && !brief ? "\nVisual preference if appropriate for this request. " + turn.layoutHint : "") + (language && !(brief && directScene(turn.question))
       ? "\nUse " + language + " for speech, titles and labels. Keep tool names, drawing syntax and quoted text unchanged."
       : "");
@@ -900,6 +905,19 @@ export class TurnRunner {
       if (!lines.some(code=>code.startsWith("route ="))) this.send(turn, {type:"notice",message:"Map unavailable. Showing the daily plan."});
     };
     async function* cutIntoLines(): AsyncGenerator<string> {
+      if (comparing) {
+        let response = "";
+        for await (const part of ask(0)) {
+          if (typeof part !== "string" || response.length + part.length > 4000) throw new ServiceError(service, "unavailable");
+          if (!response) logTime();
+          response += part;
+        }
+        const { lines, speech } = comparisonCard(response);
+        if (!speech) throw new ServiceError(service, "unavailable");
+        for (const code of lines) draw({ code, line: 0 });
+        yield speech;
+        return;
+      }
       if (days) {
         const destination = tripCity(turn.question);
         let started = false;

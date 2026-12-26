@@ -251,7 +251,9 @@ export const News = card<NewsParts>({
     setLine(inst.text, text(p.text));
     setLine(inst.meta, meta(p.source, p.age));
     inst.title.title = text(p.title);
-    inst.meta.dataset.initial = Array.from(text(p.source).trim())[0]?.toUpperCase() ?? "";
+    const initial = Array.from(text(p.source).trim())[0] ?? "";
+    // Do not lop the vowel signs off Indic names to make a monogram.
+    inst.meta.dataset.initial = /^[a-z]$/i.test(initial) ? initial.toUpperCase() : "";
     inst.slot.root.title = "Read article · " + text(p.title);
   },
 });
@@ -348,8 +350,19 @@ export const Place = card<PlaceParts>({
     setLine(inst.address, text(p.address));
     inst.trips.replaceChildren(); // small: rebuilt on every change
     trip(inst.trips, null, text(p.distance), "Distance");
-    trip(inst.trips, walkIcon(), minutes(p.walkMinutes), "Walking");
-    trip(inst.trips, carIcon(), minutes(p.carMinutes), "Driving");
+    const walk = num(p.walkMinutes), drive = num(p.carMinutes);
+    trip(inst.trips, walkIcon(), minutes(walk), "Walking");
+    trip(inst.trips, carIcon(), minutes(drive), "Driving");
+    // Give both modes the same scale. A missing estimate is not a zero-minute ride.
+    if (walk !== null && drive !== null && walk >= 0 && drive >= 0) {
+      const times = [walk, drive].map(n => Math.max(1, Math.round(n)));
+      const longest = Math.max(...times);
+      inst.trips.querySelectorAll<HTMLElement>(".fv-trip:has(svg)").forEach((mode, i) => {
+        const rail = el("span", "fv-trip-meter", mode);
+        rail.setAttribute("aria-hidden", "true");
+        rail.style.setProperty("--fraction", String(times[i]! / longest));
+      });
+    }
     inst.trips.hidden = inst.trips.childElementCount === 0;
   },
 });
@@ -385,15 +398,20 @@ export const MapCard = card<MapParts>({
     el("span", "fv-route-open", caption, "Open in Google Maps");
     const zoom = el("button", "fv-route-zoom", root);
     zoom.type = "button";
+    const locator = el("div", "fv-route-locator", root);
+    locator.setAttribute("aria-hidden", "true");
+    const viewport = el("div", "fv-route-viewport", locator);
     let x = 50, y = 50;
     const pan = (left: number, top: number) => {
       x = Math.max(0, Math.min(100, left));
       y = Math.max(0, Math.min(100, top));
       slot.img.style.transformOrigin = x + "% " + y + "%";
+      viewport.style.transform = "translate(" + x + "%," + y + "%)";
     };
     const reset = () => {
       pan(50, 50);
       root.classList.remove("is-zoomed");
+      zoom.setAttribute("aria-pressed", "false");
       zoom.setAttribute("aria-label", zoom.title = "Zoom in");
       zoom.textContent = "+";
     };
@@ -401,7 +419,8 @@ export const MapCard = card<MapParts>({
     zoom.onclick = () => {
       if (root.classList.contains("is-zoomed")) return reset();
       root.classList.add("is-zoomed");
-      zoom.setAttribute("aria-label", zoom.title = "Zoom out · Arrow keys to pan");
+      zoom.setAttribute("aria-pressed", "true");
+      zoom.setAttribute("aria-label", zoom.title = "Zoom out · Arrow keys to pan, Home to centre");
       zoom.textContent = "−";
     };
     surface.onpointermove = event => {
@@ -410,7 +429,12 @@ export const MapCard = card<MapParts>({
       pan((event.clientX - rect.left) * 100 / rect.width, (event.clientY - rect.top) * 100 / rect.height);
     };
     root.onkeydown = event => {
-      if (!root.classList.contains("is-zoomed") || !/^Arrow(Left|Right|Up|Down)$/.test(event.key)) return;
+      if (!root.classList.contains("is-zoomed")) return;
+      if (event.key === "Home") {
+        event.preventDefault();
+        return pan(50, 50);
+      }
+      if (!/^Arrow(Left|Right|Up|Down)$/.test(event.key)) return;
       event.preventDefault();
       pan(x + (event.key === "ArrowLeft" ? -20 : event.key === "ArrowRight" ? 20 : 0),
           y + (event.key === "ArrowUp" ? -20 : event.key === "ArrowDown" ? 20 : 0));

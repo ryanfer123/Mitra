@@ -125,6 +125,27 @@ describe("Video, Place and Map", () => {
     expect(card!.querySelector(".fv-title")!.textContent).toBe("Blue Tokai");
   });
 
+  it("scales travel estimates against one another only when both are available", () => {
+    const [a, b] = draw('root = Stack([a, b])\na = Place(1, "Gate", "Pier", "1 km", 12, 3)\nb = Place(2, "Park", "Road", null, 12, null)');
+    const bars = a!.querySelectorAll<HTMLElement>(".fv-trip-meter");
+    expect([...bars].map(bar => bar.style.getPropertyValue("--fraction"))).toEqual(["1", "0.25"]);
+    expect(b!.querySelector(".fv-trip-meter")).toBeNull();
+  });
+
+  it("keeps the map locator in sync with keyboard pan and recentre", () => {
+    const [map] = draw('root = Stack([m])\nm = Map(1, "Waterfront")');
+    setPhoto(1, PNG);
+    const zoom = map!.querySelector<HTMLButtonElement>(".fv-route-zoom")!;
+    const locator = map!.querySelector<HTMLElement>(".fv-route-viewport")!;
+    zoom.click();
+    expect(zoom.getAttribute("aria-pressed")).toBe("true");
+    zoom.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect(locator.style.transform).toBe("translate(70%, 50%)");
+    zoom.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    expect(locator.style.transform).toBe("translate(50%, 50%)");
+    expect(posted).toEqual([]);
+  });
+
   it("keeps a place when distance and minutes are null", () => {
     const cards = draw('root = Stack([p, q])\np = Place(3, "A", "Addr", null, null, null)\nq = Place(4, "B", "Addr")');
     expect(cards).toHaveLength(2);
@@ -411,6 +432,23 @@ describe("style.css", () => {
 });
 
 describe("the cards the AI fills in itself: Day and Fact", () => {
+  it("tracks and undoes visits without opening Maps or carrying them to a new itinerary", () => {
+    const plan = 'root = Stack([d])\nd = Day(1, "East", null, [{place: 4, title: "Gate", pin: 1}, {title: "Dinner"}])';
+    draw(plan);
+    const next = stage.querySelector<HTMLButtonElement>(".fv-day-next")!;
+    const undo = stage.querySelector<HTMLButtonElement>(".fv-day-undo")!;
+    next.click();
+    expect(next.title).toBe("Mark Dinner visited");
+    expect(stage.querySelector(".fv-stop.is-visited .fv-stop-pin")!.textContent).toBe("1");
+    next.click();
+    expect(next.hidden).toBe(true);
+    undo.click();
+    expect(stage.querySelector(".fv-day-count")!.textContent).toBe("1 of 2 visited");
+    draw(plan.replace("Gate", "Beach"));
+    expect(stage.querySelector(".fv-day-count")!.textContent).toBe("0 of 2 visited");
+    expect(posted).toEqual([]);
+  });
+
   it("shows a day with a photo, a pin and a tip for every stop", () => {
     draw('root = Stack([d])\nd = Day(2, "East", "Old lanes", [{place: 4, title: "Gate", pin: 1, when: "Morning", tip: "Go early"}, {title: "Dinner", when: "Evening"}, {place: null}])');
     expect(errors.flat()).toEqual([]);

@@ -20,22 +20,25 @@ enum Desktop {
     @concurrent
     static func capture(excluding hidden: Set<String> = []) async throws -> CaptureOutcome {
         try Task.checkCancellation()
-        if !ScreenCapturer.isAllowed {
-            ScreenCapturer.askOnce()
-            guard ScreenCapturer.isAllowed else { return .permissionRequired }
+        let access = await ScreenCapturer.checkAccess()
+        try Task.checkCancellation()
+        switch access {
+        case .denied: return .permissionRequired
+        case .unavailable: return .unavailable
+        case .allowed: break
         }
         guard let selection = await RegionPicker.choose() else { return .cancelled }
         try Task.checkCancellation()
         do {
             let image = try await ScreenCapturer().capture(display: selection.display, hiding: hidden,
-                                                           showing: [], sourceRect: selection.rect)
+                                                           showing: [], sourceRect: selection.rect, explicitLocal: true)
             return try LocalOCR.recognize(image)
         } catch ScreenCapturer.Failure.notAllowed {
             return .permissionRequired
         } catch is CancellationError {
             return .cancelled
         } catch {
-            return .unavailable
+            return Task.isCancelled ? .cancelled : .unavailable
         }
     }
 }
