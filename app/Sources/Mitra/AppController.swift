@@ -515,6 +515,31 @@ final class AppController {
     switch request {
     case .document: documentReader.open(settings: settings)
     case .operate(let goal): startMacTask(goal)
+    case .selectControl(let target):
+      guard !actions.hasCard, walk == nil, question == nil else { show("Finish the current action first."); return }
+      dock.closeHome()
+      macTask.selectControl(target,settings:settings)
+    case .invalidSequence:
+      show("Name each app and what to search for. Use two apps for a side-by-side layout.")
+    case .sequence(let sequence):
+      guard !actions.hasCard, walk == nil, question == nil else { show("Finish the current action first."); return }
+      dock.closeHome()
+      workspacePair = nil
+      macTask.sequence(sequence,settings:settings) { [weak self] names in
+        guard let self, names.count == 2 else { return }
+        let thread = UUID().uuidString
+        self.workspacePair = WorkspacePair(names:names,thread:thread)
+        _ = self.helper.send(.localHistory(id:thread,turnId:UUID().uuidString,
+          summary:"Search " + names.joined(separator:" and "),text:sequence.tile ? "Arranged both windows." : "Entered both searches."))
+      }
+    case .quitApp(let name):
+      guard !actions.hasCard, walk == nil, question == nil else { show("Finish the current action first."); return }
+      dock.closeHome()
+      macTask.quitApp(name,settings:settings)
+    case .searchApp(let name,let query):
+      guard !actions.hasCard, walk == nil, question == nil else { show("Finish the current action first."); return }
+      dock.closeHome()
+      macTask.searchApp(name,query:query,settings:settings)
     case .navigate(let name,let command):
       guard !actions.hasCard, walk == nil, question == nil else { show("Finish the current action first."); return }
       dock.closeHome()
@@ -587,7 +612,7 @@ final class AppController {
         } else {
           for url in urls {
             guard !Task.isCancelled else { return }
-            let result = await AppControl.open(url, excluding:settings.blockedIDs)
+            let result = await AppControl.open(url, hidden:{settings.blockedIDs})
             guard result.status == .done else { show(result.text ?? "Couldn’t open the app."); return }
           }
         }

@@ -1,0 +1,61 @@
+import AppKit
+import Carbon.HIToolbox
+import MitraCore
+
+/// Each edit is addressed to the original AX object. No shared clipboard or
+/// untargeted keyboard events, even on apps with incomplete Accessibility.
+@MainActor enum LiveInput {
+  static func element(_ parent:AXUIElement, _ key:String) -> AXUIElement? {
+    guard let value = MacControls.attr(parent,key), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+    return (value as! AXUIElement)
+  }
+
+  static func type(_ text:String, into field:AXUIElement, root:AXUIElement, valid:()->Bool) async -> Bool {
+    let prefixes = VisibleInput.prefixes(text)
+    guard !prefixes.isEmpty, let start = MacControls.frame(field) else { return false }
+    func ready() -> Bool {
+      guard !Task.isCancelled, !IsSecureEventInputEnabled(), valid(),
+            let frame = MacControls.frame(field), frame.intersects(start),
+            MacControls.attr(field,"AXSubrole") as? String != "AXSecureTextField",
+            MacControls.attr(field,"AXProtectedContent") as? Bool != true,
+            MacControls.attr(field,"AXEnabled") as? Bool != false,
+            MacControls.attr(field,"AXHidden") as? Bool != true else { return false }
+      return true
+    }
+    func focused() -> Bool {
+      if let item = element(root,"AXFocusedUIElement") { return CFEqual(item,field) }
+      return MacControls.attr(field,"AXFocused") as? Bool == true
+    }
+    func value() -> String? { MacControls.attr(field,"AXValue") as? String }
+    guard ready(), value() == "" else { return false }
+    if !focused() {
+      AXUIElementSetAttributeValue(field,"AXFocused" as CFString,kCFBooleanTrue)
+      for _ in 0..<8 where !focused() {
+        guard ready() else { return false }
+        try? await Task.sleep(for:.milliseconds(35))
+      }
+    }
+    func settled(_ expected:String) async -> Bool {
+      // During a redraw an AX read may time out. Wait for the same object
+      // and exact prefix. Never replay a failed edit or overwrite other text.
+      for _ in 0..<9 {
+        guard !Task.isCancelled, !IsSecureEventInputEnabled() else { return false }
+        if ready(), focused(), let actual = value() { return actual == expected }
+        try? await Task.sleep(for:.milliseconds(48))
+      }
+      return false
+    }
+    guard await settled("") else { return false }
+    MitraPointer.shared.didPress()
+    var previous = ""
+    for prefix in prefixes {
+      guard await settled(previous) else { return false }
+      let outcome = AXUIElementSetAttributeValue(field,"AXValue" as CFString,prefix as CFString)
+      guard outcome == .success || outcome == .cannotComplete else { return false }
+      let delay = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 5 : 60
+      try? await Task.sleep(for:.milliseconds(delay))
+      previous = prefix
+    }
+    return await settled(text)
+  }
+}

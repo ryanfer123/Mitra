@@ -514,7 +514,7 @@ dialog .pill {width:100%;font-size:18px}
   @keyframes rainfall {to {stroke-dashoffset:-20}}
 }
 
-.workspace-demo:not([hidden]) {position:relative;display:grid;align-self:stretch;align-content:center;
+:is(.workspace-demo,.cowork-demo):not([hidden]) {position:relative;display:grid;align-self:stretch;align-content:center;
   justify-items:center;gap:24px;width:92%;container-type:inline-size;padding:56px 0 16px}
 .focus-time {position:absolute;top:0;justify-self:center;display:flex;align-items:center;gap:4px;
   font-size:clamp(13px,4cqw,16px);color:white;background:#15171e;padding:0 10px;border-radius:0 0 16px 16px}
@@ -532,3 +532,50 @@ dialog .pill {width:100%;font-size:18px}
 .swapped .editor-window {transform:translateX(104.082%)}
 .swapped .clock-window {transform:translateX(-104.082%)}
 @media (prefers-reduced-motion:reduce) {.window-pair>div {transition:none}}
+
+/* A local illustration. Keep both example queries readable at phone widths. */
+.cowork-demo:not([hidden]) {gap:clamp(12px,3vw,24px);padding-block:54px 12px}
+.cowork-demo .focus-time {min-height:42px;min-width:13em;justify-content:center;padding-inline:12px}
+.cowork-demo .window-pair {position:relative}
+.cowork-demo .window-pair>div {position:relative;background:white;min-height:clamp(160px,48cqw,286px)}
+.cowork-demo h3 {font-size:clamp(11px,3.1cqw,17px)}
+.search-preview {
+  margin:5% 4%;background:#eef1f7;border-radius:8px;padding:5% 4%;line-height:1.25;
+  font-size:clamp(11px,3.2cqw,18px);white-space:pre;min-height:1lh;box-sizing:content-box
+}
+.search-preview.typing {outline:2px solid #294fdd}
+.search-preview.typing::after {content:"";display:inline-block;height:1em;width:1px;background:currentColor;vertical-align:text-bottom}
+.preview-result {margin:7%;font-size:clamp(12px,3.1cqw,18px);line-height:1.32}
+.preview-result strong {display:block;font:600 clamp(18px,5cqw,32px)/1.2 Georgia,serif;margin-bottom:5%}
+.mumbai-view {aspect-ratio:2.4;border-radius:6px;background:center / cover url(mumbai.webp);margin-bottom:6%}
+.cowork-demo .selection-pointer {
+  right:auto;left:0;top:30%;opacity:0;transform-origin:top left;
+  transform:translate(48cqw,-16cqw);font-weight:600
+}
+.cowork-demo[data-step=web] .selection-pointer {opacity:1;transform:translateX(48cqw)}
+.cowork-demo[data-step=lookup] .selection-pointer {opacity:1;transform:translateX(74cqw)}
+.preview-submit {
+  position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);visibility:hidden;
+  padding:.5em 1.45em;border-radius:8px;font-size:clamp(12px,3cqw,18px);font-weight:550;
+  background:#e5edfc;color:#223e86;pointer-events:none
+}
+.cowork-demo[data-step=web] .pending + .preview-submit {visibility:visible}
+.cowork-demo[data-submit] .selection-pointer {transform:translate(32cqw,clamp(42px,12.48cqw,74px))}
+.cowork-demo[data-submit=press] .selection-pointer {scale:.96}
+.cowork-demo[data-submit=press] .preview-submit {scale:.96;color:white;background:#294fdd}
+.cowork-demo[data-step=web] .window-pair>div:first-child {transform:translateX(6%)}
+.cowork-demo[data-step=lookup] .window-pair>div:nth-child(2) {transform:translateX(-6%)}
+.cowork-demo[data-step=web] .window-pair>div:nth-child(2),
+.cowork-demo[data-step=lookup] .window-pair>div:first-child {opacity:.6;transform:scale(.91)}
+.cowork-demo .pill {min-width:9.7em}
+@media (prefers-reduced-motion:no-preference) {
+  .preview-submit {transition:scale .12s,background-color .12s,color .12s}
+  .cowork-demo .selection-pointer {transition:transform .32s var(--ease),opacity .15s,scale .12s}
+  .cowork-demo .window-pair>div {transition:transform .32s var(--ease),opacity .15s}
+  .cowork-demo .preview-result {transition:opacity .15s}
+}
+.cowork-demo .pending {opacity:0;visibility:hidden}
+@media (prefers-reduced-motion:reduce) {
+  .cowork-demo[data-step] .window-pair>div:nth-child(n) {transform:none}
+  .cowork-demo .selection-pointer {display:none}
+}

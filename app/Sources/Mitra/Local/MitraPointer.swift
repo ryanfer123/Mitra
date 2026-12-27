@@ -25,6 +25,16 @@ import MitraCore
   override var canBecomeMain: Bool { false }
   override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
+  /// Brief downstroke at the tip, only after an acknowledged action.
+  func didPress() {
+    guard isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+          let layer = contentView?.layer else { return }
+    let motion = CAKeyframeAnimation(keyPath:"transform.scale")
+    motion.values = [1.0,0.88,1.0]
+    motion.duration = 0.18
+    layer.add(motion,forKey:"press")
+  }
+
   func hide() {
     ticket = UUID()
     hideTask?.cancel()
@@ -48,6 +58,7 @@ import MitraCore
     ticket = id
     let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let view = NSHostingView(rootView: PointerMark(left:place.left, above:place.above))
+    view.wantsLayer = true
     view.setAccessibilityElement(false)
     contentView = view
     // The first movement starts just below the camera. Subsequent movements
@@ -59,7 +70,7 @@ import MitraCore
     if !reduce {
       let began = ProcessInfo.processInfo.systemUptime
       let distance = hypot(start.x - place.frame.minX, start.y - place.frame.minY)
-      let duration = min(0.52, 0.26 + distance / 3000)
+      let duration = CursorPlacement.travelTime(distance:distance)
       while ticket == id && !Task.isCancelled {
         let elapsed = ProcessInfo.processInfo.systemUptime - began
         setFrameOrigin(place.origin(from: start, progress: elapsed / duration))
@@ -74,7 +85,7 @@ import MitraCore
       guard !Task.isCancelled, self?.ticket == id else { return }
       self?.hide()
     }
-    try? await Task.sleep(for: .milliseconds(220))
+    try? await Task.sleep(for: .milliseconds(130))
     if Task.isCancelled && ticket == id { hide() }
   }
 }

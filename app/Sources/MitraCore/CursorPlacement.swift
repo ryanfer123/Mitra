@@ -8,6 +8,10 @@ public struct CursorPlacement: Equatable, Sendable {
   public let above: Bool
   public static let size = CGSize(width: 78, height: 44)
 
+  public static func travelTime(distance: CGFloat) -> Double {
+    min(0.38, 0.19 + max(0, distance) / 4000)
+  }
+
   /// Smoothly decelerate at the target. Clamp overruns from a busy display.
   public func origin(from start: CGPoint, progress: CGFloat) -> CGPoint {
     let t = max(0, min(1, progress))

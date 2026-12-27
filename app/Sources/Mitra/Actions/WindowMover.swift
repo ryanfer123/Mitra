@@ -27,7 +27,7 @@ enum WindowMover {
       guard AppCatalog.permits(Bundle(url:url)?.bundleIdentifier, excluding:hiddenApps()),
             let app = try? await NSWorkspace.shared.openApplication(at: url, configuration: .init()),
             app.bundleURL?.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path,
-            let window = await frontWindow(of: app), let rect = bounds(window),
+            let window = await frontWindow(of: app,hiddenApps:hiddenApps), let rect = bounds(window),
             let hidden: Bool = value(window, kAXMinimizedAttribute) else {
         return ActionResult(.failed, "Couldn’t access a window for \(url.deletingPathExtension().lastPathComponent).")
       }
@@ -40,10 +40,13 @@ enum WindowMover {
     guard urls.allSatisfy({ AppCatalog.permits(Bundle(url:$0)?.bundleIdentifier, excluding:hiddenApps()) }) else {
       return ActionResult(.refused)
     }
+    func allowed() -> Bool {
+      !Task.isCancelled && urls.allSatisfy { AppCatalog.permits(Bundle(url:$0)?.bundleIdentifier,excluding:hiddenApps()) }
+    }
     var placed = false
     defer {
       if !placed {
-        for i in windows.indices {
+        for i in windows.indices where AppCatalog.permits(Bundle(url:urls[i])?.bundleIdentifier,excluding:hiddenApps()) {
           apply(originals[i], to: windows[i])
           if minimized[i] { AXUIElementSetAttributeValue(windows[i], kAXMinimizedAttribute as CFString, kCFBooleanTrue) }
         }
@@ -54,12 +57,12 @@ enum WindowMover {
     }
     for pass in 0..<2 {
       for attempt in 0..<5 {
-        guard !Task.isCancelled else { return ActionResult(.refused) }
+        guard allowed() else { return ActionResult(.refused) }
         if attempt == 0 || attempt == 3 {
           for i in windows.indices { apply(targets[i], to: windows[i]) }
         }
         try? await Task.sleep(for: .milliseconds(85))
-        guard !Task.isCancelled else { return ActionResult(.refused) }
+        guard allowed() else { return ActionResult(.refused) }
         let frames = windows.compactMap { bounds($0) }
         guard frames.count == 2 else { continue }
         if frames[0].maxX <= frames[1].minX + 1 && windows.indices.allSatisfy({ i in
@@ -70,7 +73,7 @@ enum WindowMover {
           // including any adjustment for an app's minimum window size.
           for rect in frames {
             await MitraPointer.shared.showWindow(rect)
-            guard !Task.isCancelled else { return ActionResult(.refused) }
+            guard allowed() else { return ActionResult(.refused) }
           }
           guard windows.indices.allSatisfy({ i in
             let hidden: Bool? = value(windows[i], kAXMinimizedAttribute)
@@ -117,11 +120,11 @@ enum WindowMover {
       }
       guard AppCatalog.permits(app.bundleIdentifier, excluding:hiddenApps()) else { return ActionResult(.refused) }
       let name = app.localizedName ?? move.app
-      guard let window = await frontWindow(of: app) else {
+      guard let window = await frontWindow(of: app,hiddenApps:hiddenApps) else {
         problems.append("\(name) has no window to move")
         continue
       }
-      guard !Task.isCancelled, !app.isTerminated else { return ActionResult(.refused) }
+      guard !Task.isCancelled, !app.isTerminated, AppCatalog.permits(app.bundleIdentifier,excluding:hiddenApps()) else { return ActionResult(.refused) }
       if move.spot == .minimize {
         AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
         if let minimized: Bool = value(window, kAXMinimizedAttribute), minimized {
@@ -138,11 +141,12 @@ enum WindowMover {
       AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
       var verified = false
       for attempt in 0..<5 {
-        guard !Task.isCancelled else { return ActionResult(.refused) }
+        guard !Task.isCancelled, !app.isTerminated, AppCatalog.permits(app.bundleIdentifier,excluding:hiddenApps()) else { return ActionResult(.refused) }
         if attempt == 0 || attempt == 3 {
           apply(wanted, to: window)
         }
         try? await Task.sleep(for: .milliseconds(85))
+        guard !Task.isCancelled, !app.isTerminated, AppCatalog.permits(app.bundleIdentifier,excluding:hiddenApps()) else { return ActionResult(.refused) }
         if let point = point(of: window), let size = size(of: window),
            let minimized: Bool = value(window, kAXMinimizedAttribute), !minimized,
            windowFits(CGRect(origin: point, size: size), target: wanted) {
@@ -163,7 +167,7 @@ enum WindowMover {
   private static func runningOrOpened(_ spoken: String, hiddenApps: () -> Set<String>) async -> NSRunningApplication? {
     if case .found(let app) = AppControl.findRunning(spoken) { return app }
     guard case .found(let url) = AppControl.findInstalled(spoken, in:await AppControl.installed()) else { return nil }
-    guard await AppControl.open(url, excluding:hiddenApps()).status == .done else { return nil }
+    guard await AppControl.open(url, hidden:hiddenApps).status == .done else { return nil }
     for _ in 0..<25 {
       if Task.isCancelled { return nil }
       if case .found(let app) = AppControl.findRunning(spoken) { return app }
@@ -173,10 +177,10 @@ enum WindowMover {
   }
 
   /// The window in front, waiting up to 5 seconds for an app that is just starting.
-  private static func frontWindow(of app: NSRunningApplication) async -> AXUIElement? {
+  private static func frontWindow(of app: NSRunningApplication,hiddenApps:()->Set<String>) async -> AXUIElement? {
     let element = AXUIElementCreateApplication(app.processIdentifier)
     for _ in 0..<25 {
-      if Task.isCancelled { return nil }
+      if Task.isCancelled || app.isTerminated || !AppCatalog.permits(app.bundleIdentifier,excluding:hiddenApps()) { return nil }
       if let window: AXUIElement = value(element, kAXFocusedWindowAttribute) { return window }
       if let window: AXUIElement = value(element, kAXMainWindowAttribute) { return window }
       if let windows: [AXUIElement] = value(element, kAXWindowsAttribute), let first = windows.first { return first }

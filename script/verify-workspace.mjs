@@ -3,13 +3,22 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 
 const home = mkdtempSync(join(tmpdir(), "mitra-workspace-"));
-const app = join(process.argv[2], "Contents");
+const app = resolve(process.argv[2], "Contents");
 const prompts = [
+  "Open Brave and search for monsoon in Mumbai, then open Dictionary and search for monsoon, then put them side by side.",
+  "Close Calculator",
+  "Quit PDFgear",
+  "Open hotels for me on Brave",
+  "Open Safari and search for hotels in Mumbai",
+  "Open Music and search for folk",
+  "Open Activity Monitor and select Memory",
+  "Open Activity Monitor and click Search",
+  "Show the Network tab in Activity Monitor",
   "Open IINA and VS Code",
   "Put them side by side",
   "Swap sides",

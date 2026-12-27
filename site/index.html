@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#dfe7f6">
-<meta name="description" content="Ask Mitra in English or an Indian language. Get spoken answers, maps and interactive diagrams on your Mac. Try a Hindi translation in your browser.">
+<meta name="description" content="Use your voice to search across Mac apps, arrange windows and ask questions in Indian languages. Preview Cowork and hear Mitra speak Hindi in your browser.">
 <title>Mitra for Mac</title>
 <meta property="og:title" content="Mitra for Mac">
-<meta property="og:description" content="Plan a trip, change a 3D model and switch languages by voice on macOS.">
+<meta property="og:description" content="Search across Mac apps, plan a trip and switch languages by voice. Try the Cowork preview.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mitra-mac.vercel.app/">
 <meta property="og:image" content="https://mitra-mac.vercel.app/poster.jpg">
@@ -40,7 +40,7 @@
   <div class="wrap stage">
     <div class="pitch">
       <h1 id="title">A voice assistant<br>for your Mac</h1>
-      <p>Hold <strong>Control + Option</strong> to arrange windows, plan a meeting or ask a question in Hindi. Follow up to change the result.</p>
+      <p>Hold <strong>Control + Option</strong> to search across apps, arrange windows or ask a question in Hindi. <a class="inline" href="?example=cowork#examples">Try the Cowork preview</a></p>
       <div class="actions">
         <button class="pill" data-download>Download for Mac</button>
         <button class="pill watch" data-start="0"><svg aria-hidden="true"><use href="#play"/></svg>Watch demo</button>
@@ -112,6 +112,7 @@
     <select id="choose-example" aria-label="Example request" aria-controls="answer"></select>
     <div class="prompts" id="example-list" role="group" aria-label="Example requests">
       <button aria-pressed="true" aria-controls="answer" data-example="weather">Check the week’s forecast</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="cowork">Search two apps with Cowork</button>
       <button aria-pressed="false" aria-controls="answer" data-example="workspace">Arrange two apps and focus</button>
       <button aria-pressed="false" aria-controls="answer" data-example="trip">Map two days in Mumbai</button>
       <button aria-pressed="false" aria-controls="answer" data-example="reminder">Schedule a review with a reminder</button>
@@ -150,6 +151,33 @@
         <div class="forecast-times" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
         <div class="forecast-days" role="group" aria-label="Forecast day"></div>
         <small>Sample forecast from <a href="https://open-meteo.com/" class="inline">Open-Meteo</a></small>
+      </div>
+      <div hidden data-shot="cowork" class="cowork-demo">
+        <div class="focus-time" role="status">Cowork preview</div>
+        <div class="window-pair">
+          <div>
+            <h3>DuckDuckGo in Brave</h3>
+            <div class="search-preview" aria-hidden="true">monsoon in Mumbai</div>
+            <div class="preview-result">
+              <div class="mumbai-view"></div>
+              <p>Gateway of India</p>
+            </div>
+            <span class="preview-submit" aria-hidden="true">Search</span>
+          </div>
+          <div>
+            <h3>Dictionary</h3>
+            <div class="search-preview" aria-hidden="true">monsoon</div>
+            <div class="preview-result">
+              <strong>monsoon</strong>
+              <p>A seasonal shift in the wind that often brings heavy rain.</p>
+            </div>
+          </div>
+          <span class="selection-pointer" aria-hidden="true">
+            <svg viewBox="0 0 28 28"><path d="M2 2 L10 25 L14 14 L25 10 Z" fill="currentColor" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>
+            <span>Mitra</span>
+          </span>
+        </div>
+        <button class="pill" type="button" id="play-cowork">Play preview</button>
       </div>
       <div hidden data-shot="workspace" class="workspace-demo">
         <div class="focus-time">
@@ -302,9 +330,10 @@ func begin() {
 <details><summary>How do I practise the shortcuts?</summary><p>Open Mitra for the first time or choose Settings → Practice shortcuts. After you try both shortcuts, choose a lesson or a Mac tool. The microphone stays off during practice.</p></details>
 <details><summary>What can I ask Mitra?</summary><p>Try “Open Calculator” or “Explain rainbows in Tamil.” To change a model, draw a water molecule, circle the oxygen with the pencil and say “Make this blue.”</p></details>
 <details><summary>Can I use it offline?</summary><p>Yes. Explore built-in 3D lessons and a water cycle quiz, scan a folder, or read copied text aloud. With Apple Intelligence enabled, you can also ask questions on your Mac.</p></details>
-<details><summary>What does Sarvam power?</summary><p>Saaras transcribes speech, Mayura translates short phrases and Bulbul reads replies. Sarvam 105B can explain a topic and tell Mitra what to draw. For some questions, Prism helps choose a diagram or comparison. Mitra renders it on your Mac. Built-in lessons and edits like changing the oxygen colour run locally. <a class="inline" href="https://github.com/ryanfer123/Mitra#what-sarvam-does">See how Mitra uses Sarvam</a></p></details>
+<details><summary>What does Sarvam power?</summary><p>Saaras transcribes speech, Mayura translates short phrases and Bulbul reads replies. Sarvam 105B can explain a topic, suggest what to draw and check a Cowork sequence against your request. Prism helps choose a diagram or comparison. <a class="inline" href="https://github.com/ryanfer123/Mitra#what-sarvam-does">See how Mitra uses Sarvam</a></p></details>
 <details><summary>Can I customize the dashboard?</summary><p>In Settings → Dashboard, drag the preview to position Mitra and choose three shortcuts. The fourth button, Cowork, lets you speak a task.</p></details>
-<details><summary>Can Mitra control my Mac?</summary><p>With Accessibility access, Mitra can <a class="inline" href="?example=workspace#examples">arrange compatible windows</a> and select standard menu commands. The <a class="inline" href="https://github.com/ryanfer123/Mitra#mac-controls">Sarvam planner</a> supports seven Apple apps. Set approvals in Settings → Cowork.</p></details>
+<details><summary>Can Mitra control my Mac?</summary><p>With Accessibility access, Mitra can <a class="inline" href="?example=cowork#examples">type in supported search fields</a>, select standard menu commands and <a class="inline" href="?example=workspace#examples">arrange compatible windows</a>. Review a sequence before it runs. Set approvals in Settings → Cowork. <a class="inline" href="https://github.com/ryanfer123/Mitra#mac-controls">See supported controls</a></p></details>
+<details><summary>How do I close an app?</summary><p>Say “Close Calculator” and confirm the app name. Mitra checks that the app quits. If a save prompt appears, you decide what to keep.</p></details>
 <details><summary>Do I need a cloud account?</summary><p>No. For voice conversations and visual edits, choose Sarvam 105B Conversations under Settings → General → Model. Add your key in Accounts. Sarvam usage may incur charges. Hosted text answers require approval.</p></details>
 <details><summary>Can Mitra see my screen?</summary><p>Capture Text asks for macOS permission and reads only the area you select. Online questions and any context you choose to include go to the selected provider.</p></details>
 
@@ -320,11 +349,11 @@ func begin() {
 <dialog id="access" aria-labelledby="download-title">
 <form method="dialog"><button class="close" aria-label="Close">×</button></form>
 <h2 id="download-title">Mitra for Mac</h2>
-<p>Version 0.6.0 for Apple silicon Macs with macOS 26 or later.</p>
+<p>Version 0.6.1 for Apple silicon Macs with macOS 26 or later.</p>
 <p>Drag Mitra into Applications and open it. Practise the shortcuts, then choose a lesson or a Mac tool. For voice conversations, add your Sarvam key in Settings → Accounts.</p>
 <p class="note">This build is ad hoc signed. Apple hasn’t notarized it, so macOS may block it.</p>
-<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.6.0/Mitra-0.6.0-macOS-arm64.dmg">Download DMG (42.7 MB)</a>
-<p class="note resources"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.6.0">Release notes and checksum</a><a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
+<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.6.1/Mitra-0.6.1-macOS-arm64.dmg">Download DMG</a>
+<p class="note resources"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.6.1">Release notes and checksum</a><a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
 </dialog>
 </body>
 </html>

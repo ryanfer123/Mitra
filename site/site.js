@@ -237,6 +237,7 @@ lessonLanguage.addEventListener('change', () => {
   showLesson();
 });
 const examples = {
+  cowork: ['Open Brave and search for monsoon in Mumbai, then open Dictionary and search for monsoon, then put them side by side.', 'Browser preview with sample results. On your Mac, review the steps before Mitra types in each search field.'],
   workspace: ['Open VS Code and Clock side by side and start a 25-minute focus timer.', 'Interactive preview. In Mitra, follow up with “Swap sides” or “Replace the right app with Calculator.”'],
   weather: ['Show me the weather in Mumbai this week.', 'Sample forecast. Pick a day and compare the hourly chance of rain.'],
   trip: ['Plan two days in Mumbai. Show the stops on a map and group them by day.', 'Sample itinerary for the first day.'],
@@ -374,8 +375,69 @@ swapApps.addEventListener('click', () => {
   setRequest('Swap sides');
   $('#example-note').textContent = 'Try “Replace the right app with Calculator” in Mitra.';
 });
+// This preview uses only the two sample strings in the page. It never runs a
+// command or sends the visitor's text to a search engine.
+const cowork = $('.cowork-demo');
+const playCowork = $('#play-cowork');
+const coworkStatus = cowork.querySelector('[role=status]');
+const previewFields = Array.from(cowork.querySelectorAll('.search-preview'), field => ({
+  field, query: field.textContent, result: field.nextElementSibling
+}));
+let previewTimer;
+function restoreCowork(finished = false) {
+  clearTimeout(previewTimer);
+  delete cowork.dataset.step;
+  delete cowork.dataset.submit;
+  for (const {field, query, result} of previewFields) {
+    field.textContent = query;
+    field.classList.remove('typing');
+    result.classList.remove('pending');
+  }
+  coworkStatus.textContent = finished ? 'Windows side by side' : 'Cowork preview';
+  playCowork.textContent = finished ? 'Replay preview' : 'Play preview';
+}
+function playSearch(index) {
+  const {field, result, query} = previewFields[index];
+  cowork.dataset.step = index ? 'lookup' : 'web';
+  coworkStatus.textContent = index ? 'Searching Dictionary' : 'Searching DuckDuckGo';
+  let length = 0;
+  function typeLetter() {
+    field.classList.add('typing');
+    length = reduced.matches ? query.length : length + 1;
+    field.textContent = query.slice(0, length);
+    if (length < query.length) {
+      previewTimer = setTimeout(typeLetter, 58);
+      return;
+    }
+    function revealResult() {
+      delete cowork.dataset.submit;
+      result.classList.remove('pending');
+      previewTimer = setTimeout(() => index ? restoreCowork(true) : playSearch(1), 650);
+    }
+    previewTimer = setTimeout(() => {
+      field.classList.remove('typing');
+      if (index) return revealResult();
+      cowork.dataset.submit = 'move';
+      previewTimer = setTimeout(() => {
+        cowork.dataset.submit = 'press';
+        previewTimer = setTimeout(revealResult, 230);
+      }, reduced.matches ? 0 : 360);
+    }, 240);
+  }
+  previewTimer = setTimeout(typeLetter, reduced.matches ? 0 : 340);
+}
+playCowork.addEventListener('click', () => {
+  if (cowork.dataset.step) return restoreCowork();
+  for (const {field, result} of previewFields) {
+    field.textContent = '';
+    result.classList.add('pending');
+  }
+  playCowork.textContent = 'Stop preview';
+  playSearch(0);
+});
 bindChoice('example', id => {
   stopFocusDemo();
+  restoreCowork();
   if (id === 'workspace') {
     arrangeDemo(false);
     startFocusDemo();

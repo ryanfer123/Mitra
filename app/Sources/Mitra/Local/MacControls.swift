@@ -166,9 +166,9 @@ struct MacControls {
     return .init(choice:.init(input ? .type : .press,label),element:item,frame:rect)
   }
 
-  func perform(_ index: Int, step: MacPlan.Step, goal: String, blocked: Set<String>) async -> Bool {
+  func perform(_ index: Int, step: MacPlan.Step, goal: String, blocked: ()->Set<String>) async -> Bool {
     guard targets.indices.contains(index), targets[index].choice == step.choice,
-      let fresh = Self.snapshot(goal:goal,blocked:blocked), fresh.pid == pid, fresh.app == app,
+      let fresh = Self.snapshot(goal:goal,blocked:blocked()), fresh.pid == pid, fresh.app == app,
       fresh.window == window, fresh.choices == choices, !Task.isCancelled,
       NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return false }
     let selected = fresh.targets[index]
@@ -199,7 +199,7 @@ struct MacControls {
       await MitraPointer.shared.show(rect)
       // A person may move the window, edit the field or switch apps during the cue.
       guard !Task.isCancelled, !IsSecureEventInputEnabled(),
-            let again = Self.snapshot(goal: goal, blocked: blocked), again.pid == pid,
+            let again = Self.snapshot(goal: goal, blocked: blocked()), again.pid == pid,
             again.window == window, again.choices == choices,
             again.targets[index].element == element, again.targets[index].frame == rect,
             NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return false }
@@ -208,7 +208,7 @@ struct MacControls {
     if let tab = MacPlan(goal:goal).clockTab {
       guard fresh.app == "Clock", step.choice == .init(.press,tab), step.text == nil else { return false }
       if fresh.clockSelection == true { return true }
-      if AXUIElementPerformAction(element,"AXPress" as CFString) == .success { return true }
+      if AXUIElementPerformAction(element,"AXPress" as CFString) == .success { MitraPointer.shared.didPress(); return true }
       guard let named = ClockNavigation(rawValue:tab),
             let menu = Self.clockCommand(named,root:AXUIElementCreateApplication(pid)),
             !CFEqual(menu,element), !Task.isCancelled, !IsSecureEventInputEnabled(),
@@ -217,9 +217,17 @@ struct MacControls {
     }
     if let text = step.text {
       guard step.choice.kind == .type, Self.attr(element,"AXValue") as? String == "" else { return false }
-      return AXUIElementSetAttributeValue(element,"AXValue" as CFString,text as CFString) == .success &&
-        Self.attr(element,"AXValue") as? String == text
+      let root = AXUIElementCreateApplication(pid)
+      AXUIElementSetMessagingTimeout(root,0.15)
+      return await LiveInput.type(text,into:element,root:root) {
+        guard let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier == pid,
+              AppCatalog.permits(front.bundleIdentifier,excluding:blocked()), let window,
+              let current = LiveInput.element(root,"AXFocusedWindow") else { return false }
+        return CFEqual(current,window)
+      }
     }
-    return step.choice.kind == .press && AXUIElementPerformAction(element,"AXPress" as CFString) == .success
+    guard step.choice.kind == .press, AXUIElementPerformAction(element,"AXPress" as CFString) == .success else { return false }
+    MitraPointer.shared.didPress()
+    return true
   }
 }

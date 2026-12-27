@@ -2434,6 +2434,14 @@ describe("Sarvam planner turns", () => {
 
 
 it.each([
+  ["Open Activity Monitor and select Memory", "Open Activity Monitor and select Memory"],
+  ["Show the Network tab in Activity Monitor", "Show the Network tab in Activity Monitor"],
+  ["Open Music and click Library", "Open Music and click Library"],
+  ["Close Calculator", "Close Calculator"],
+  ["Cowork, quit VS Code", "quit VS Code"],
+  ["Open hotels for me on Brave", "Open hotels for me on Brave"],
+  ["Find hotels in Mumbai in Safari", "Find hotels in Mumbai in Safari"],
+  ["Open Music and search for folk", "Open Music and search for folk"],
   ["Open VS Code and IINA", "Open VS Code and IINA"],
   ["Now swap sides", "Now swap sides"],
   ["Put PDFgear and VS Code side by side", "Put PDFgear and VS Code side by side"],
@@ -2457,7 +2465,22 @@ it.each([
   expect(t.modelCalls).toHaveLength(0);
 });
 
-it.each(["Cowork, plan two days in Mumbai", "Cowork, explain why a clock ticks", "Show me notes on solar power",
+it.each([
+  "Open Brave and search for hotels in Mumbai, then open Dictionary and search for orbit, then put them side by side",
+  "Search for hotels in Mumbai in Brave, then look up orbit in Dictionary",
+  "Find hotels in Mumbai on Brave and open Dictionary and search for orbit",
+  "Open Safari and search for monsoon, then open Dictionary and search for monsoon, then tile both.",
+  "Open Music and search for jazz and folk, then open Safari and search for Pune, India, then use Custom Studio to find C++, then open Dictionary and search for बारिश",
+])("passes the complete spoken sequence to native review: %s", async text => {
+  const t = setup({});
+  t.script.transcript = async () => text;
+  t.runner.start("a");
+  await t.runner.end("a");
+  expect(t.sent.filter(message => message.type === "turn.localTool")).toEqual([{type:"turn.localTool",turnId:"a",text}]);
+  expect(t.modelCalls).toHaveLength(0);
+});
+
+it.each(["Find hotels in Mumbai", "What happens if I quit Mail?", "Do not close Calculator", "Cowork, plan two days in Mumbai", "Cowork, explain why a clock ticks", "Show me notes on solar power",
   "Cowork, draw a 3D motor", "Do not open Clock", "Cowork, how do I open Calendar?", "Coworking in Mumbai",
   "Cowork, translate open Clock into Hindi", "Could you explain the stopwatch?"])("keeps %s out of Mac controls", async text => {
   const t = setup({});

@@ -1264,7 +1264,25 @@ function isMacUtility(transcript: string): boolean {
     .replace(/^please /u, "").replace(/ please$/u, "");
   // Only direct commands reach the native control planner. Cowork.task and
   // Cowork.macGoal validate these again before reading a window.
-  const goal = words.replace(/^(?:can|could|would) you (?:please )?/u, "");
+  const goal = words.replace(/^(?:can|could|would|will) you (?:please )?/u, "");
+  // Local navigation is rechecked against safe labels and live Mac controls.
+  const navigation = goal.match(/^(?:open|launch|bring up|switch to) .{1,64}(?:,? (?:and|then|and then) |, )(?:please )?(?:click|select) (?:on )?(?:the |its )?([a-z ]+?)(?: tab| button)?$/u)
+    ?? goal.match(/^show (?:me )?(?:the )?([a-z ]+) tab in .{1,64}$/u);
+  if (navigation?.[1] && /^(?:search|library|home|favorites|favourites|explore|recents|downloads|browse|history|playlists|cpu|memory|disk|network|energy|discover|bookmarks|overview|albums|photos|collections|artists|songs|podcasts|radio|today|inbox|all|american english|british english)$/u.test(navigation[1])) return true;
+  // Keep the entire sequence intact. In particular a native app at the end
+  // of the second search must not be mistaken for a browser or a location.
+  // The Mac still resolves every target and checks each clause before review.
+  if (/^(?:search(?: for)?|look up|find|open|show me) .+ (?:in|on|using|with) .{1,80}(?:[,.;] ?(?:and then |then |and )?| (?:and then|then|and) )(?:please )?(?:open|launch|switch to|use|search|find|look up) .+/u.test(goal)
+      && /\b(?:search|look up|find)\b/u.test(goal)
+      && !/\b(?:don't|don’t|do not|never|instead of|without)\b/u.test(goal)) return true;
+  // Resolve applications on the Mac. Never let the model choose a running
+  // process, fill a search field, or turn a search string into a URL.
+  if (/^(?:quit|close|exit) [\p{L}\p{N}][\p{L}\p{M}\p{N} .+_’'&()-]{0,79}$/u.test(goal)
+      && !/\b(?:all|everything|except|without|then|never|instead|not|tabs?|windows?|force|them|it|this|current|finder|mitra|dock)\b/u.test(goal)) return true;
+  if (!/\b(?:don't|don’t|do not|never|instead of|without)\b/u.test(goal) && (
+    /^(?:open|launch|use|switch to) .{1,80}?(?:,? (?:and then|then|and|to) |, )(?:search(?: for)?|find|look up) .+/u.test(goal) ||
+    /^(?:search(?: for)?|look up|find|open|show me) .+ (?:(?:in|on|with) (?:my |the )?(?:brave|(?:google )?chrome|safari|firefox|(?:microsoft )?edge|arc|vivaldi|opera|orion|zen|duckduckgo)(?: browser| app)?|(?:in|on|with) .{1,70} browser|using .{1,80})$/u.test(goal)
+  )) return true;
   const pair = goal.replace(/^(?:now |then |actually,? |please )+/u, "");
   if (/^(?:swap sides|swap them|swap their positions|switch sides|swap the windows|swap the two windows|switch their positions|put them side by side|tile them|tile both|arrange them side by side|put both side by side|show them side by side)$/u.test(pair)) return true;
   if (/^(?:replace|swap) (?:the )?(?:left|right)(?: app| window| one| side)? (?:with|for) [\p{L}\p{N} .+’-]{1,52}$/u.test(pair) && !/\b(?:and|then|do not|never|without|instead of|delete|send|run)\b/u.test(pair)) return true;

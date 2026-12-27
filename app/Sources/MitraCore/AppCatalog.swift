@@ -16,11 +16,17 @@ public enum AppCatalog {
     let short = spoken.lowercased().trimmingCharacters(in:.whitespacesAndNewlines)
       .replacingOccurrences(of:#"^(?:my |the )|(?: app|\.app)$"#,with:"",options:.regularExpression)
     let aliases = ["calender":"calendar","ical":"calendar","vscode":"visualstudiocode",
-      "brave":"bravebrowser","chrome":"googlechrome","word":"microsoftword","excel":"microsoftexcel",
+      "edge":"microsoftedge","chromebrowser":"googlechrome","firefoxbrowser":"firefox","brave":"bravebrowser","chrome":"googlechrome","word":"microsoftword","excel":"microsoftexcel",
       "powerpoint":"microsoftpowerpoint","applemail":"mail","safariapp":"safari",
       "applecalendar":"calendar","applenotes":"notes","applemaps":"maps","applereminders":"reminders"]
     let name = key(short)
     return aliases[name] ?? name
+  }
+
+  public static func matchesRunning(_ spoken:String, display:String?, url:URL?) -> Bool {
+    let wanted = canonical(spoken)
+    guard !wanted.isEmpty, spoken.count <= 96, !spoken.contains(where:{"/:\n".contains($0)}) else { return false }
+    return [display,url?.deletingPathExtension().lastPathComponent].compactMap { $0 }.contains { key($0) == wanted }
   }
 
   public static func candidates(_ spoken:String, among urls:[URL]) -> [URL] {

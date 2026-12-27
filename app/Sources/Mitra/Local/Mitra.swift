@@ -497,7 +497,7 @@ final class LocalCommands: NSObject, ObservableObject {
                     case .missing(let problem): finish(problem.text ?? "App not found.")
                     case .found(let url):
                         guard busy, !Task.isCancelled else { return }
-                        let result = await AppControl.open(url, excluding:screenExclusions())
+                        let result = await AppControl.open(url, hidden:screenExclusions)
                         if result.status == .done { dock?.closeHome(); finish("") }
                         else { finish(result.text ?? "Couldn’t open the app.") }
                     }

@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 import MitraCore
 
 @MainActor enum NativeMenu {
-  static func select(_ command:AppNavigation, in app:NSRunningApplication, url:URL) async -> Bool {
+  static func select(_ command:AppNavigation, in app:NSRunningApplication, url:URL, hidden:()->Set<String>) async -> Bool {
     guard let expected = Bundle(url:url)?.bundleIdentifier, app.bundleIdentifier == expected,
           app.bundleURL?.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path,
           let name = app.localizedName, AXIsProcessTrusted() else { return false }
@@ -17,7 +17,7 @@ import MitraCore
     AXUIElementSetMessagingTimeout(root,0.25)
     let deadline = ContinuousClock.now + .seconds(3)
     func ready() -> Bool {
-      !Task.isCancelled && !app.isTerminated && !IsSecureEventInputEnabled() &&
+      AppCatalog.permits(app.bundleIdentifier,excluding:hidden()) && !Task.isCancelled && !app.isTerminated && !IsSecureEventInputEnabled() &&
         NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
     }
     var opened: AXUIElement?
@@ -45,6 +45,7 @@ import MitraCore
               guard ready(), MacControls.frame(heading) == rect else { return false }
             }
             if ready(), AXUIElementPerformAction(heading, "AXPress" as CFString) == .success {
+              MitraPointer.shared.didPress()
               opened = menu ?? heading
               try? await Task.sleep(for: .milliseconds(100))
               continue
@@ -68,6 +69,7 @@ import MitraCore
                     menu.map(MacControls.children)?.contains(where: { CFEqual($0,item) }) == true else { return false }
             }
             if AXUIElementPerformAction(item, "AXPress" as CFString) == .success {
+              MitraPointer.shared.didPress()
               opened = nil
               return true
             }

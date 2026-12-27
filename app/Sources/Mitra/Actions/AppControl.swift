@@ -79,27 +79,67 @@ enum AppControl {
     return .missing(ActionResult(.notFound, "\(spoken.prefix(60)) isn't open."))
   }
 
-  static func open(_ app: URL, excluding hidden: Set<String>) async -> ActionResult {
-    guard AppCatalog.permits(Bundle(url:app)?.bundleIdentifier, excluding:hidden) else {
+  static func open(_ app: URL, hidden: ()->Set<String>) async -> ActionResult {
+    guard !Task.isCancelled, AppCatalog.permits(Bundle(url:app)?.bundleIdentifier, excluding:hidden()) else {
       return ActionResult(.refused, "Check your hidden apps in Settings.")
     }
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.activates = true
     do {
       let opened = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration)
+      await AppSurface.reveal(opened,hidden:hidden)
       return ActionResult(.done, "Opened \(opened.localizedName ?? app.deletingPathExtension().lastPathComponent).")
     } catch {
       return ActionResult(.failed, "macOS couldn't open it.")
     }
   }
 
-  /// The polite kind of quit, so the app can still ask about unsaved work.
-  static func quit(_ app: NSRunningApplication) -> Bool {
-    app.terminate()
+  /// Never reuse a fuzzy window match for termination. A short display
+  /// name (e.g. Code) and a full bundle filename are both valid.
+  static func quitTarget(_ spoken:String) -> Found<NSRunningApplication> {
+    let matches = NSWorkspace.shared.runningApplications.filter { app in
+      guard canQuit(app) else { return false }
+      return AppCatalog.matchesRunning(spoken, display:app.localizedName, url:app.bundleURL)
+    }
+    guard matches.count == 1 else {
+      return .missing(ActionResult(.notFound,matches.isEmpty ? "No open app matches that name." : "Several open apps match that name."))
+    }
+    return .found(matches[0])
   }
 
-  static func openSite(_ url: URL) -> ActionResult {
-    NSWorkspace.shared.open(url) ? ActionResult(.done, "Opened \(url.host() ?? "it").") : ActionResult(.failed)
+  private static func canQuit(_ app:NSRunningApplication) -> Bool {
+    guard let id = app.bundleIdentifier?.lowercased() else { return false }
+    return !app.isTerminated && app.activationPolicy == .regular &&
+      app.processIdentifier != ProcessInfo.processInfo.processIdentifier &&
+      !["com.apple.finder","com.apple.dock","com.apple.systemuiserver","com.apple.loginwindow","app.mitra.mac"].contains(id)
+  }
+
+  static func quit(_ app:NSRunningApplication, hidden:()->Set<String>) async -> ActionResult {
+    func allowed() -> Bool {
+      !Task.isCancelled && canQuit(app) && AppCatalog.permits(app.bundleIdentifier,excluding:hidden())
+    }
+    guard allowed() else { return ActionResult(.refused) }
+    if !app.isActive { _ = app.activate() }
+    await AppSurface.reveal(app,hidden:hidden)
+    guard allowed() else { return ActionResult(.refused) }
+    guard app.terminate() else { return ActionResult(.failed,"The app declined the quit request.") }
+    for _ in 0..<40 {
+      if app.isTerminated { return ActionResult(.done) }
+      guard !Task.isCancelled else { return ActionResult(.refused) }
+      try? await Task.sleep(for:.milliseconds(100))
+    }
+    return ActionResult(.failed,"The app is still open. Check for a save prompt.")
+  }
+
+  static func openSite(_ url: URL, hidden:()->Set<String>) async -> ActionResult {
+    guard !Task.isCancelled, let handler = NSWorkspace.shared.urlForApplication(toOpen:url),
+          let id = Bundle(url:handler)?.bundleIdentifier, AppCatalog.permits(id,excluding:hidden()) else {
+      return ActionResult(.refused,"Check your browser and hidden apps in Settings.")
+    }
+    guard let opened = try? await NSWorkspace.shared.open([url],withApplicationAt:handler,configuration:.init()),
+          opened.bundleIdentifier == id else { return ActionResult(.failed) }
+    await AppSurface.reveal(opened,hidden:hidden)
+    return ActionResult(.done,"Opened \(url.host() ?? "it").")
   }
 
   // ---- Spotify ----

@@ -3,6 +3,9 @@ import Foundation
 public enum DesktopRequest: Equatable, Sendable {
   case focus(Int), pause, resume, stop, document, operate(String), launchApps([String]), tile([String]), navigate(String,AppNavigation)
 
+  case selectControl(NamedControl)
+  case sequence(WorkspaceSequence), invalidSequence
+  case quitApp(String), searchApp(String,String)
   case editPair(PairEdit), workSession([String], Int)
 
   public init?(_ text: String) {
@@ -10,6 +13,14 @@ public enum DesktopRequest: Equatable, Sendable {
     guard raw.count <= 500 else { return nil }
     if AppRequest.needsPlanner(raw) { return nil }
     let normalized = AppRequest.command(raw)
+    if let name = AppIntent.quitName(normalized) { self = .quitApp(name); return }
+    if let target = NamedControl(raw) { self = .selectControl(target); return }
+    if WorkspaceSequence.isCompound(raw) {
+      if let sequence = WorkspaceSequence(raw) { self = .sequence(sequence) }
+      else { self = .invalidSequence }
+      return
+    }
+    if let search = AppIntent.search(normalized) { self = .searchApp(search.app,search.query); return }
     if let edit = PairEdit.parse(normalized) { self = .editPair(edit); return }
     // Only treat placement verbs as launches in an explicit two-window layout.
     let layout = normalized

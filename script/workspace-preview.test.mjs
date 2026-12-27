@@ -67,3 +67,52 @@ test("workspace preview keeps time across swaps and resets on navigation", t => 
   assert.equal(find(".elapsed").textContent, "00:01.2");
   assert.equal(time(), "24:58");
 });
+
+test("Cowork types in order, stops on navigation and respects reduced motion", t => {
+  const {window: win} = new JSDOM(asset("index.html"), {
+    url: "https://mitra-mac.vercel.app/?example=cowork#examples",
+    runScripts: "outside-only", pretendToBeVisual: true
+  });
+  t.after(() => win.close());
+  const motion = {matches:false, addEventListener() {}};
+  win.matchMedia = () => motion;
+  win.IntersectionObserver = class { observe() {} };
+  win.eval(asset("site.js"));
+  const panel = win.document.querySelector(".cowork-demo");
+  const play = panel.querySelector("#play-cowork");
+  const [web, lookup] = panel.querySelectorAll(".search-preview");
+  let pending;
+  win.setTimeout = (fn) => (pending = fn);
+  win.clearTimeout = key => { if (pending === key) pending = undefined; };
+  assert.equal(panel.hidden, false);
+  play.click();
+  pending();
+  assert.equal(web.textContent, "m");
+  assert.equal(lookup.textContent, "");
+  play.click();
+  assert.equal(pending, undefined);
+  motion.matches = true;
+  play.click();
+  pending();
+  assert.equal(web.textContent, "monsoon in Mumbai");
+  pending();
+  assert.equal(panel.dataset.submit, "move");
+  pending();
+  assert.equal(panel.dataset.submit, "press");
+  assert.ok(web.nextElementSibling.classList.contains("pending"));
+  pending();
+  assert.equal(panel.dataset.submit, undefined);
+  assert.ok(!web.nextElementSibling.classList.contains("pending"));
+  pending();
+  assert.equal(panel.dataset.step, "lookup");
+  pending();
+  assert.equal(lookup.textContent, "monsoon");
+  pending();
+  pending();
+  assert.equal(play.textContent, "Replay preview");
+  play.click();
+  win.document.querySelector("[data-example=weather]").click();
+  assert.equal(panel.dataset.step, undefined);
+  assert.equal(play.textContent, "Play preview");
+  assert.equal(panel.hidden, true);
+});

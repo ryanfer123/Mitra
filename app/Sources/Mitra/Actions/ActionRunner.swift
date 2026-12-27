@@ -55,24 +55,28 @@ final class ActionRunner {
       let catalog = await AppControl.installed()
       guard cancelled.remove(id) == nil, !Task.isCancelled else { return ActionResult(.refused) }
       switch AppControl.findInstalled(name, in:catalog) {
-      case .found(let app): return await AppControl.open(app, excluding:hiddenApps())
+      case .found(let app): return await AppControl.open(app, hidden:hiddenApps)
       case .missing(let why): return why
       }
     case .quitApp(let name):
-      switch AppControl.findRunning(name) {
+      switch AppControl.quitTarget(name) {
       case .missing(let why): return why
       case .found(let app):
         guard AppCatalog.permits(app.bundleIdentifier, excluding:hiddenApps()) else { return ActionResult(.refused) }
         let shown = app.localizedName ?? name
-        return askFirst(id: id, .quitApp(name: shown), summary: "Quit \(shown)") {
-          AppCatalog.permits(app.bundleIdentifier, excluding:self.hiddenApps()) && AppControl.quit(app) ? .done : .failed
+        guard case .click(let ask) = permission(for:.quitApp(name:shown)) else { return ActionResult(.refused) }
+        return askFirst(id:id,ask,summary:"Quit \(shown)",inNotch:true) {
+          let result = await AppControl.quit(app,hidden:self.hiddenApps)
+          return (result.status == .done ? .done : .failed,result.text)
         }
       }
     case .openSite(let raw, _):
       guard let url = siteURL(raw) else { return ActionResult(.refused, "Mitra only opens web addresses that start with http or https.") }
-      if case .free = permission(for: action) { return AppControl.openSite(url) }
-      return askFirst(id: id, action, summary: "Open a link on \(url.host() ?? "a website")") {
-        NSWorkspace.shared.open(url) ? .done : .failed
+      if case .free = permission(for: action) { return await AppControl.openSite(url,hidden:hiddenApps) }
+      guard case .click(let ask) = permission(for:action) else { return ActionResult(.refused) }
+      return askFirst(id: id, ask, summary: "Open a link on \(url.host() ?? "a website")") {
+        let result = await AppControl.openSite(url,hidden:self.hiddenApps)
+        return (result.status == .done ? .done : .failed,result.text)
       }
     case .playTrack(let trackId, let title): return await AppControl.play(trackId: trackId, title: title)
     case .music(let command): return await AppControl.music(command)
