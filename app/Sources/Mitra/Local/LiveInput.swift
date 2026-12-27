@@ -10,7 +10,8 @@ import MitraCore
     return (value as! AXUIElement)
   }
 
-  static func type(_ text:String, into field:AXUIElement, root:AXUIElement, valid:()->Bool) async -> Bool {
+  static func type(_ text:String, into field:AXUIElement, root:AXUIElement, preferInsertion:Bool = false,
+                   valid:()->Bool) async -> Bool {
     let prefixes = VisibleInput.prefixes(text)
     guard !prefixes.isEmpty, let start = MacControls.frame(field) else { return false }
     func ready() -> Bool {
@@ -51,12 +52,29 @@ import MitraCore
       return false
     }
     guard await settled("") else { return false }
+    func caret() -> CFRange? {
+      guard let raw = MacControls.attr(field,kAXSelectedTextRangeAttribute),
+            CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+      var range = CFRange()
+      guard AXValueGetValue(raw as! AXValue,.cfRange,&range) else { return nil }
+      return range
+    }
+    var editable = DarwinBoolean(false)
+    let insert = preferInsertion && caret() != nil &&
+      AXUIElementIsAttributeSettable(field,kAXSelectedTextAttribute as CFString,&editable) == .success && editable.boolValue
     MitraPointer.shared.didPress()
     var previous: String?
     var expected = ""
     for prefix in prefixes {
       guard await settled(expected,previous:previous) else { return false }
-      let outcome = AXUIElementSetAttributeValue(field,"AXValue" as CFString,prefix as CFString)
+      let outcome: AXError
+      if insert {
+        guard let range = caret(), let chunk = VisibleInput.insertion(previous:expected,next:prefix,caret:range),
+              ready(), focused(), value() == expected else { return false }
+        outcome = AXUIElementSetAttributeValue(field,kAXSelectedTextAttribute as CFString,chunk as CFString)
+      } else {
+        outcome = AXUIElementSetAttributeValue(field,kAXValueAttribute as CFString,prefix as CFString)
+      }
       guard outcome == .success || outcome == .cannotComplete else { return false }
       let delay = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 5 : 60
       try? await Task.sleep(for:.milliseconds(delay))

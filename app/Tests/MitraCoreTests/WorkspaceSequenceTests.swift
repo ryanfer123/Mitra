@@ -117,6 +117,22 @@ import Testing
     #expect(DesktopRequest(text + ", then book the first hotel") == .invalidSequence)
   }
 
+  @Test func designReviewDemo() throws {
+    let prompt = "Open Brave and search for accessible color palettes, then open Calculator, put both windows side by side and start a 20-minute focus timer"
+    let voice = "Open Brave and search for accessible color palettes. Then open Calculator. Put both windows side by side and start a 20 minute focus timer."
+    for line in [prompt, voice] {
+      let plan = try #require(WorkspaceSequence(line))
+      #expect(DesktopRequest(line) == .sequence(plan))
+      #expect(plan.steps.map { $0.app.lowercased() } == ["brave","calculator"])
+      #expect(plan.steps.map(\.action) == [.search("accessible color palettes"),.open])
+      #expect(plan.count == 4 && plan.tile && plan.focusMinutes == 20)
+      let body = try #require(plan.request(model:"default").httpBody)
+      for _ in 0..<4 {
+        #expect(try plan.request(model:"default").httpBody == body)
+      }
+    }
+  }
+
   @Test(arguments:["it","that","the same","the same thing","the same term","the same query"])
   func repeatsOnlyThePreviousQuery(_ phrase:String) throws {
     let text = "Open Brave and search for बारिश, then look up \(phrase) in Dictionary"

@@ -31,4 +31,13 @@ public enum VisibleInput {
     let step = max(1,(letters.count+79)/80)
     return stride(from:0,to:letters.count,by:step).map { String(letters.prefix($0+step)) }
   }
+
+  /// AXSelectedTextRange uses UTF-16 offsets. Only insert the next chunk at
+  /// the end of Mitra's own text, with no active selection to overwrite.
+  public static func insertion(previous:String, next:String, caret:CFRange) -> String? {
+    guard caret.length == 0, caret.location == previous.utf16.count,
+          next.utf16.starts(with:previous.utf16), next.count > previous.count,
+          next.starts(with:previous), plain(next) else { return nil }
+    return String(next.dropFirst(previous.count))
+  }
 }

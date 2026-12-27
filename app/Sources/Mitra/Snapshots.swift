@@ -11,6 +11,10 @@ import SwiftUI
 enum Snapshots {
   static func render(to folder: URL) {
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    if ProcessInfo.processInfo.environment["MITRA_DESIGN_REVIEW"] == "1" {
+      renderDesignReview(to:folder)
+      return
+    }
     let controller = AppController(settings: SettingsStore(defaults: UserDefaults(suiteName: "app.mitra.snapshots")!, sampleKeys: ApiKeys()))
     func taskShot(_ task: MacTaskView, _ name: String) {
       let model = DockModel()
@@ -724,6 +728,49 @@ enum Snapshots {
   }
 
   /// A plain desktop behind the part, so its glow and shadow show as they would on a real screen.
+  /// Render a complete sample workflow without running apps, contacting a
+  /// service, saving a timer or writing anything to Calendar or Notes.
+  private static func renderDesignReview(to folder:URL) {
+    let local = LocalCommands()
+    local.holdAvailable = true
+    func shot(_ name:String, task:MacTaskView? = nil, draft:DraftView? = nil) {
+      let model = DockModel()
+      model.stage = .home
+      model.local = local
+      model.macTask = task
+      model.dictation = draft
+      saveNative(StageView(model:model, actions:DockActions(), still:true)
+        .environment(\.isStill,true).frame(width:640),"film-" + name,in:folder)
+    }
+    shot("home")
+    local.query = "Open Brave and search for accessible color palettes, then open Calculator, put both windows side by side and start a 20-minute focus timer"
+    shot("ask")
+    local.query = ""
+    let steps: [MacTaskView.StepRow] = [
+      .init(app:"Brave Browser",action:"Search DuckDuckGo for “accessible color palettes”",icon:NSWorkspace.shared.icon(forFile:"/Applications/Brave Browser.app")),
+      .init(app:"Calculator",action:"Open app",icon:NSWorkspace.shared.icon(forFile:"/System/Applications/Calculator.app"))
+    ]
+    shot("review",task:MacTaskView(title:"Share this request with Sarvam and run it?",button:"Check and run",
+      rows:steps,arrangeWindows:true,focusMinutes:20))
+    shot("checking",task:MacTaskView(title:"Checking the steps with Sarvam…"))
+    shot("brave",task:MacTaskView(title:"Typing in Brave Browser…",progress:.init(index:1,total:4,row:steps[0])))
+    shot("calculator",task:MacTaskView(title:"Opening Calculator…",progress:.init(index:2,total:4,row:steps[1])))
+    shot("tile",task:MacTaskView(title:"Arranging windows…",progress:.init(index:3,total:4)))
+    let timer = FocusTimer()
+    timer.apply(.focus(20))
+    local.focusTimer = timer
+    shot("focus")
+    timer.apply(.pause)
+    shot("paused")
+    timer.apply(.stop)
+    local.focusTimer = nil
+    shot("meeting",task:MacTaskView(title:"Calendar and Reminders",
+      detail:"Design review\n8 Jan 2027, 3:00 PM to 4:00 PM\n\nCheck contrast\nRemind me on 8 Jan 2027, 2:35 PM",
+      button:"Create event and reminder"))
+    shot("dictating",draft:DraftView(phase:.listening,width:DashboardPlacement.width))
+    shot("draft",draft:DraftView(phase:.review("Show the original palette first. Then compare the accessible version.","Notes",false),width:DashboardPlacement.width))
+  }
+
   private struct Desktop<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {

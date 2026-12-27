@@ -3,6 +3,17 @@ import Testing
 @testable import MitraCore
 
 @Suite struct VisibleInputTests {
+  @Test(arguments:["café","👩🏽‍🔬","मुंबई","mix + C++"]) func insertOnlyAfterConfirmedPrefix(_ term:String) {
+    let end = term.utf16.count
+    let caret = CFRange(location:end,length:0)
+    #expect(VisibleInput.insertion(previous:term,next:term + " test",caret:caret) == " test")
+    #expect(VisibleInput.insertion(previous:term,next:term,caret:caret) == nil)
+    #expect(VisibleInput.insertion(previous:term,next:"other",caret:caret) == nil)
+    #expect(VisibleInput.insertion(previous:term,next:term + "\n",caret:caret) == nil)
+    #expect(VisibleInput.insertion(previous:term,next:term + " test",caret:CFRange(location:end-1,length:0)) == nil)
+    #expect(VisibleInput.insertion(previous:term,next:term + " test",caret:CFRange(location:end,length:1)) == nil)
+  }
+
   @Test func unicodeTyping() {
     for line in ["café hotels","日本語","मुंबई","👩🏽‍🔬 lab","C++ & a+b","a\u{301}","\u{915}\u{94D}\u{937}"] {
       let keys = VisibleInput.prefixes(line)

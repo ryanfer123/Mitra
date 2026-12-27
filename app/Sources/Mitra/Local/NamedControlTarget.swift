@@ -56,11 +56,16 @@ import MitraCore
           }
           MitraPointer.shared.didPress()
           guard match.selected != nil else { return nil }
-          for _ in 0..<8 {
-            guard let fresh = currentWindow(), CFEqual(window,fresh) else { break }
-            if selection(match.item) == true { return nil }
-            if let updated = locate(request,window:fresh,pid:app.processIdentifier), updated.selected == true { return nil }
-            try? await Task.sleep(for:.milliseconds(60))
+          // A tab can replace its entire contents and transiently drop the
+          // focused window during redraw. Poll for evidence, never press twice.
+          let verificationDeadline = ContinuousClock.now + .seconds(2)
+          while ContinuousClock.now < verificationDeadline && ready() {
+            if let fresh = currentWindow() {
+              guard CFEqual(window,fresh) else { return stopped }
+              if let updated = locate(request,window:fresh,pid:app.processIdentifier),
+                 updated.selected == true, ready() { return nil }
+            }
+            try? await Task.sleep(for:.milliseconds(80))
           }
           return "Couldn’t verify the selected tab."
         }
@@ -114,14 +119,14 @@ import MitraCore
     let navigation = bars.isEmpty ? roots : bars + roots.filter {
       ["AXRadioGroup","AXTabGroup"].contains(MacControls.attr($0,"AXRole") as? String ?? "")
     }
-    var queue = navigation.map { ($0,false,false) }
+    var queue = navigation.map { ($0,false,false,0) }
     diagnose(bars.isEmpty ? "no_toolbar" : "missing")
     var index = 0
     var result: Target?
     let limit = ContinuousClock.now + .milliseconds(500)
     while index < queue.count {
       guard !Task.isCancelled, ContinuousClock.now < limit else { diagnose("timeout"); return nil }
-      let (item,bar,tabs) = queue[index]
+      let (item,bar,tabs,toolbarDepth) = queue[index]
       index += 1
       guard MacControls.attr(item,"AXHidden") as? Bool != true else { continue }
       let role = MacControls.attr(item,"AXRole") as? String ?? ""
@@ -138,11 +143,8 @@ import MitraCore
                 (actions as? [String])?.contains(kAXPressAction as String) == true else {
             diagnose("no_press"); continue
           }
-          let direct = LiveInput.element(item,"AXParent").map { parent in
-            bars.contains { CFEqual(parent,$0) }
-          } ?? false
           guard request.permits(role:role,subrole:subrole,inToolbar:bar,inTabs:tabs,
-                                pressableSegment:selected != nil,directSearchButton:direct) else {
+                                pressableSegment:selected != nil,directSearchButton:toolbarDepth > 0) else {
             diagnose("unsupported"); continue
           }
         }
@@ -164,7 +166,10 @@ import MitraCore
       let grouped = tabs || role == "AXRadioGroup" || role == "AXTabGroup"
       guard toolbar || grouped || ["AXGroup","AXSplitGroup","AXLayoutArea"].contains(role) else { continue }
       guard let items = children(item), queue.count + items.count <= 192 else { diagnose("container"); return nil }
-      queue.append(contentsOf:items.map { ($0,toolbar,grouped) })
+      // Match the actual toolbar child list, even when an accessibility
+      // proxy reports a different parent. Allow only one plain wrapper.
+      let depth = role == "AXToolbar" ? 1 : (toolbarDepth == 1 && role == "AXGroup" && items.count == 1 ? 2 : 0)
+      queue.append(contentsOf:items.map { ($0,toolbar,grouped,depth) })
     }
     return result
   }

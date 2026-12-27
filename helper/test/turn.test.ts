@@ -2438,6 +2438,8 @@ it.each([
   ["Show the Network tab in Activity Monitor", "Show the Network tab in Activity Monitor"],
   ["Open Activity Monitor and select Memory, then open Calculator and tile them", "Open Activity Monitor and select Memory, then open Calculator and tile them"],
   ["Search for rainfall in Pune in Brave, open Calculator, put them side by side, then focus for 20 minutes", "Search for rainfall in Pune in Brave, open Calculator, put them side by side, then focus for 20 minutes"],
+  ["Open Brave and search for accessible color palettes, then open Calculator, put both windows side by side and start a 20-minute focus timer", "Open Brave and search for accessible color palettes, then open Calculator, put both windows side by side and start a 20-minute focus timer"],
+  ["Open Brave and search for accessible color palettes. Then open Calculator. Put both windows side by side and start a 20 minute focus timer.", "Open Brave and search for accessible color palettes. Then open Calculator. Put both windows side by side and start a 20 minute focus timer."],
   ["Open IINA, open PDFgear, then open Brave and search for hiking trails near Pune", "Open IINA, open PDFgear, then open Brave and search for hiking trails near Pune"],
   ["Open Brave and search for बारिश, open Maps, then look up the same term in Dictionary", "Open Brave and search for बारिश, open Maps, then look up the same term in Dictionary"],
   ["Open Activity Monitor and select Memory, then open Calculator, then put them side by side, then focus for 20 minutes", "Open Activity Monitor and select Memory, then open Calculator, then put them side by side, then focus for 20 minutes"],

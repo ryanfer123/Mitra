@@ -302,7 +302,8 @@ import MitraCore
       guard valid(), MacControls.frame(field) == currentRect else { return stopped }
     }
     progress("Typing in " + (app.localizedName ?? "the app") + "…")
-    guard await LiveInput.type(query,into:field,root:root,valid:valid) else {
+    guard await LiveInput.type(query,into:field,root:root,
+                               preferInsertion:web && bundle == "com.apple.Safari",valid:valid) else {
       timing.cowork(0,action:web ? "web_input_stopped" : "native_input_stopped",since:started)
       return stopped
     }
