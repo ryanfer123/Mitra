@@ -116,3 +116,58 @@ test("Cowork types in order, stops on navigation and respects reduced motion", t
   assert.equal(play.textContent, "Play preview");
   assert.equal(panel.hidden, true);
 });
+
+test("the demo restores a paused chapter and shares deliberate jumps without losing the example", t => {
+  const {window: win} = new JSDOM(asset("index.html"), {
+    url: "https://mitra-mac.vercel.app/?example=clock&chapter=timer#demo",
+    runScripts: "outside-only", pretendToBeVisual: true
+  });
+  t.after(() => win.close());
+  win.matchMedia = () => ({matches:true, addEventListener() {}});
+  win.IntersectionObserver = class { observe() {} };
+  const find = selector => win.document.querySelector(selector);
+  const video = find("video");
+  let plays = 0;
+  video.play = async () => { plays++; };
+  video.scrollIntoView = () => {};
+  win.eval(asset("site.js"));
+  assert.equal(plays, 0);
+  assert.equal(video.currentTime, 26.2);
+  assert.equal(find(".cover").hidden, true);
+  assert.equal(find(".chapters [aria-current]").dataset.chapter, "timer");
+  find("[data-chapter=dictation]").click();
+  assert.equal(plays, 1);
+  assert.equal(video.currentTime, 40.8);
+  assert.equal(win.location.search, "?example=clock&chapter=dictation");
+  video.dispatchEvent(new win.Event("ended"));
+  assert.equal(find(".cover").hidden, false);
+  assert.equal(win.location.search, "?example=clock");
+  find(".watch").click();
+  assert.equal(video.currentTime, 0);
+});
+
+test("the local icon example switches tabs and resets without offering a fixture command", t => {
+  const {window: win} = new JSDOM(asset("index.html"), {
+    url: "https://mitra-mac.vercel.app/?example=reader#examples",
+    runScripts: "outside-only", pretendToBeVisual: true
+  });
+  t.after(() => win.close());
+  win.matchMedia = () => ({matches: true, addEventListener() {}});
+  win.IntersectionObserver = class { observe() {} };
+  win.eval(asset("site.js"));
+  const find = selector => win.document.querySelector(selector);
+  assert.equal(find(".reader-demo").hidden, false);
+  assert.equal(find(".copy-request").hidden, true);
+  find("#reader-select").click();
+  assert.equal(find(".reader-result").textContent, "Home is selected");
+  assert.match(find("#example-prompt").textContent, /select Library/);
+  assert.equal(find("[data-section=home]").getAttribute("aria-pressed"), "true");
+  find("[data-section=library]").click();
+  assert.equal(find(".reader-result").textContent, "Library is selected");
+  find("[data-section=home]").click();
+  find("[data-example=cowork]").click();
+  assert.equal(find(".copy-request").hidden, false);
+  find("[data-example=reader]").click();
+  assert.equal(find(".reader-result").textContent, "Library is selected");
+  assert.equal(find("#reader-select").textContent, "Select Home");
+});

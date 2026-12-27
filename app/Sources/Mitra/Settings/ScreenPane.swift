@@ -89,7 +89,7 @@ struct ScreenPane: View {
       } header: {
         Text("Excluded apps")
       } footer: {
-        Text("Screen questions and the window picker skip these apps.")
+        Text("Cowork, screen questions and the window picker skip these apps.")
       }
     }
     .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: store.blockedApps)

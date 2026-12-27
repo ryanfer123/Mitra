@@ -49,6 +49,19 @@ struct CoworkPane: View {
         Text("Press Esc to stop. Unrecognized controls still need approval. Hidden apps stay excluded.")
       }
       Section {
+        Toggle("Recognize text and icons", isOn: Bindable(model.store).coworkWindowRecognition)
+        if model.store.coworkWindowRecognition {
+          if !model.permissions.accessibility {
+            Button("Open Accessibility settings", action:model.permissions.openAccessibility)
+          }
+          if !model.permissions.screenRecording {
+            Button("Open Screen Recording settings", action:model.permissions.openScreenRecording)
+          }
+        }
+      } footer: {
+        Text("Mitra can check the approved window for unlabeled tabs and search buttons. Images and text stay on this Mac.")
+      }
+      Section {
         Button {
           model.left(model.pane)
           model.pane = .permissions

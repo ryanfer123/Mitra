@@ -431,6 +431,11 @@ final class LocalCommands: NSObject, ObservableObject {
         }
         if let request = DesktopRequest(raw) {
             answers.close()
+            if case .invalidSequence = request {
+                query = raw
+                finish(WorkspaceSequence.correction(for: raw))
+                return
+            }
             query = ""
             finish("")
             dock?.closeHome()

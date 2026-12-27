@@ -2,16 +2,16 @@ import AppKit
 import Carbon.HIToolbox
 import MitraCore
 
-/// Each edit is addressed to the original AX object. No shared clipboard or
-/// untargeted keyboard events, even on apps with incomplete Accessibility.
+/// AX writes stay on the original object. Only a verified Safari search
+/// can use process-targeted typing. Never replay a possibly accepted edit.
 @MainActor enum LiveInput {
   static func element(_ parent:AXUIElement, _ key:String) -> AXUIElement? {
     guard let value = MacControls.attr(parent,key), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
     return (value as! AXUIElement)
   }
 
-  static func type(_ text:String, into field:AXUIElement, root:AXUIElement, preferInsertion:Bool = false,
-                   valid:()->Bool) async -> Bool {
+  static func type(_ text:String, into field:AXUIElement, root:AXUIElement, safariPID:pid_t? = nil,
+                   onStop: (VisibleInput.Stop) -> Void = { _ in }, valid:()->Bool) async -> Bool {
     let prefixes = VisibleInput.prefixes(text)
     guard !prefixes.isEmpty, let start = MacControls.frame(field) else { return false }
     func ready() -> Bool {
@@ -36,22 +36,7 @@ import MitraCore
         try? await Task.sleep(for:.milliseconds(35))
       }
     }
-    func settled(_ expected:String, previous:String? = nil) async -> Bool {
-      // During a redraw an AX read may time out. Wait for the same object
-      // and exact prefix. Never replay a failed edit or overwrite other text.
-      for _ in 0..<9 {
-        guard !Task.isCancelled, !IsSecureEventInputEnabled() else { return false }
-        if ready(), focused(), let actual = value() {
-          if actual == expected { return true }
-          // Some web views acknowledge the edit before updating AXValue.
-          // Only wait on our previous prefix. Never repeat the edit.
-          guard actual == previous else { return false }
-        }
-        try? await Task.sleep(for:.milliseconds(48))
-      }
-      return false
-    }
-    guard await settled("") else { return false }
+    guard ready(), focused(), value() == "" else { onStop(.target); return false }
     func caret() -> CFRange? {
       guard let raw = MacControls.attr(field,kAXSelectedTextRangeAttribute),
             CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
@@ -59,28 +44,35 @@ import MitraCore
       guard AXValueGetValue(raw as! AXValue,.cfRange,&range) else { return nil }
       return range
     }
-    var editable = DarwinBoolean(false)
-    let insert = preferInsertion && caret() != nil &&
-      AXUIElementIsAttributeSettable(field,kAXSelectedTextAttribute as CFString,&editable) == .success && editable.boolValue
     MitraPointer.shared.didPress()
-    var previous: String?
-    var expected = ""
-    for prefix in prefixes {
-      guard await settled(expected,previous:previous) else { return false }
-      let outcome: AXError
-      if insert {
-        guard let range = caret(), let chunk = VisibleInput.insertion(previous:expected,next:prefix,caret:range),
-              ready(), focused(), value() == expected else { return false }
-        outcome = AXUIElementSetAttributeValue(field,kAXSelectedTextAttribute as CFString,chunk as CFString)
-      } else {
-        outcome = AXUIElementSetAttributeValue(field,kAXValueAttribute as CFString,prefix as CFString)
+    let delay = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 5 : 60
+    let failure = await VisibleInput.write(text,inserting:safariPID != nil,delay:.milliseconds(delay),
+      valid:{ ready() && focused() },value:value,caret:caret) { payload in
+        if let pid = safariPID {
+          // WebKit can accept an AX write without changing the HTML input.
+          // Send only printable text to this Safari process. Recheck focus on
+          // every chunk, and require exact readback before continuing.
+          let units = Array(payload.utf16)
+          guard !units.isEmpty, units.count <= 20,
+                let down = CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:true),
+                let up = CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:false) else { return false }
+          for event in [down,up] {
+            event.flags = []
+            event.keyboardSetUnicodeString(stringLength:units.count,unicodeString:units)
+          }
+          guard ready(), let current = element(root,"AXFocusedUIElement"), CFEqual(current,field),
+                NSEvent.modifierFlags.intersection([.control,.option,.shift,.command]).isEmpty,
+                let active = NSWorkspace.shared.frontmostApplication, active.processIdentifier == pid,
+                active.bundleIdentifier == "com.apple.Safari" else { return false }
+          down.postToPid(pid)
+          up.postToPid(pid)
+          return true
+        }
+        let outcome = AXUIElementSetAttributeValue(field,kAXValueAttribute as CFString,payload as CFString)
+        // A timeout can still mean the edit landed. Read it back, never replay it.
+        return outcome == .success || outcome == .cannotComplete
       }
-      guard outcome == .success || outcome == .cannotComplete else { return false }
-      let delay = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 5 : 60
-      try? await Task.sleep(for:.milliseconds(delay))
-      previous = expected
-      expected = prefix
-    }
-    return await settled(text,previous:previous)
+    if let failure { onStop(failure); return false }
+    return true
   }
 }

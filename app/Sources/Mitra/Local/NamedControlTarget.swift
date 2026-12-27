@@ -10,7 +10,7 @@ import MitraCore
     let selected: Bool?
   }
 
-  static func select(_ request: NamedControl, in url: URL, hidden: () -> Set<String>) async -> String? {
+  static func select(_ request: NamedControl, in url: URL, settings: SettingsStore, hidden: () -> Set<String>) async -> String? {
     let stopped = "The app or control changed. Selection stopped."
     guard let bundle = Bundle(url:url)?.bundleIdentifier, NamedControl.permits(bundleID:bundle),
           AppCatalog.permits(bundle, excluding:hidden()), !AppSurface.browser(url),
@@ -38,16 +38,35 @@ import MitraCore
     let deadline = started + .seconds(3)
     var reason = "window_unavailable"
     var original: AXUIElement?
+    var checkedWindow = false
     while ContinuousClock.now < deadline {
       guard !Task.isCancelled, !app.isTerminated, !IsSecureEventInputEnabled(),
             AppCatalog.permits(bundle,excluding:hidden()) else { return stopped }
       if let window = currentWindow() {
         if let original, !CFEqual(original,window) { return stopped }
         original = window
-        if let target = locate(request,window:window,pid:app.processIdentifier,diagnose:{ reason = $0 }) {
+        var candidates = [CGRect]()
+        var visual: CGRect?
+        var found = locate(request,window:window,pid:app.processIdentifier,
+                           unlabeled:{ candidates.append($0) },diagnose:{ reason = $0 })
+        if found == nil, !candidates.isEmpty, !checkedWindow, settings.coworkWindowRecognition,
+           ["missing","no_toolbar"].contains(reason), ContinuousClock.now >= started + .milliseconds(600) {
+          guard ScreenCapturer.isAllowed else {
+            return "Check Screen Recording access for this copy of Mitra in Settings."
+          }
+          checkedWindow = true
+          visual = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,settings:settings,valid:ready)
+          guard let visual else { return "Couldn’t verify the \(request.label) control. Try again." }
+          found = locate(request,window:window,pid:app.processIdentifier,visual:visual)
+        }
+        if let target = found {
           if let frame = target.frame { await MitraPointer.shared.show(frame) }
+          if let visual {
+            guard let confirmed = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,settings:settings,valid:ready),
+                  visual == confirmed else { return stopped }
+          }
           guard let fresh = currentWindow(), CFEqual(window,fresh),
-                let match = locate(request,window:fresh,pid:app.processIdentifier),
+                let match = locate(request,window:fresh,pid:app.processIdentifier,visual:visual),
                 CFEqual(match.item,target.item), match.frame == target.frame,
                 let final = currentWindow(), CFEqual(window,final), ready() else { return stopped }
           if match.selected == true { return nil }
@@ -62,7 +81,8 @@ import MitraCore
           while ContinuousClock.now < verificationDeadline && ready() {
             if let fresh = currentWindow() {
               guard CFEqual(window,fresh) else { return stopped }
-              if let updated = locate(request,window:fresh,pid:app.processIdentifier),
+              if let updated = locate(request,window:fresh,pid:app.processIdentifier,visual:visual),
+                 (visual == nil || CFEqual(updated.item,target.item)),
                  updated.selected == true, ready() { return nil }
             }
             try? await Task.sleep(for:.milliseconds(80))
@@ -79,14 +99,28 @@ import MitraCore
   /// Expand the app's own collapsed Search toolbar item once. The caller
   /// must still discover an empty, editable AXSearchField in this window.
   enum Expansion { case absent, attempted, stopped }
-  static func expandSearch(in window:AXUIElement, app:NSRunningApplication, valid:()->Bool) async -> Expansion {
+  static func expandSearch(in window:AXUIElement, app:NSRunningApplication,
+                           settings:SettingsStore, allowLookup:Bool, valid:()->Bool) async -> Expansion {
     guard let name = app.localizedName, let id = app.bundleIdentifier, NamedControl.permits(bundleID:id),
-          let request = NamedControl("Open " + name + " and click Search"),
-          valid(), let target = locate(request,window:window,pid:app.processIdentifier),
+          let request = NamedControl("Open " + name + " and click Search"), valid() else { return .absent }
+    var candidates = [CGRect]()
+    var reason = ""
+    var visual: CGRect?
+    var found = locate(request,window:window,pid:app.processIdentifier,
+                       unlabeled:{ candidates.append($0) },diagnose:{ reason = $0 })
+    if found == nil, !candidates.isEmpty, allowLookup, settings.coworkWindowRecognition, ["missing","no_toolbar"].contains(reason) {
+      visual = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,settings:settings,valid:valid)
+      if let visual { found = locate(request,window:window,pid:app.processIdentifier,visual:visual) }
+    }
+    guard let target = found,
           MacControls.attr(target.item,"AXRole") as? String == "AXButton",
           target.selected != true else { return .absent }
     if let frame = target.frame { await MitraPointer.shared.show(frame) }
-    guard valid(), let match = locate(request,window:window,pid:app.processIdentifier),
+    if let visual {
+      guard let confirmed = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,settings:settings,valid:valid),
+            visual == confirmed else { return .stopped }
+    }
+    guard valid(), let match = locate(request,window:window,pid:app.processIdentifier,visual:visual),
           CFEqual(match.item,target.item), match.frame == target.frame, valid(),
           AXUIElementPerformAction(match.item,kAXPressAction as CFString) == .success else { return .stopped }
     MitraPointer.shared.didPress()
@@ -108,7 +142,18 @@ import MitraCore
     return items
   }
 
+  // A timeout reading a name is not evidence that it is absent.
+  private static func blank(_ item: AXUIElement, _ key: String) -> Bool {
+    var raw: CFTypeRef?
+    switch AXUIElementCopyAttributeValue(item,key as CFString,&raw) {
+    case .noValue, .attributeUnsupported: return true
+    case .success: return (raw as? String)?.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty == true
+    default: return false
+    }
+  }
+
   private static func locate(_ request: NamedControl, window: AXUIElement, pid: pid_t,
+                             visual:CGRect? = nil, unlabeled:(CGRect)->Void = { _ in },
                              diagnose:(String)->Void = { _ in }) -> Target? {
     diagnose("window_tree")
     guard let bounds = MacControls.frame(window), let roots = children(window) else { return nil }
@@ -132,8 +177,21 @@ import MitraCore
       let role = MacControls.attr(item,"AXRole") as? String ?? ""
       if ["AXButton","AXTab","AXRadioButton"].contains(role) {
         let subrole = MacControls.attr(item,"AXSubrole") as? String
-        guard request.matches(title:MacControls.attr(item,"AXTitle") as? String,
-                              description:MacControls.attr(item,"AXDescription") as? String) else { continue }
+        let title = MacControls.attr(item,"AXTitle") as? String
+        let description = MacControls.attr(item,"AXDescription") as? String
+        if !request.matches(title:title,description:description) {
+          guard bar || tabs, (title ?? "").isEmpty, (description ?? "").isEmpty,
+                blank(item,"AXTitle"), blank(item,"AXDescription"), let rect = MacControls.frame(item),
+                MacControls.attr(item,"AXEnabled") as? Bool == true,
+                MacControls.attr(item,"AXProtectedContent") as? Bool != true,
+                request.permits(role:role,subrole:subrole,inToolbar:bar,inTabs:tabs),
+                CoworkWindowText.identifies(visual ?? rect,control:rect,window:bounds,
+                  title:title,description:description,role:role,subrole:subrole) else { continue }
+          var actions: CFArray?
+          guard AXUIElementCopyActionNames(item,&actions) == .success,
+                (actions as? [String])?.contains(kAXPressAction as String) == true else { continue }
+          guard visual != nil else { unlabeled(rect); continue }
+        }
         guard MacControls.attr(item,"AXEnabled") as? Bool != false else { diagnose("disabled"); continue }
         guard MacControls.attr(item,"AXProtectedContent") as? Bool != true else { diagnose("protected"); continue }
         let selected = role == "AXButton" && subrole != "AXTabButton" ? nil : selection(item)

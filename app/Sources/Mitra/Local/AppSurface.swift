@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import MitraCore
 
-/// Local-only targets. No screen pixels, document contents or global keystrokes.
+/// Browser input uses verified page origins. Native search can request local toolbar label matching.
 @MainActor enum AppSurface {
   static func current(_ app:NSRunningApplication, _ hidden:()->Set<String>) -> Bool {
     !Task.isCancelled && !app.isTerminated && AppCatalog.permits(app.bundleIdentifier, excluding:hidden())
@@ -196,7 +196,7 @@ import MitraCore
     return true
   }
 
-  static func search(_ query:String, in url:URL, web:Bool, hidden:()->Set<String>,
+  static func search(_ query:String, in url:URL, web:Bool, settings:SettingsStore, hidden:()->Set<String>,
                      resolve: (@MainActor ([SearchSelection.Option]) async -> Int?)? = nil,
                      progress: (String)->Void) async -> String? {
     let stopped = "The app or field changed. Search stopped."
@@ -228,6 +228,23 @@ import MitraCore
     progress("Finding the search field…")
     let deadline = ContinuousClock.now + .seconds(web ? 10 : 3)
     var failure = "web_window_missing"
+    // Safari can expose the preceding tab during navigation, then replace
+    // its HTML field on hydration. Require an unchanged, empty target.
+    var observed: (window:AXUIElement, page:AXUIElement, field:AXUIElement, frame:CGRect, since:ContinuousClock.Instant)?
+    func settled(_ window:AXUIElement, _ page:AXUIElement, _ field:AXUIElement) -> Bool {
+      guard let frame = MacControls.frame(field), !frame.isEmpty,
+            MacControls.attr(field,"AXValue") as? String == "" else {
+        observed = nil
+        return false
+      }
+      guard bundle == "com.apple.Safari" else { return true }
+      if let prior = observed, CFEqual(window,prior.window), CFEqual(page,prior.page),
+         CFEqual(field,prior.field), frame == prior.frame {
+        return ContinuousClock.now >= prior.since + .milliseconds(400)
+      }
+      observed = (window,page,field,frame,.now)
+      return false
+    }
     var toolbarChecks = 0
     var nativeWindow: AXUIElement?
     var found:(AXUIElement,AXUIElement?,AXUIElement)?
@@ -244,9 +261,8 @@ import MitraCore
                  ["AXTextArea","AXTextField","AXComboBox"].contains(MacControls.attr(focus,"AXRole") as? String ?? ""),
                  let parentPage = focusedPage(root), CFEqual(parentPage,page),
                  (label(focus).contains("search") || label(focus).contains("duckduckgo")) {
-                found = (window,page,focus); break
-              }
-              if let field = locate(page,roleWanted:"form") {
+                if settled(window,page,focus) { found = (window,page,focus); break }
+              } else if let field = locate(page,roleWanted:"form"), settled(window,page,field) {
                 found = (window,page,field); break
               }
             }
@@ -262,7 +278,7 @@ import MitraCore
           if toolbarChecks < 4 {
             toolbarChecks += 1
             nativeWindow = window
-            let expansion = await NamedControlTarget.expandSearch(in:window,app:app) {
+            let expansion = await NamedControlTarget.expandSearch(in:window,app:app,settings:settings,allowLookup:toolbarChecks == 4) {
               guard safe(), let current = element(root,"AXFocusedWindow"), CFEqual(current,window),
                     (MacControls.attr(window,"AXSheets") as? [AXUIElement] ?? []).isEmpty else { return false }
               return locate(window,roleWanted:"native") == nil
@@ -289,7 +305,24 @@ import MitraCore
       if let page { return VisibleInput.trusted(pageURL(page,window:window)) }
       return MacControls.attr(field,"AXSubrole") as? String == "AXSearchField"
     }
-    guard valid(), MacControls.attr(field,"AXValue") as? String == "" else { return "The search field already contains text." }
+    guard valid() else { return stopped }
+    func searchState() -> VisibleInput.SearchField {
+      VisibleInput.searchField(MacControls.attr(field,"AXValue") as? String,query:query,web:web)
+    }
+    switch searchState() {
+    case .empty: break
+    case .unavailable: return "Clear the search field and try again."
+    case .alreadyRequested:
+      progress("Checking the existing search…")
+      await MitraPointer.shared.show(rect)
+      guard valid(), MacControls.frame(field) == rect,
+            let current = locate(window,roleWanted:"native"), CFEqual(current,field),
+            MacControls.attr(field,"AXEnabled") as? Bool == true,
+            MacControls.attr(field,"AXProtectedContent") as? Bool != true,
+            searchState() == .alreadyRequested, valid() else { return stopped }
+      timing.cowork(1,action:"native_existing",since:started)
+      return nil
+    }
     progress("Focusing the search field…")
     await MitraPointer.shared.show(rect)
     guard valid(), let currentRect = MacControls.frame(field), currentRect.intersects(rect),
@@ -302,10 +335,17 @@ import MitraCore
       guard valid(), MacControls.frame(field) == currentRect else { return stopped }
     }
     progress("Typing in " + (app.localizedName ?? "the app") + "…")
+    var reason: VisibleInput.Stop = .target
     guard await LiveInput.type(query,into:field,root:root,
-                               preferInsertion:web && bundle == "com.apple.Safari",valid:valid) else {
-      timing.cowork(0,action:web ? "web_input_stopped" : "native_input_stopped",since:started)
-      return stopped
+                               safariPID:web && bundle == "com.apple.Safari" ? app.processIdentifier : nil,
+                               onStop:{ reason = $0 },valid:valid) else {
+      timing.cowork(0,action:(web ? "web_input_" : "native_input_") + reason.rawValue,since:started)
+      switch reason {
+      case .timeout: return "Couldn’t confirm the text. Check the search field."
+      case .rejected: return "The app refused typing in this field."
+      case .selection, .text: return "The text or selection changed. Typing stopped."
+      case .target: return stopped
+      }
     }
     timing.cowork(1,action:web ? "web_typed" : "native_typed",since:started)
     guard web else { return nil }

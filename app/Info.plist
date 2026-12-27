@@ -8,7 +8,7 @@
   <key>NSSpeechRecognitionUsageDescription</key><string>Transcribe local commands on this Mac.</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.6.1</string>
-  <key>CFBundleVersion</key><string>50</string>
+  <key>CFBundleVersion</key><string>54</string>
   <key>CFBundleIconFile</key><string>Mitra.icns</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>

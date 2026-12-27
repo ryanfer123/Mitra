@@ -41,3 +41,72 @@ public enum VisibleInput {
     return String(next.dropFirst(previous.count))
   }
 }
+
+extension VisibleInput {
+  public enum SearchField: Sendable, Equatable { case empty, alreadyRequested, unavailable }
+
+  /// A repeated native search can reuse an exact match. Ignore neither
+  /// accents nor spacing. A web field always needs a fresh submission.
+  public static func searchField(_ value: String?, query: String, web: Bool) -> SearchField {
+    guard let value, !prefixes(query).isEmpty else { return .unavailable }
+    if value.isEmpty { return .empty }
+    if !web && value.utf16.elementsEqual(query.utf16) { return .alreadyRequested }
+    return .unavailable
+  }
+
+  public enum Stop: String, Sendable {
+    case target, text, selection, timeout, rejected
+  }
+
+  /// Read back each edit before issuing the next. Some web views publish the
+  /// value and the UTF-16 cursor in separate Accessibility updates.
+  @MainActor public static func write(
+    _ text: String, inserting: Bool, delay: Duration,
+    valid: () -> Bool, value: () -> String?, caret: () -> CFRange?,
+    edit: (String) -> Bool
+  ) async -> Stop? {
+    // Avoid transient trailing spaces in WebKit fields. Send whitespace
+    // with the next visible grapheme, then verify the full prefix as usual.
+    let chunks = prefixes(text).filter { prefix in
+      !inserting || prefix.utf16.count == text.utf16.count || prefix.last?.isWhitespace != true
+    }
+    guard !chunks.isEmpty else { return .text }
+    var previous: String?
+    var expected = ""
+    // The last iteration is a read-only confirmation of the complete text.
+    for index in 0...chunks.count {
+      for attempt in 0...9 {
+        guard !Task.isCancelled, valid() else { return .target }
+        if let actual = value() {
+          if actual.utf16.elementsEqual(expected.utf16) {
+            if index == chunks.count { return nil }
+            if !inserting { break }
+            if let range = caret() {
+              guard range.length == 0 else { return .selection }
+              if range.location == expected.utf16.count { break }
+              guard range.location == previous?.utf16.count else { return .selection }
+            }
+          } else if previous?.utf16.elementsEqual(actual.utf16) != true {
+            return .text
+          }
+        }
+        guard attempt < 9 else { return .timeout }
+        try? await Task.sleep(for:.milliseconds(40))
+      }
+      guard !Task.isCancelled, valid(), index < chunks.count else { return .target }
+      guard value()?.utf16.elementsEqual(expected.utf16) == true else { return .text }
+      let next = chunks[index]
+      let payload: String
+      if inserting {
+        guard let range = caret(), let suffix = insertion(previous:expected,next:next,caret:range)
+          else { return .selection }
+        payload = suffix
+      } else { payload = next }
+      guard edit(payload) else { return .rejected }
+      previous = expected
+      expected = next
+      try? await Task.sleep(for:delay)
+    }
+    return .timeout
+  }
+}

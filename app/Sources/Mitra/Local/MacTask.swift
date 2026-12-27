@@ -113,7 +113,7 @@ import SwiftUI
         let id = self.display("Finding “\(request.label)” in \(title)…")
         self.job = Task { [weak self] in
           guard let self, generation == id, !Task.isCancelled else { return }
-          let message = await NamedControlTarget.select(request,in:url,hidden:{settings.blockedIDs})
+          let message = await NamedControlTarget.select(request,in:url,settings:settings,hidden:{settings.blockedIDs})
           guard generation == id, !Task.isCancelled else { return }
           if let message { finish(message) }
           else { job = nil; cancel() }
@@ -146,7 +146,7 @@ import SwiftUI
         let id = self.display("Opening " + title)
         self.job = Task { [weak self] in
           guard let self, generation == id, !Task.isCancelled else { return }
-          let message = await AppSurface.search(query,in:url,web:web,hidden:{settings.blockedIDs},resolve:Self.resolver(settings)) { status in
+          let message = await AppSurface.search(query,in:url,web:web,settings:settings,hidden:{settings.blockedIDs},resolve:Self.resolver(settings)) { status in
             guard self.generation == id else { return }
             self.presentation?.title = status
             self.changed()
@@ -201,13 +201,16 @@ import SwiftUI
         }
         targets.append(.init(url:url,bundle:bundle,action:step.action,web:web))
       }
-      self.review(plan,targets:targets,settings:settings,localRetry:false,completed:completed)
+      self.review(plan,targets:targets,settings:settings,reviewMode:.standard,completed:completed)
     }
   }
 
+  private enum ReviewMode { case standard, local, offline }
+  private struct LocalReview { let choose: () -> Void }
+
   private func review(_ plan:WorkspaceSequence, targets:[StepTarget], settings:SettingsStore,
-                      localRetry:Bool, completed:@escaping ([String])->Void) {
-    let check = !localRetry && settings.keys.sarvam?.isEmpty == false
+                      reviewMode:ReviewMode, completed:@escaping ([String])->Void) {
+    let check = reviewMode == .standard && settings.keys.sarvam?.isEmpty == false
     let rows = targets.map { target in
       let action: String
       switch target.action {
@@ -218,9 +221,21 @@ import SwiftUI
       return MacTaskView.StepRow(app:target.title, action:action,
                             icon:NSWorkspace.shared.icon(forFile:target.url.path))
     }
-    let title = localRetry ? "Sarvam is unavailable. Run these steps locally?" :
-      (check ? "Share this request with Sarvam and run it?" : "Run these steps?")
-    display(title,button:check ? "Check and run" : "Run steps",rows:rows,arrangeWindows:plan.tile,focusMinutes:plan.focusMinutes) { [weak self] in
+    let title = switch reviewMode {
+    case .offline: "Sarvam is unavailable. Run without Sarvam?"
+    case .local: "Run these steps without Sarvam?"
+    case .standard: check ? "Share this request with Sarvam and run it?" : "Run these steps?"
+    }
+    // Choose local review before sending anything. A rejected remote check
+    // ends its task and cannot transition to local execution.
+    var localReview: LocalReview?
+    if check {
+      localReview = LocalReview { [weak self] in
+        self?.review(plan,targets:targets,settings:settings,reviewMode:.local,completed:completed)
+      }
+    }
+    display(title,button:check ? "Check and run" : "Run steps",rows:rows,arrangeWindows:plan.tile,
+            focusMinutes:plan.focusMinutes,localReview:localReview) { [weak self] in
       guard let self else { return }
       let id = self.display(check ? "Checking the steps with Sarvam…" : "Starting steps…")
       self.job = Task { [weak self] in
@@ -240,22 +255,26 @@ import SwiftUI
             let (data,response) = try await client.data(for:request,delegate:NoMitraRedirect())
             guard generation == id, !Task.isCancelled else { return }
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-            guard plan.validated(data) else {
-              timing.cowork(0,action:"sequence_mismatch",since:start)
-              return finish("Sarvam couldn’t verify the steps. Name each app and action separately.")
+            let verdict = plan.verification(data)
+            timing.cowork(0,action:"sequence_" + verdict.rawValue,since:start)
+            switch verdict {
+            case .verified: break
+            case .declined, .mismatch:
+              return finish("Sarvam didn’t confirm the plan. No steps ran. Try one app at a time.")
+            case .incomplete, .malformed:
+              return finish("Sarvam returned an incomplete answer. No steps ran. Try again.")
             }
-            timing.cowork(0,action:"sequence_verified",since:start)
           } catch {
             guard generation == id, !Task.isCancelled else { return }
             timing.cowork(0,action:"sequence_unavailable",since:start)
-            return review(plan,targets:targets,settings:settings,localRetry:true,completed:completed)
+            return review(plan,targets:targets,settings:settings,reviewMode:.offline,completed:completed)
           }
         }
         @MainActor func available(_ target: StepTarget) -> Bool {
-          Bundle(url:target.url)?.bundleIdentifier == target.bundle &&
+          AXIsProcessTrusted() && Bundle(url:target.url)?.bundleIdentifier == target.bundle &&
             AppCatalog.permits(target.bundle,excluding:settings.blockedIDs)
         }
-        let unavailable = "An app changed or is no longer available. Stopped the remaining steps."
+        let unavailable = "App access changed. Stopped the remaining steps."
         guard targets.allSatisfy({ available($0) }) else { return finish(unavailable) }
         for (index,target) in targets.enumerated() {
           guard generation == id, !Task.isCancelled else { return }
@@ -270,17 +289,17 @@ import SwiftUI
           let error: String?
           switch target.action {
           case .search(let query):
-            error = await AppSurface.search(query,in:target.url,web:target.web,hidden:{settings.blockedIDs},
+            error = await AppSurface.search(query,in:target.url,web:target.web,settings:settings,hidden:{settings.blockedIDs},
                                             resolve:check ? Self.resolver(settings) : nil,progress:update)
           case .open:
             let result = await AppControl.open(target.url,hidden:{settings.blockedIDs})
             error = result.status == .done ? nil : result.text ?? "Couldn’t open the app."
           case .select(let control):
             update("Selecting “" + control.label + "”…")
-            error = await NamedControlTarget.select(control,in:target.url,hidden:{settings.blockedIDs})
+            error = await NamedControlTarget.select(control,in:target.url,settings:settings,hidden:{settings.blockedIDs})
           }
           guard generation == id, !Task.isCancelled else { return }
-          if let error { return finish(target.title + " stopped. " + error) }
+          if let error { return finish("Step \(index + 1) of \(plan.count) in \(target.title). " + error) }
         }
         if plan.tile {
           guard targets.allSatisfy({ available($0) }) else { return finish(unavailable) }
@@ -292,6 +311,11 @@ import SwiftUI
           guard result.status == .done else { return finish(result.text ?? "Couldn’t arrange both windows.") }
         }
         if let minutes = plan.focusMinutes {
+          guard targets.allSatisfy({ available($0) }) else { return finish(unavailable) }
+          presentation?.title = "Starting the focus timer…"
+          presentation?.progress = .init(index:plan.count,total:plan.count)
+          changed()
+          guard generation == id, !Task.isCancelled else { return }
           guard startFocus?(minutes) == true else { return finish("The apps are ready. A focus timer is already running.") }
         }
         timing.cowork(targets.count,action:"sequence_finished",since:start)
@@ -499,13 +523,20 @@ import SwiftUI
   @discardableResult
   private func display(_ title: String, detail: String? = nil, button: String? = nil, closing: Bool = false,
                        rows: [MacTaskView.StepRow] = [], arrangeWindows: Bool = false, focusMinutes: Int? = nil,
-                       confirm: (() -> Void)? = nil) -> UUID {
+                       localReview: LocalReview? = nil, confirm: (() -> Void)? = nil) -> UUID {
     timeout?.cancel()
     generation = UUID()
     let id = generation
     approval = confirm
+    let localChoice: (() -> Void)? = localReview.map { option in
+      { [weak self] in
+        guard let self, generation == id, approval != nil else { return }
+        approval = nil
+        option.choose()
+      }
+    }
     presentation = MacTaskView(title:title,detail:detail,button:button,closing:closing,
-      rows:rows,arrangeWindows:arrangeWindows,focusMinutes:focusMinutes,
+      rows:rows,arrangeWindows:arrangeWindows,focusMinutes:focusMinutes,chooseLocal:localChoice,
       stop:{ [weak self] in
         guard self?.generation == id else { return }
         self?.cancel()
@@ -543,6 +574,7 @@ struct MacTaskView: View {
   var rows: [StepRow] = []
   var arrangeWindows = false
   var focusMinutes: Int?
+  var chooseLocal: (() -> Void)?
   var progress: ProgressStep?
   var stop: () -> Void = {}
   var approve: () -> Void = {}
@@ -617,6 +649,11 @@ struct MacTaskView: View {
           if arrangeWindows { Text("Arrange both windows side by side") }
           if let minutes = focusMinutes { Text("Start a \(minutes)-minute focus timer") }
         }.font(.system(size:14))
+      }
+      if let chooseLocal {
+        Button("Review without Sarvam",action:chooseLocal)
+          .buttonStyle(.plain).foregroundStyle(MitraMark.accent)
+          .font(.system(size:14,weight:.medium))
       }
     }
   }

@@ -538,7 +538,7 @@ final class AppController {
         let thread = UUID().uuidString
         self.workspacePair = WorkspacePair(names:names,thread:thread)
         _ = self.helper.send(.localHistory(id:thread,turnId:UUID().uuidString,
-          summary:"Work in " + names.joined(separator:" and "),text:sequence.tile ? "Arranged both windows." : "Completed the app steps."))
+          summary:"Work in " + names.joined(separator:" and "),text:sequence.completion(for:names)))
       }
     case .quitApp(let name):
       guard !actions.hasCard, walk == nil, question == nil else { show("Finish the current action first."); return }
@@ -649,6 +649,7 @@ final class AppController {
       // Accept only a direct local utility for this turn, never an arbitrary app command.
       guard machine.liveTurnId == id, state == .thinking else { return }
       if let request = DesktopRequest(text) {
+        if case .invalidSequence = request { show(WorkspaceSequence.correction(for:text)); return }
         if case .operate = request { timing.mark("cowork_request") }
         desktopRequest(request)
       }

@@ -47,11 +47,13 @@ enum SettingsSnapshots {
       ("cowork-auto", model(keys, fine) {
         $0.showForSnapshot(pane: .cowork)
         $0.store.macApproval = .assisted
-        $0.permissions.showForSnapshot(microphone:false,accessibility:false)
+        $0.store.coworkWindowRecognition = true
+        $0.permissions.showForSnapshot(microphone:false,accessibility:false,screenRecording:false)
       }),
       ("cowork-full", model(keys, fine) {
         $0.showForSnapshot(pane: .cowork)
         $0.store.macApproval = .full
+        $0.store.coworkWindowRecognition = true
       }),
       ("dashboard", model(keys, fine) { $0.showForSnapshot(pane: .dashboard) }),
       ("cowork", model(keys, fine) { $0.showForSnapshot(pane: .cowork) }),

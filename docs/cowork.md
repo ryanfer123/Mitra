@@ -4,7 +4,7 @@
 
 Mac controls are experimental. Review actions in the notch. The blue Mitra pointer moves to the app, window or control that macOS identifies. Your mouse stays free. **Reduce Motion** turns off the glide. If an app supplies no position, Mitra skips the marker.
 
-- **Search.** Enable Accessibility for the installed copy of Mitra. Web queries go to DuckDuckGo. When multiple Search buttons are visible, Sarvam can compare their positions relative to the field. This check uses only distances and layout relationships. If Mitra cannot identify a button, it can press Return in the verified search field. A native app needs one visible, empty search field. Some apps require **Return** after the text appears.
+- **Search.** Enable Accessibility for the installed copy of Mitra. Web queries go to DuckDuckGo. When multiple Search buttons are visible, Sarvam can compare their positions relative to the field. This check uses only distances and layout relationships. If Mitra cannot identify a button, it can press Return in the verified search field. Native apps need one visible search field. Mitra reuses an exact match and stops if the field contains a different query. Some apps require **Return** after the text appears.
 - **Window layouts and menus.** Typed requests run locally using macOS Accessibility. Mitra checks hidden apps while it looks for windows and moves them.
 - **Quit.** Confirm the exact app name before Mitra asks it to quit. If a save prompt appears, choose what to do in the app.
 - **Navigation.** Try “Open Activity Monitor and select Memory.” Mitra looks for a single matching tab or toolbar control in a supported native window. [Recognized names and control types](../app/Sources/MitraCore/NamedControl.swift) are limited.
@@ -34,13 +34,13 @@ With Brave installed and the Dictionary search field empty, press **Option + Spa
 
 > Open Brave and search for monsoon in Mumbai, then open Dictionary and search for monsoon, then put them side by side.
 
-1. Review the searches and window layout together in the notch. With Sarvam connected, your approval sends the request and proposed steps to Sarvam for a check. If the connection fails, you can approve the steps locally.
+1. Review the searches and window layout together in the notch. With Sarvam connected, your approval sends the request and proposed steps to Sarvam for a check. In development build 52, choose **Review without Sarvam** before sending the request, then confirm **Run steps** to use local actions. Web searches still go to DuckDuckGo. If Sarvam declines a plan, the task stops.
 2. Keep the target window in front while Mitra types. Compare the DuckDuckGo results in Brave with the definition in Dictionary.
 3. To interrupt the task, select **Stop**. This cancels the remaining steps. Earlier searches may already have reached the app or search provider.
 
 A request can include two to four different apps. To arrange the windows side by side, name exactly two. Try “Swap sides” once the windows are in place.
 
-### Mixed tasks in development builds 48 and 49
+### Mixed tasks in development builds
 
 > Search for rainfall in Pune in Brave, open Calculator, put them side by side, then focus for 20 minutes.
 
@@ -65,6 +65,24 @@ The window pair expires after five minutes without a layout change. **New chat**
 Long requests wrap as you type. Press **Shift + Return** for a new line and **Return** to ask. The field grows to six lines, then scrolls.
 
 To try a correction, cancel the design review preview and say “Actually move it to 4:30 pm and keep the same reminder.” Check for Studio B and a 4:05 pm reminder. Expand the original question under **Recent conversations** to see both turns. **New chat** resets the context. Corrections prepare a fresh preview and leave saved events unchanged.
+
+### Local text and icon recognition in development builds
+
+In **Settings → Cowork**, turn on **Recognize text and icons**. This is optional and starts off. It requires both Accessibility and Screen Recording. Changing this setting stops a running Mac task.
+
+When an approved native tab or search button lacks a label, Mitra can check the focused window for the exact text or a supported icon, then verify the position again before pressing the control. It recognizes common Mac symbols for Home, Search, Favorites, Library, Bookmarks, Recents, History, Inbox, Downloads, Photos and Songs. Custom artwork may not match. It skips excluded apps and secure input. Ambiguous matches stop the lookup. Recognition stays on the Mac. The images and recognized text are never stored or sent to the model. Only a matching Accessibility control can be pressed. Browser searches still require a verified page and field.
+
+#### Check the feature with a sample window
+
+Run `bash script/sample-reader/build.sh` from the repository root. Open `build/fixtures/Sample Reader.app`. The two tabs expose their position and selection state to Accessibility, with no names. Their visible targets are a house symbol and the word “Library”.
+
+1. With recognition off, ask “Open Sample Reader and select Library.” The first section should stay selected.
+2. Turn recognition on and repeat the request. Check that the second section opens.
+3. Ask “Open Sample Reader and select Home.” Check that the first section returns.
+4. Ask for Downloads, which is absent. The selection should stay unchanged.
+5. Restore your previous recognition setting and close Sample Reader.
+
+### App compatibility
 
 App lookup checks standard Applications folders, local drives and running apps. Try a full app name if a shortcut fails. In-app control depends on the menus and controls each app exposes to macOS. Standard menu requests such as “Open Calculator and show About” can work without sending a screenshot.
 

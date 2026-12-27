@@ -133,6 +133,14 @@ final class SettingsStore {
   }
 
   @ObservationIgnored var onMacApprovalChanged: () -> Void = {}
+  // Local-only consent. Never inherit a chat provider's image-sharing preference.
+  var coworkWindowRecognition: Bool {
+    didSet {
+      guard !isSample, oldValue != coworkWindowRecognition else { return }
+      defaults.set(coworkWindowRecognition, forKey:"MitraCoworkWindowRecognition")
+      onMacApprovalChanged()
+    }
+  }
   var macApproval: MacApproval {
     didSet {
       guard !isSample, oldValue != macApproval else { return }
@@ -187,6 +195,7 @@ final class SettingsStore {
   init(defaults: UserDefaults = .standard, sampleKeys: ApiKeys? = nil) {
     self.defaults = defaults
     dictateAtCursor = defaults.bool(forKey: "MitraDictateAtCursor")
+    coworkWindowRecognition = sampleKeys == nil && defaults.bool(forKey:"MitraCoworkWindowRecognition")
     macApproval = sampleKeys == nil ? MacApproval(saved:defaults.string(forKey:"MitraMacApproval")) : .ask
     showCodingApps = defaults.bool(forKey: "MitraShowCodingApps")
     cardToolbar = CardToolbarLayout.read(from: defaults)

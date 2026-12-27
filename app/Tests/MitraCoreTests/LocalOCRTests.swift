@@ -42,3 +42,30 @@ struct LocalOCRTests {
         #expect(invalid == .unavailable)
     }
 }
+
+extension LocalOCRTests {
+    @Test(arguments:["Memory", "Energy", "Network", "Library", "History", "Favorites", "Search", "Downloads", "Recents", "Albums"])
+    func matchesOnlyRequestedNavigationText(_ label:String) async throws {
+        let target = try #require(NamedControl("Open Music and select " + label))
+        let data = try png(label, dark:label.count.isMultiple(of:2))
+        let source = try #require(CGImageSourceCreateWithData(data as CFData,nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source,0,nil))
+        let window = CGRect(x:-740,y:184,width:480,height:78)
+        let match = try await CoworkWindowText.find(target,image:image,window:window)
+        let box = try #require(match)
+        #expect(window.contains(box))
+        #expect(box.minX < -690 && box.midY > 205)
+        let different = try #require(NamedControl("Open Music and select Browse"))
+        #expect(try await CoworkWindowText.find(different,image:image,window:window) == nil)
+    }
+
+    @Test func refusesDuplicateOrInstructionText() async throws {
+        let target = try #require(NamedControl("Open Music and select Library"))
+        for text in ["Library                      Library","Library and delete files", ""] {
+            let data = try png(text)
+            let source = try #require(CGImageSourceCreateWithData(data as CFData,nil))
+            let image = try #require(CGImageSourceCreateImageAtIndex(source,0,nil))
+            #expect(try await CoworkWindowText.find(target,image:image,window:CGRect(x:0,y:0,width:960,height:156)) == nil)
+        }
+    }
+}

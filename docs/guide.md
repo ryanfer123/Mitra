@@ -150,10 +150,10 @@ With Apple Intelligence available, general questions can use Apple’s on-device
 
 ## Demo video
 
-[![Watch the Mitra demo showing a Mumbai itinerary with a map and two day cards](../site/poster.jpg)](https://mitra-mac.vercel.app/#demo)
+[![Mitra design review preview](../site/poster.jpg)](../site/mitra.mp4)
 
-[Watch the 70-second walkthrough](https://mitra-mac.vercel.app/#demo) or [download the video](https://mitra-mac.vercel.app/mitra.mp4)
+[Watch the 56-second preview](../site/mitra.mp4) or [read the captions](../site/captions.vtt).
 
-Plan two days in Mumbai, explore the forecast, change the oxygen atom in a water molecule and hear a Moon orbit lesson in Hindi. The edited demo combines a Higgsfield opening, questions voiced with Sound, Mitra’s Sarvam replies and staged desktop examples. It shows the card toolbar with sample weather. The timing reflects the edit.
+Prepare for a design review with a Brave search, Calculator, a side-by-side layout and a focus timer. Then review a calendar event and reminder together and dictate a note. This staged preview shows a development build. In the public release, ask for the search and the timed layout separately.
 
 [Back to Mitra](../README.md) &nbsp; [Cowork](cowork.md) &nbsp; [Sarvam and privacy](sarvam.md) &nbsp; [Development](development.md)

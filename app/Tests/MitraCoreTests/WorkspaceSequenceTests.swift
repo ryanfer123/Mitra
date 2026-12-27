@@ -162,3 +162,38 @@ import Testing
     #expect(DesktopRequest(text) == .invalidSequence)
   }
 }
+
+extension WorkspaceSequenceTests {
+  @Test func verificationStates() throws {
+    let plan = try #require(WorkspaceSequence(pair + layout))
+    func verify(ids:String, extra:[String:Any] = [:], reason:String = "stop") throws -> WorkspaceSequence.Verification {
+      var message = extra
+      message["content"] = "{\"ids\":\(ids)}"
+      let choice:[String:Any] = ["finish_reason":reason,"message":message]
+      return try plan.verification(JSONSerialization.data(withJSONObject:["choices":[choice]]))
+    }
+    #expect(try verify(ids:"[1,2,3]",extra:["tool_calls":[]]) == .verified)
+    #expect(try verify(ids:"[]") == .declined)
+    #expect(try verify(ids:"[1,3,2]") == .mismatch)
+    #expect(try verify(ids:"[1,2,3]",reason:"length") == .incomplete)
+    #expect(try verify(ids:"[1,2,3]",extra:["tool_calls":[["name":"open"]]]) == .malformed)
+    #expect(try verify(ids:"[1,2,3]",extra:["refusal":"declined"]) == .malformed)
+    #expect(try verify(ids:"[1,2,3]",extra:["function_call":["name":"open"]]) == .malformed)
+  }
+
+  @Test func completionSummaryOmitsQueries() throws {
+    let plan = try #require(WorkspaceSequence(pair + layout + " and start a 20-minute focus timer"))
+    let history = plan.completion(for:["Brave Browser","Dictionary"])
+    #expect(history == "Entered a search in Brave Browser. Entered a search in Dictionary. Arranged both windows. Started a focus timer for 20 minutes.")
+    #expect(!history.contains("hotels") && !history.contains("orbit"))
+  }
+}
+
+extension WorkspaceSequenceTests {
+  @Test(arguments:["focus for 181 minutes","start a 0-minute focus timer","start a focus timer for 1200 minutes"])
+  func correctsInvalidTimer(_ suffix:String) {
+    let text = "Open IINA, open Brave and search for Pune, then " + suffix
+    #expect(DesktopRequest(text) == .invalidSequence)
+    #expect(WorkspaceSequence.correction(for:text) == "Choose a focus timer from 1 to 180 minutes.")
+  }
+}

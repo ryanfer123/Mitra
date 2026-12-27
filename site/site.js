@@ -237,7 +237,8 @@ lessonLanguage.addEventListener('change', () => {
   showLesson();
 });
 const examples = {
-  cowork: ['Open Brave and search for monsoon in Mumbai, then open Dictionary and search for monsoon, then put them side by side.', 'Browser preview with sample results. On your Mac, review the steps before Mitra types in each search field.'],
+  reader: ['Open Sample Reader and select Home.', 'Simulated window. Icon recognition runs on your Mac when you enable it in the development build.'],
+  cowork: ['Open Brave and search for monsoon in Mumbai, then open Dictionary and search for monsoon, then put them side by side.', 'This preview uses sample results. Review both searches before Mitra types on your Mac.'],
   workspace: ['Open VS Code and Clock side by side and start a 25-minute focus timer.', 'Interactive preview. In Mitra, follow up with “Swap sides” or “Replace the right app with Calculator.”'],
   weather: ['Show me the weather in Mumbai this week.', 'Sample forecast. Pick a day and compare the hourly chance of rain.'],
   trip: ['Plan two days in Mumbai. Show the stops on a map and group them by day.', 'Sample itinerary for the first day.'],
@@ -435,7 +436,28 @@ playCowork.addEventListener('click', () => {
   playCowork.textContent = 'Stop preview';
   playSearch(0);
 });
+const reader = $('.reader-demo');
+const readerButton = $('#reader-select');
+const sections = Array.from(reader.querySelectorAll('[data-section]'));
+function showReader(home) {
+  for (const button of sections) {
+    button.setAttribute('aria-pressed', String(home === (button.dataset.section === 'home')));
+  }
+  reader.classList.toggle('at-home', home);
+  reader.querySelector('.reader-result').textContent = home ? 'Home is selected' : 'Library is selected';
+  readerButton.textContent = home ? 'Select Library' : 'Select Home';
+}
+function chooseSection(home) {
+  showReader(home);
+  setRequest(home ? 'Open Sample Reader and select Library.' : examples.reader[0]);
+}
+for (const button of sections) {
+  button.addEventListener('click', () => chooseSection(button.dataset.section === 'home'));
+}
+readerButton.addEventListener('click', () => chooseSection(!reader.classList.contains('at-home')));
 bindChoice('example', id => {
+  showReader(false);
+  copyRequest.hidden = id === 'reader';
   stopFocusDemo();
   restoreCowork();
   if (id === 'workspace') {
@@ -447,7 +469,6 @@ bindChoice('example', id => {
   if (id !== 'clock') stopTimer();
   if (!$('#spending-hindi').hidden) explainSpending.click();
   setRequest(examples[id][0]);
-  $('#trip-demo').hidden = id !== 'trip';
   if (id === 'cycle') showLesson().catch(() => {
     if (chooser.value === 'cycle') $('#example-note').textContent = 'The lesson could not load. Reload the page to try again.';
   });
@@ -458,12 +479,19 @@ bindChoice('tool', id => {
   for (const preview of all('[data-tool-shot]')) preview.hidden = preview.dataset.toolShot !== id;
 });
 
-const chapters = [[0, 'Plan a trip'], [20.2, 'Check the weather'], [30.2, 'Card tools'], [36.2, 'Edit in 3D'], [49.2, 'Hear Hindi']];
-const jumps = chapters.map(([seconds, title]) => {
+const chapters = [
+  [0, 'Design review', 'start'],
+  [17.95, 'Cowork', 'cowork'],
+  [26.2, 'Focus timer', 'timer'],
+  [31.9, 'Calendar', 'calendar'],
+  [40.8, 'Dictation', 'dictation']
+];
+const jumps = chapters.map(([seconds, title, id]) => {
   const button = document.createElement('button');
   const stamp = document.createElement('small');
-  stamp.textContent = format(seconds);
+  stamp.textContent = format(Math.round(seconds));
   button.dataset.start = seconds;
+  button.dataset.chapter = id;
   button.append(stamp, ' ' + title);
   $('.chapters').append(button);
   return button;
@@ -485,6 +513,7 @@ video.addEventListener('play', () => {
 });
 video.addEventListener('ended', () => {
   const focused = document.activeElement === video;
+  saveChoice('chapter', '', '');
   showCover(true);
   if (focused) cover.focus({preventScroll:true});
   updateProgress();
@@ -493,12 +522,28 @@ for (const button of all('[data-start]')) {
   button.addEventListener('click', () => {
     silenceExcept(video);
     showCover(false);
+    const url = new URL(location.href);
+    url.hash = 'demo';
+    if (button.dataset.chapter) url.searchParams.set('chapter', button.dataset.chapter);
+    else url.searchParams.delete('chapter');
+    history.replaceState(history.state, '', url);
     video.scrollIntoView({block:'center'});
     if (!button.closest('.chapters')) video.focus({preventScroll:true});
     video.currentTime = Number(button.dataset.start);
     video.play().catch(() => video.focus({preventScroll:true}));
   });
 }
+// A shared chapter opens paused. Only an explicit play action should make sound.
+function restoreChapter() {
+  const id = new URLSearchParams(location.search).get('chapter');
+  const chapter = jumps.find(button => button.dataset.chapter === id);
+  if (!chapter || location.hash !== '#demo') return;
+  showCover(false);
+  video.preload = 'metadata';
+  video.currentTime = Number(chapter.dataset.start);
+}
+restoreChapter();
+window.addEventListener('popstate', restoreChapter);
 updateProgress();
 
 const menu = $('.menu');

@@ -1,5 +1,6 @@
 {
   "framework": null,
+  "git": {"deploymentEnabled": {"cowork-review-54": false}},
   "headers": [
     {
       "source": "/(.*)",

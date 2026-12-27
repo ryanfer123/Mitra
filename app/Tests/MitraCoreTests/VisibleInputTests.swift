@@ -14,6 +14,16 @@ import Testing
     #expect(VisibleInput.insertion(previous:term,next:term + " test",caret:CFRange(location:end,length:1)) == nil)
   }
 
+  @Test func existingSearchMatchesOnlyExactNativeRequest() {
+    #expect(VisibleInput.searchField("",query:"rain",web:true) == .empty)
+    #expect(VisibleInput.searchField("",query:"rain",web:false) == .empty)
+    #expect(VisibleInput.searchField("rain",query:"rain",web:false) == .alreadyRequested)
+    #expect(VisibleInput.searchField("rain",query:"rain",web:true) == .unavailable)
+    for value in [nil, "rainfall", "Rain", "rain ", " rain", "different", "raïn"] {
+      #expect(VisibleInput.searchField(value,query:"rain",web:false) == .unavailable)
+    }
+  }
+
   @Test func unicodeTyping() {
     for line in ["café hotels","日本語","मुंबई","👩🏽‍🔬 lab","C++ & a+b","a\u{301}","\u{915}\u{94D}\u{937}"] {
       let keys = VisibleInput.prefixes(line)
@@ -37,5 +47,66 @@ import Testing
     #expect(VisibleInput.trusted(URL(string:"https://duckduckgo.com/?q=C%2B%2B"),result:"C++"))
     #expect(!VisibleInput.trusted(URL(string:"https://duckduckgo.com/?q=x&q=z"),result:"x"))
     #expect(!VisibleInput.trusted(URL(string:"https://duckduckgo.com/?q=old"),result:"new"))
+  }
+}
+
+@MainActor @Suite struct FieldUpdateTests {
+  @Test(arguments:["rainfall in Pune", "👩🏽‍🔬 मुंबई", "C++ & café"])
+  func delayedCursor(_ query:String) async {
+    var field = "", cursor = 0, lag = false
+    var writes = 0
+    let result = await VisibleInput.write(query,inserting:true,delay:.zero,
+      valid:{true},value:{field},caret:{
+        defer { cursor = field.utf16.count; lag = false }
+        return CFRange(location:lag ? cursor : field.utf16.count,length:0)
+      },edit:{ chunk in
+        cursor = field.utf16.count
+        lag = writes == 0
+        field += chunk
+        writes += 1
+        return true
+      })
+    #expect(result == nil)
+    #expect(field == query && writes == query.filter { !$0.isWhitespace }.count)
+  }
+
+  @Test(arguments:["rainfall in Pune", "red fox", "rain  forecast", "tea 🍵", "आज का मौसम"])
+  func safariWhitespace(_ query:String) async {
+    var field = ""
+    var inserted: [String] = []
+    let result = await VisibleInput.write(query,inserting:true,delay:.zero,valid:{true},
+      value:{ field.last == " " ? String(field.dropLast()) + "\u{a0}" : field },
+      caret:{ CFRange(location:field.utf16.count,length:0) },
+      edit:{ field += $0; inserted.append($0); return true })
+    #expect(result == nil)
+    #expect(field.utf16.elementsEqual(query.utf16))
+    #expect(inserted.allSatisfy { $0.last?.isWhitespace == false })
+  }
+
+  @Test func delayedNativeReadback() async {
+    var field = "", lag = false
+    var edits = [String]()
+    let result = await VisibleInput.write("abc",inserting:false,delay:.zero,
+      valid:{true},value:{
+        defer { lag = false }
+        return lag ? String(field.dropLast()) : field
+      },caret:{nil},edit:{ field = $0; edits.append($0); lag = true; return true })
+    #expect(result == nil)
+    #expect(edits == ["a","ab","abc"])
+  }
+
+  @Test(arguments:[VisibleInput.Stop.target, .text, .selection, .timeout, .rejected])
+  func stopsWithoutReplay(_ mode:VisibleInput.Stop) async {
+    var field = "", writes = 0
+    let result = await VisibleInput.write("abc",inserting:true,delay:.zero,
+      valid:{ mode != .target || writes == 0 }, value:{field},
+      caret:{CFRange(location:field.utf16.count,length:writes == 1 && mode == .selection ? 1 : 0)},
+      edit:{ chunk in
+        writes += 1
+        if mode != .timeout { field += mode == .text ? "foreign" : chunk }
+        return mode != .rejected
+      })
+    #expect(result == mode)
+    #expect(writes == 1)
   }
 }
