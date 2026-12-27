@@ -34,13 +34,13 @@ With Brave installed and the Dictionary search field empty, press **Option + Spa
 
 > Open Brave and search for monsoon in Mumbai, then open Dictionary and search for monsoon, then put them side by side.
 
-1. Review the searches and window layout together in the notch. With Sarvam connected, your approval sends the request and proposed steps to Sarvam for a check. In development build 52, choose **Review without Sarvam** before sending the request, then confirm **Run steps** to use local actions. Web searches still go to DuckDuckGo. If Sarvam declines a plan, the task stops.
+1. Review the searches and window layout together in the notch. With Sarvam connected, your approval sends the request and proposed steps to Sarvam for a check. Choose **Review without Sarvam** before sending the request, then confirm **Run steps** to use local actions. Web searches still go to DuckDuckGo. If Sarvam declines a plan, the task stops.
 2. Keep the target window in front while Mitra types. Compare the DuckDuckGo results in Brave with the definition in Dictionary.
 3. To interrupt the task, select **Stop**. This cancels the remaining steps. Earlier searches may already have reached the app or search provider.
 
 A request can include two to four different apps. To arrange the windows side by side, name exactly two. Try “Swap sides” once the windows are in place.
 
-### Mixed tasks in development builds
+### Mixed tasks
 
 > Search for rainfall in Pune in Brave, open Calculator, put them side by side, then focus for 20 minutes.
 
@@ -66,7 +66,7 @@ Long requests wrap as you type. Press **Shift + Return** for a new line and **Re
 
 To try a correction, cancel the design review preview and say “Actually move it to 4:30 pm and keep the same reminder.” Check for Studio B and a 4:05 pm reminder. Expand the original question under **Recent conversations** to see both turns. **New chat** resets the context. Corrections prepare a fresh preview and leave saved events unchanged.
 
-### Local text and icon recognition in development builds
+### Local text and icon recognition
 
 In **Settings → Cowork**, turn on **Recognize text and icons**. This is optional and starts off. It requires both Accessibility and Screen Recording. Changing this setting stops a running Mac task.
 

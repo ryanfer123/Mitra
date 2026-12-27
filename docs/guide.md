@@ -154,6 +154,6 @@ With Apple Intelligence available, general questions can use Apple’s on-device
 
 [Watch the 56-second preview](../site/mitra.mp4) or [read the captions](../site/captions.vtt).
 
-Prepare for a design review with a Brave search, Calculator, a side-by-side layout and a focus timer. Then review a calendar event and reminder together and dictate a note. This staged preview shows a development build. In the public release, ask for the search and the timed layout separately.
+Prepare for a design review with a Brave search, Calculator, a side-by-side layout and a focus timer. Then review a calendar event and reminder together and dictate a note. The preview is staged. The timer starts after both windows are in place.
 
 [Back to Mitra](../README.md) &nbsp; [Cowork](cowork.md) &nbsp; [Sarvam and privacy](sarvam.md) &nbsp; [Development](development.md)

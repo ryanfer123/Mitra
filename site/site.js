@@ -237,7 +237,7 @@ lessonLanguage.addEventListener('change', () => {
   showLesson();
 });
 const examples = {
-  reader: ['Open Sample Reader and select Home.', 'Simulated window. Icon recognition runs on your Mac when you enable it in the development build.'],
+  reader: ['Open Sample Reader and select Home.', 'Simulated window. Icon recognition runs on your Mac when you enable it in Cowork settings.'],
   cowork: ['Open Brave and search for monsoon in Mumbai, then open Dictionary and search for monsoon, then put them side by side.', 'This preview uses sample results. Review both searches before Mitra types on your Mac.'],
   workspace: ['Open VS Code and Clock side by side and start a 25-minute focus timer.', 'Interactive preview. In Mitra, follow up with “Swap sides” or “Replace the right app with Calculator.”'],
   weather: ['Show me the weather in Mumbai this week.', 'Sample forecast. Pick a day and compare the hourly chance of rain.'],
