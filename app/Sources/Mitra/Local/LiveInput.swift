@@ -35,27 +35,34 @@ import MitraCore
         try? await Task.sleep(for:.milliseconds(35))
       }
     }
-    func settled(_ expected:String) async -> Bool {
+    func settled(_ expected:String, previous:String? = nil) async -> Bool {
       // During a redraw an AX read may time out. Wait for the same object
       // and exact prefix. Never replay a failed edit or overwrite other text.
       for _ in 0..<9 {
         guard !Task.isCancelled, !IsSecureEventInputEnabled() else { return false }
-        if ready(), focused(), let actual = value() { return actual == expected }
+        if ready(), focused(), let actual = value() {
+          if actual == expected { return true }
+          // Some web views acknowledge the edit before updating AXValue.
+          // Only wait on our previous prefix. Never repeat the edit.
+          guard actual == previous else { return false }
+        }
         try? await Task.sleep(for:.milliseconds(48))
       }
       return false
     }
     guard await settled("") else { return false }
     MitraPointer.shared.didPress()
-    var previous = ""
+    var previous: String?
+    var expected = ""
     for prefix in prefixes {
-      guard await settled(previous) else { return false }
+      guard await settled(expected,previous:previous) else { return false }
       let outcome = AXUIElementSetAttributeValue(field,"AXValue" as CFString,prefix as CFString)
       guard outcome == .success || outcome == .cannotComplete else { return false }
       let delay = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 5 : 60
       try? await Task.sleep(for:.milliseconds(delay))
-      previous = prefix
+      previous = expected
+      expected = prefix
     }
-    return await settled(text)
+    return await settled(text,previous:previous)
   }
 }

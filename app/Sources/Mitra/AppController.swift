@@ -165,6 +165,11 @@ final class AppController {
       macTask.cancel()
       show("Mac task stopped because permissions changed.")
     }
+    macTask.startFocus = { [weak self] minutes in
+      guard let self, focusTimer.session == .idle || focusTimer.session == .finished else { return false }
+      focusTimer.apply(.focus(minutes))
+      return true
+    }
     macTask.changed = { [weak self] in
       guard let self else { return }
       dock.model.macTask = actions.review ?? macTask.presentation
@@ -520,17 +525,20 @@ final class AppController {
       dock.closeHome()
       macTask.selectControl(target,settings:settings)
     case .invalidSequence:
-      show("Name each app and what to search for. Use two apps for a side-by-side layout.")
+      show("Name each app and its action. Use two apps for a side-by-side layout.")
     case .sequence(let sequence):
       guard !actions.hasCard, walk == nil, question == nil else { show("Finish the current action first."); return }
       dock.closeHome()
+      if sequence.focusMinutes != nil, focusTimer.session != .idle, focusTimer.session != .finished {
+        show("End the current focus timer before starting another."); return
+      }
       workspacePair = nil
       macTask.sequence(sequence,settings:settings) { [weak self] names in
-        guard let self, names.count == 2 else { return }
+        guard let self else { return }
         let thread = UUID().uuidString
         self.workspacePair = WorkspacePair(names:names,thread:thread)
         _ = self.helper.send(.localHistory(id:thread,turnId:UUID().uuidString,
-          summary:"Search " + names.joined(separator:" and "),text:sequence.tile ? "Arranged both windows." : "Entered both searches."))
+          summary:"Work in " + names.joined(separator:" and "),text:sequence.tile ? "Arranged both windows." : "Completed the app steps."))
       }
     case .quitApp(let name):
       guard !actions.hasCard, walk == nil, question == nil else { show("Finish the current action first."); return }

@@ -20,6 +20,10 @@ enum Snapshots {
         StageView(model:model, actions:DockActions(), still:true).environment(\.isStill,true).frame(width:640)
       },name,in:folder)
     }
+    taskShot(MacTaskView(title:"Share this request with Sarvam and run it?",button:"Check and run",rows:[
+      .init(app:"Brave Browser",action:"Search DuckDuckGo for “rainfall in Pune”",icon:NSWorkspace.shared.icon(forFile:"/Applications/Brave Browser.app")),
+      .init(app:"Calculator",action:"Open app",icon:NSWorkspace.shared.icon(forFile:"/System/Applications/Calculator.app"))
+    ],arrangeWindows:true,focusMinutes:20),"mac-workspace")
     taskShot(MacTaskView(title:"Type into “Search” in Maps",detail:"Gateway of India, Mumbai",button:"Type text"),"mac-approval")
     taskShot(MacTaskView(title:"Open Clock and select Stopwatch",detail:"Sarvam will receive this request and the tab name.",
       button:"Show Stopwatch"),"mac-consent")

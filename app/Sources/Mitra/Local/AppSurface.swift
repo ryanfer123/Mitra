@@ -228,7 +228,7 @@ import MitraCore
     progress("Finding the search field…")
     let deadline = ContinuousClock.now + .seconds(web ? 10 : 3)
     var failure = "web_window_missing"
-    var checkedToolbar = false
+    var toolbarChecks = 0
     var nativeWindow: AXUIElement?
     var found:(AXUIElement,AXUIElement?,AXUIElement)?
     while safe(), ContinuousClock.now < deadline {
@@ -259,14 +259,16 @@ import MitraCore
           if let field = locate(window,roleWanted:"native") {
             found = (window,nil,field); break
           }
-          if !checkedToolbar {
-            checkedToolbar = true
+          if toolbarChecks < 4 {
+            toolbarChecks += 1
             nativeWindow = window
-            _ = await NamedControlTarget.expandSearch(in:window,app:app) {
+            let expansion = await NamedControlTarget.expandSearch(in:window,app:app) {
               guard safe(), let current = element(root,"AXFocusedWindow"), CFEqual(current,window),
                     (MacControls.attr(window,"AXSheets") as? [AXUIElement] ?? []).isEmpty else { return false }
               return locate(window,roleWanted:"native") == nil
             }
+            if expansion == .stopped { return stopped }
+            if expansion == .attempted { toolbarChecks = 4 }
           }
         }
       }
@@ -288,10 +290,19 @@ import MitraCore
       return MacControls.attr(field,"AXSubrole") as? String == "AXSearchField"
     }
     guard valid(), MacControls.attr(field,"AXValue") as? String == "" else { return "The search field already contains text." }
-    progress("Typing in " + (app.localizedName ?? "the app") + "…")
+    progress("Focusing the search field…")
     await MitraPointer.shared.show(rect)
-    guard valid(), MacControls.frame(field) == rect,
-          await LiveInput.type(query,into:field,root:root,valid:valid) else {
+    guard valid(), let currentRect = MacControls.frame(field), currentRect.intersects(rect),
+          area.contains(CGPoint(x:currentRect.midX,y:currentRect.midY)) else {
+      timing.cowork(0,action:web ? "web_field_changed" : "native_field_changed",since:started)
+      return stopped
+    }
+    if currentRect != rect {
+      await MitraPointer.shared.show(currentRect)
+      guard valid(), MacControls.frame(field) == currentRect else { return stopped }
+    }
+    progress("Typing in " + (app.localizedName ?? "the app") + "…")
+    guard await LiveInput.type(query,into:field,root:root,valid:valid) else {
       timing.cowork(0,action:web ? "web_input_stopped" : "native_input_stopped",since:started)
       return stopped
     }

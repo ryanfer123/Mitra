@@ -38,7 +38,15 @@ With Brave installed and the Dictionary search field empty, press **Option + Spa
 2. Keep the target window in front while Mitra types. Compare the DuckDuckGo results in Brave with the definition in Dictionary.
 3. To interrupt the task, select **Stop**. This cancels the remaining steps. Earlier searches may already have reached the app or search provider.
 
-A request can include two to four different apps. To arrange the windows side by side, name exactly two.
+A request can include two to four different apps. To arrange the windows side by side, name exactly two. Try “Swap sides” once the windows are in place.
+
+### Mixed tasks in development builds 48 and 49
+
+> Search for rainfall in Pune in Brave, open Calculator, put them side by side, then focus for 20 minutes.
+
+Review the apps, search term, layout and timer in the notch. Mitra checks all the app names first. The timer starts only after both windows are in place. A missing app, an unavailable control or a failed search stops the remaining steps.
+
+You can also ask for a named tab and reuse a search term. For example, “Open Activity Monitor and select Memory, then open Brave and search for virtual memory, then look up the same term in Dictionary.” The second search reuses the words you supplied. It doesn't copy text from the results. Leave the native search field empty before you start.
 
 ### Arrange two apps
 
@@ -63,7 +71,9 @@ App lookup checks standard Applications folders, local drives and running apps. 
 <p align="center">
   <img src="images/mitra-dashboard.png" width="49%" alt="Drag the dashboard preview or change the three quick access buttons">
   <img src="images/mitra-cowork.png" width="49%" alt="Choose how Mitra asks for approval before controlling Mac apps">
-</p>## Guided actions with Sarvam
+</p>
+
+## Guided actions with Sarvam
 
 <p align="center">
   <img src="images/mitra-cowork-approval.png" width="640" alt="Mitra asks for one approval to open Clock and select Stopwatch">

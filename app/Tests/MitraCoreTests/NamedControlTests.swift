@@ -46,6 +46,8 @@ import Testing
   @Test func toolbarSearchOnly() throws {
     let request = try #require(NamedControl("Open Music and click Search"))
     #expect(request.permits(role:"AXButton",subrole:"AXSearchButton",inToolbar:true,inTabs:false))
+    #expect(request.permits(role:"AXButton",subrole:"AXToolbarButton",inToolbar:true,inTabs:false))
+    #expect(!request.permits(role:"AXButton",subrole:"AXToolbarButton",inToolbar:false,inTabs:true))
     #expect(!request.permits(role:"AXButton",subrole:"AXSearchButton",inToolbar:false,inTabs:true))
     #expect(!request.permits(role:"AXButton",subrole:"AXCloseButton",inToolbar:true,inTabs:false))
   }
@@ -83,5 +85,21 @@ import Testing
     }
     #expect(NamedControl.permits(bundleID:"com.apple.ActivityMonitor"))
     #expect(NamedControl.permits(bundleID:"org.example.player"))
+  }
+
+  @Test func nativeSegmentEvidence() throws {
+    let tab = try #require(NamedControl("Open Activity Monitor and select Memory"))
+    let search = try #require(NamedControl("Open Activity Monitor and click Search"))
+    #expect(tab.permits(role:"AXRadioButton",subrole:"",inToolbar:true,inTabs:false))
+    #expect(!tab.permits(role:"AXRadioButton",subrole:"AXCustomSegment",inToolbar:true,inTabs:false))
+    #expect(tab.permits(role:"AXRadioButton",subrole:"AXCustomSegment",inToolbar:true,inTabs:false,pressableSegment:true))
+    #expect(!tab.permits(role:"AXButton",subrole:"AXCustomSegment",inToolbar:true,inTabs:false,pressableSegment:true,directSearchButton:true))
+    #expect(!search.permits(role:"AXButton",subrole:"AXCustomSearch",inToolbar:true,inTabs:false))
+    #expect(search.permits(role:"AXButton",subrole:"AXCustomSearch",inToolbar:true,inTabs:false,directSearchButton:true))
+    #expect(!search.permits(role:"AXButton",subrole:"AXCustomSearch",inToolbar:false,inTabs:true,directSearchButton:true))
+    for subrole in ["AXCloseButton","AXZoomButton","AXDefaultButton","AXCancelButton","AXSecureTextField"] {
+      #expect(!tab.permits(role:"AXRadioButton",subrole:subrole,inToolbar:true,inTabs:true,pressableSegment:true))
+      #expect(!search.permits(role:"AXButton",subrole:subrole,inToolbar:true,inTabs:false,directSearchButton:true))
+    }
   }
 }

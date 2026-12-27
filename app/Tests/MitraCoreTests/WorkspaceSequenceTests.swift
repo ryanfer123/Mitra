@@ -16,7 +16,7 @@ import Testing
     let sequence = try #require(WorkspaceSequence(text))
     #expect(DesktopRequest(text) == .sequence(sequence))
     #expect(sequence.steps.map(\.app) == ["Brave","Dictionary"])
-    #expect(sequence.steps.map(\.query) == ["hotels in Mumbai","orbit"])
+    #expect(sequence.steps.compactMap(\.query) == ["hotels in Mumbai","orbit"])
     #expect(sequence.tile)
   }
 
@@ -24,12 +24,13 @@ import Testing
     let text = "Open Music and search for jazz and folk, then open Safari and search for Pune, India, then use Custom Studio to find C++, then open Dictionary and search for बारिश"
     let sequence = try #require(WorkspaceSequence(text))
     #expect(sequence.steps.map(\.app) == ["Music","Safari","Custom Studio","Dictionary"])
-    #expect(sequence.steps.map(\.query) == ["jazz and folk","Pune, India","C++","बारिश"])
+    #expect(sequence.steps.compactMap(\.query) == ["jazz and folk","Pune, India","C++","बारिश"])
     #expect(!sequence.tile)
   }
 
   @Test func unsupportedStepsNeverBecomeSearchText() {
-    for suffix in [", then delete the first match", " and close Notes", " then send to Mail", ", then open Maps", " then submit"] {
+    #expect(WorkspaceSequence(pair + ", then open Maps")?.steps.last?.action == .open)
+    for suffix in [", then delete the first match", " and close Notes", " then send to Mail", ", then open Maps and book a ride", " then submit"] {
       #expect(WorkspaceSequence.isCompound(pair + suffix))
       #expect(WorkspaceSequence(pair + suffix) == nil)
       #expect(DesktopRequest(pair + suffix) == .invalidSequence)
@@ -75,5 +76,73 @@ import Testing
     }
     #expect(!plan.validated(Data(repeating:0,count:65537)))
     #expect(!plan.validated(Data()))
+  }
+
+  @Test(arguments:[
+    "Search for rainfall in Pune in Brave, open Calculator, put them side by side, then focus for 20 minutes",
+    "Open Brave and search for rainfall in Pune, then open Calculator, tile them and start a 20-minute focus timer",
+    "Could you launch Brave to find rainfall in Pune then launch Calculator then arrange both windows side by side then start a focus timer for 20 minutes?"
+  ]) func mixedWorkspace(_ text:String) throws {
+    let plan = try #require(WorkspaceSequence(text))
+    #expect(DesktopRequest(text) == .sequence(plan))
+    #expect(plan.steps.map(\.action) == [.search("rainfall in Pune"), .open])
+    #expect(plan.tile && plan.focusMinutes == 20)
+    #expect(plan.count == 4)
+    let body = try #require(plan.request(model:"default").httpBody)
+    let root = try #require(JSONSerialization.jsonObject(with:body) as? [String:Any])
+    let messages = try #require(root["messages"] as? [[String:String]])
+    let content = try #require(messages.last?["content"])
+    let input = try #require(JSONSerialization.jsonObject(with:Data(content.utf8)) as? [String:Any])
+    let actions = try #require(input["steps"] as? [[String:Any]])
+    #expect(actions.map { $0["id"] as? Int } == [1,2,3,4])
+    #expect(actions.last?["minutes"] as? Int == 20)
+  }
+
+  @Test func navigationAndQueryReuse() throws {
+    let text = "Open Activity Monitor and select Memory, then open Brave and search for virtual memory, then look up the same term in Dictionary"
+    let plan = try #require(WorkspaceSequence(text))
+    let named = try #require(NamedControl("Open Activity Monitor and select Memory"))
+    #expect(plan.steps.map(\.action) == [.select(named),.search("virtual memory"),.search("virtual memory")])
+    #expect(plan.steps.map(\.app) == ["Activity Monitor","Brave","Dictionary"])
+    #expect(DesktopRequest(text) == .sequence(plan))
+  }
+
+  @Test func launchesBeforeThirdPartySearch() throws {
+    let text = "Open IINA, open PDFgear, then open Brave and search for hiking trails near Pune"
+    let plan = try #require(WorkspaceSequence(text))
+    #expect(plan.steps.map { $0.app.lowercased() } == ["iina","pdfgear","brave"])
+    #expect(plan.steps.map(\.action) == [.open,.open,.search("hiking trails near Pune")])
+    #expect(!plan.tile && plan.focusMinutes == nil)
+    #expect(DesktopRequest(text) == .sequence(plan))
+    #expect(DesktopRequest(text + ", then book the first hotel") == .invalidSequence)
+  }
+
+  @Test(arguments:["it","that","the same","the same thing","the same term","the same query"])
+  func repeatsOnlyThePreviousQuery(_ phrase:String) throws {
+    let text = "Open Brave and search for बारिश, then look up \(phrase) in Dictionary"
+    let plan = try #require(WorkspaceSequence(text))
+    #expect(plan.steps.map(\.action) == [.search("बारिश"),.search("बारिश")])
+    let interrupted = try #require(WorkspaceSequence("Open Brave and search for बारिश, open Maps, then look up \(phrase) in Dictionary"))
+    #expect(interrupted.steps.map(\.action) == [.search("बारिश"),.open,.search("बारिश")])
+    #expect(interrupted.steps.last?.app == "Dictionary")
+    #expect(WorkspaceSequence("Open Maps, then look up \(phrase) in Dictionary") == nil)
+  }
+
+  @Test(arguments:[
+    "Open Brave and search for it then open Notes",
+    "Open Brave and search for Pune and email my results, then open Maps",
+    "Open Activity Monitor and select Memory then open Brave and search for memory then upload the results",
+    "Open Brave and search for Pune, then open Notes and write a report",
+    "Open Brave and search for Pune, then open Calculator, then focus for 181 minutes",
+    "Open Brave and search for Pune, then open Calculator, then focus for 0 minutes",
+    "Open Brave and search for Pune, then open Calculator, then pay the bill",
+    "Open Brave and search for Pune, then open Activity Monitor and select Quit",
+    "Open Music and select Library, then open Music",
+    "Open Calculator and then search for it using Brave",
+    "Open Brave and search for Pune, then open Terminal",
+    "Open Calculator, then open Brave and search for rates, then delete the first result"
+  ]) func rejectPartialPlans(_ text:String) {
+    #expect(WorkspaceSequence(text) == nil)
+    #expect(DesktopRequest(text) == .invalidSequence)
   }
 }

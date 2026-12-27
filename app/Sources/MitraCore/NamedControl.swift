@@ -54,10 +54,24 @@ public struct NamedControl: Equatable, Sendable {
     return !names.isEmpty && names.allSatisfy { $0 == label.lowercased() }
   }
 
-  public func permits(role: String, subrole: String?, inToolbar: Bool, inTabs: Bool) -> Bool {
+  public func permits(role: String, subrole: String?, inToolbar: Bool, inTabs: Bool,
+                      pressableSegment: Bool = false, directSearchButton: Bool = false) -> Bool {
     guard inToolbar || inTabs else { return false }
+    // AppKit can return an empty string instead of an absent subrole.
+    let subrole = subrole?.isEmpty == true ? nil : subrole
     if subrole == "AXSearchButton" { return inToolbar && !tabOnly && role == "AXButton" && label == "Search" }
-    guard subrole == nil || subrole == "AXTabButton" || subrole == "AXUnknown" else { return false }
+    if let subrole, ["AXCloseButton","AXMinimizeButton","AXZoomButton","AXFullScreenButton",
+                     "AXSecureTextField","AXSortButton","AXCancelButton","AXDefaultButton"].contains(subrole) {
+      return false
+    }
+    // Native toolbar segments may use app-specific subroles. Require the
+    // actual press action and a readable selection state for those segments.
+    if inToolbar && pressableSegment && role == "AXRadioButton" { return true }
+    if inToolbar && !inTabs && directSearchButton && role == "AXButton" && label == "Search" && !tabOnly {
+      return true
+    }
+    let toolbarButton = inToolbar && role == "AXButton" && subrole == "AXToolbarButton"
+    guard subrole == nil || subrole == "AXTabButton" || subrole == "AXUnknown" || toolbarButton else { return false }
     if role == "AXRadioButton" || role == "AXTab" { return true }
     guard role == "AXButton" else { return false }
     if subrole == "AXTabButton" { return true }

@@ -162,12 +162,15 @@ import SwiftUI
     }
   }
 
-  private struct SearchTarget {
+  private struct StepTarget {
     let url:URL
-    let query:String
+    let bundle:String
+    let action:WorkspaceSequence.Step.Action
     let web:Bool
     var title:String { url.deletingPathExtension().lastPathComponent }
   }
+
+  var startFocus: ((Int) -> Bool)?
 
   func sequence(_ plan:WorkspaceSequence, settings:SettingsStore, completed:@escaping ([String])->Void) {
     guard !active else { return }
@@ -182,7 +185,7 @@ import SwiftUI
     job = Task { [weak self] in
       let catalog = await AppControl.installed()
       guard let self, generation == token, !Task.isCancelled else { return }
-      var targets = [SearchTarget]()
+      var targets = [StepTarget]()
       var identifiers = Set<String>()
       for step in plan.steps {
         guard case .found(let url) = AppControl.findInstalled(step.app,in:catalog),
@@ -192,24 +195,34 @@ import SwiftUI
               identifiers.insert(bundle.lowercased()).inserted else {
           return finish("Check that each app is installed, available and named only once.")
         }
-        targets.append(.init(url:url,query:step.query,web:AppSurface.browser(url)))
+        let web = AppSurface.browser(url)
+        if case .select = step.action, web || !NamedControl.permits(bundleID:bundle) {
+          return finish("This app doesn’t support tab selection.")
+        }
+        targets.append(.init(url:url,bundle:bundle,action:step.action,web:web))
       }
       self.review(plan,targets:targets,settings:settings,localRetry:false,completed:completed)
     }
   }
 
-  private func review(_ plan:WorkspaceSequence, targets:[SearchTarget], settings:SettingsStore,
+  private func review(_ plan:WorkspaceSequence, targets:[StepTarget], settings:SettingsStore,
                       localRetry:Bool, completed:@escaping ([String])->Void) {
     let check = !localRetry && settings.keys.sarvam?.isEmpty == false
-    let searches = targets.map { target in
-      MacTaskView.SearchRow(app:target.title, query:target.query, web:target.web,
+    let rows = targets.map { target in
+      let action: String
+      switch target.action {
+      case .open: action = "Open app"
+      case .select(let control): action = "Select “" + control.label + "”"
+      case .search(let text): action = (target.web ? "Search DuckDuckGo for “" : "Search for “") + text + "”"
+      }
+      return MacTaskView.StepRow(app:target.title, action:action,
                             icon:NSWorkspace.shared.icon(forFile:target.url.path))
     }
     let title = localRetry ? "Sarvam is unavailable. Run these steps locally?" :
-      (check ? "Share this request with Sarvam and run it?" : "Run these searches?")
-    display(title,button:check ? "Check and run" : "Run searches",searches:searches,arrangeWindows:plan.tile) { [weak self] in
+      (check ? "Share this request with Sarvam and run it?" : "Run these steps?")
+    display(title,button:check ? "Check and run" : "Run steps",rows:rows,arrangeWindows:plan.tile,focusMinutes:plan.focusMinutes) { [weak self] in
       guard let self else { return }
-      let id = self.display(check ? "Checking the steps with Sarvam…" : "Starting searches…")
+      let id = self.display(check ? "Checking the steps with Sarvam…" : "Starting steps…")
       self.job = Task { [weak self] in
         guard let self, generation == id, !Task.isCancelled else { return }
         let start = ContinuousClock.now
@@ -229,7 +242,7 @@ import SwiftUI
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             guard plan.validated(data) else {
               timing.cowork(0,action:"sequence_mismatch",since:start)
-              return finish("Sarvam couldn’t verify the steps. Try naming each search separately.")
+              return finish("Sarvam couldn’t verify the steps. Name each app and action separately.")
             }
             timing.cowork(0,action:"sequence_verified",since:start)
           } catch {
@@ -238,27 +251,48 @@ import SwiftUI
             return review(plan,targets:targets,settings:settings,localRetry:true,completed:completed)
           }
         }
+        @MainActor func available(_ target: StepTarget) -> Bool {
+          Bundle(url:target.url)?.bundleIdentifier == target.bundle &&
+            AppCatalog.permits(target.bundle,excluding:settings.blockedIDs)
+        }
+        let unavailable = "An app changed or is no longer available. Stopped the remaining steps."
+        guard targets.allSatisfy({ available($0) }) else { return finish(unavailable) }
         for (index,target) in targets.enumerated() {
           guard generation == id, !Task.isCancelled else { return }
+          guard available(target) else { return finish(unavailable) }
           let update:(String)->Void = { status in
             guard self.generation == id else { return }
             self.presentation?.title = status
-            self.presentation?.progress = .init(index:index+1,total:targets.count + (plan.tile ? 1 : 0),
-                                                search:searches[index])
+            self.presentation?.progress = .init(index:index+1,total:plan.count,row:rows[index])
             self.changed()
           }
           update("Opening " + target.title + "…")
-          let error = await AppSurface.search(target.query,in:target.url,web:target.web,hidden:{settings.blockedIDs},resolve:check ? Self.resolver(settings) : nil,progress:update)
+          let error: String?
+          switch target.action {
+          case .search(let query):
+            error = await AppSurface.search(query,in:target.url,web:target.web,hidden:{settings.blockedIDs},
+                                            resolve:check ? Self.resolver(settings) : nil,progress:update)
+          case .open:
+            let result = await AppControl.open(target.url,hidden:{settings.blockedIDs})
+            error = result.status == .done ? nil : result.text ?? "Couldn’t open the app."
+          case .select(let control):
+            update("Selecting “" + control.label + "”…")
+            error = await NamedControlTarget.select(control,in:target.url,hidden:{settings.blockedIDs})
+          }
           guard generation == id, !Task.isCancelled else { return }
           if let error { return finish(target.title + " stopped. " + error) }
         }
         if plan.tile {
+          guard targets.allSatisfy({ available($0) }) else { return finish(unavailable) }
           presentation?.title = "Arranging windows…"
-          presentation?.progress = .init(index:targets.count+1,total:targets.count+1)
+          presentation?.progress = .init(index:targets.count+1,total:plan.count)
           changed()
           let result = await WindowMover.arrangePair(targets.map(\.url),hiddenApps:{settings.blockedIDs})
           guard generation == id, !Task.isCancelled else { return }
           guard result.status == .done else { return finish(result.text ?? "Couldn’t arrange both windows.") }
+        }
+        if let minutes = plan.focusMinutes {
+          guard startFocus?(minutes) == true else { return finish("The apps are ready. A focus timer is already running.") }
         }
         timing.cowork(targets.count,action:"sequence_finished",since:start)
         completed(targets.map(\.title))
@@ -464,14 +498,14 @@ import SwiftUI
 
   @discardableResult
   private func display(_ title: String, detail: String? = nil, button: String? = nil, closing: Bool = false,
-                       searches: [MacTaskView.SearchRow] = [], arrangeWindows: Bool = false,
+                       rows: [MacTaskView.StepRow] = [], arrangeWindows: Bool = false, focusMinutes: Int? = nil,
                        confirm: (() -> Void)? = nil) -> UUID {
     timeout?.cancel()
     generation = UUID()
     let id = generation
     approval = confirm
     presentation = MacTaskView(title:title,detail:detail,button:button,closing:closing,
-      searches:searches,arrangeWindows:arrangeWindows,
+      rows:rows,arrangeWindows:arrangeWindows,focusMinutes:focusMinutes,
       stop:{ [weak self] in
         guard self?.generation == id else { return }
         self?.cancel()
@@ -491,25 +525,24 @@ import SwiftUI
 }
 
 struct MacTaskView: View {
-  struct SearchRow {
+  struct StepRow {
     let app: String
-    let query: String
-    let web: Bool
+    let action: String
     let icon: NSImage
-    var destination: String { web ? "DuckDuckGo in " + app : app }
   }
   struct ProgressStep {
     let index: Int
     let total: Int
-    var search: SearchRow? = nil
+    var row: StepRow? = nil
   }
 
   var title: String
   var detail: String?
   var button: String?
   var closing = false
-  var searches: [SearchRow] = []
+  var rows: [StepRow] = []
   var arrangeWindows = false
+  var focusMinutes: Int?
   var progress: ProgressStep?
   var stop: () -> Void = {}
   var approve: () -> Void = {}
@@ -517,7 +550,7 @@ struct MacTaskView: View {
 
   var body: some View {
     Group {
-      if !searches.isEmpty {
+      if !rows.isEmpty {
         review
       } else if let progress {
         running(progress)
@@ -563,14 +596,14 @@ struct MacTaskView: View {
       }
       bounded {
         VStack(alignment:.leading,spacing:12) {
-          ForEach(searches.indices,id:\.self) { index in
-            let search = searches[index]
+          ForEach(rows.indices,id:\.self) { index in
+            let row = rows[index]
             HStack(alignment:.top,spacing:10) {
-              appIcon(search)
+              appIcon(row)
               VStack(alignment:.leading,spacing:2) {
-                Text(verbatim:search.destination).font(.system(size:13,weight:.medium))
+                Text(verbatim:row.app).font(.system(size:13,weight:.medium))
                   .foregroundStyle(.white.opacity(0.78))
-                Text(verbatim:search.query).font(.system(size:15))
+                Text(verbatim:row.action).font(.system(size:15))
                   .fixedSize(horizontal:false,vertical:true)
               }
             }
@@ -579,25 +612,27 @@ struct MacTaskView: View {
           }
         }
       }
-      if arrangeWindows {
-        Text("Arrange both windows side by side.").font(.system(size:13))
-          .foregroundStyle(.white.opacity(0.82))
+      if arrangeWindows || focusMinutes != nil {
+        VStack(alignment:.leading,spacing:4) {
+          if arrangeWindows { Text("Arrange both windows side by side") }
+          if let minutes = focusMinutes { Text("Start a \(minutes)-minute focus timer") }
+        }.font(.system(size:14))
       }
     }
   }
 
-  private func appIcon(_ search:SearchRow) -> some View {
-    Image(nsImage:search.icon).resizable().scaledToFit().frame(width:36,height:36)
+  private func appIcon(_ row:StepRow) -> some View {
+    Image(nsImage:row.icon).resizable().scaledToFit().frame(width:36,height:36)
       .accessibilityHidden(true)
   }
 
   private func running(_ step:ProgressStep) -> some View {
     HStack(spacing:10) {
-      if let search = step.search { appIcon(search) }
+      if let row = step.row { appIcon(row) }
       VStack(alignment:.leading,spacing:3) {
         heading
-        if let search = step.search, !title.contains(search.app) {
-          Text(verbatim:search.destination).font(.system(size:13)).foregroundStyle(.white.opacity(0.78))
+        if let row = step.row, !title.contains(row.app) {
+          Text(verbatim:row.app).font(.system(size:13)).foregroundStyle(.white.opacity(0.78))
         }
       }
       Spacer(minLength:0)

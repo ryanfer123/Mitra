@@ -1269,6 +1269,12 @@ function isMacUtility(transcript: string): boolean {
   const navigation = goal.match(/^(?:open|launch|bring up|switch to) .{1,64}(?:,? (?:and|then|and then) |, )(?:please )?(?:click|select) (?:on )?(?:the |its )?([a-z ]+?)(?: tab| button)?$/u)
     ?? goal.match(/^show (?:me )?(?:the )?([a-z ]+) tab in .{1,64}$/u);
   if (navigation?.[1] && /^(?:search|library|home|favorites|favourites|explore|recents|downloads|browse|history|playlists|cpu|memory|disk|network|energy|discover|bookmarks|overview|albums|photos|collections|artists|songs|podcasts|radio|today|inbox|all|american english|british english)$/u.test(navigation[1])) return true;
+  // Route mixed workspaces as one request. The native parser validates
+  // every action and resolves the complete list of installed apps before review.
+  if (goal.length <= 500 && /^(?:open|launch|use|switch to|search|find|look up|show (?:me|the)) /u.test(goal)
+      && /\b(?:search|find|look up|click|select|tab in)\b/u.test(goal)
+      && /(?:[,.;] ?(?:and then |then |and )?| (?:and then|then|and) )(?:please )?(?:open|launch|use|switch to|show the .+ tab in) .+/u.test(goal)
+      && !/\b(?:don't|don’t|do not|never|instead of|without)\b/u.test(goal)) return true;
   // Keep the entire sequence intact. In particular a native app at the end
   // of the second search must not be mistaken for a browser or a location.
   // The Mac still resolves every target and checks each clause before review.
