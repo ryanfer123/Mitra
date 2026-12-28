@@ -14,7 +14,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://mitra-mac.vercel.app/">
 <link rel="icon" href="mark.svg">
-<link rel="preload" as="image" href="postcard.webp">
+<link rel="preload" as="image" href="skyline.webp">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="practice.css">
 <link rel="stylesheet" href="postcard.css">
@@ -49,7 +49,10 @@
       <div class="made">Built with <strong>Sarvam AI</strong> for Apple silicon Macs</div>
     </div>
     <button type="button" class="postcard" data-film aria-label="Play the 32-second film about a weekend in Mumbai">
-      <img src="postcard.webp" width="1300" height="1100" alt="Paper cutouts of a Mumbai train and the Gateway of India, with the question Where’s the nearest station? in English and Hindi" fetchpriority="high">
+      <img src="skyline.webp" width="1300" height="1100" alt="" fetchpriority="high">
+      <span class="railway"><img src="local-train.webp" width="1130" height="228" alt=""></span>
+      <img class="station-question" src="question.webp" width="814" height="222" alt="Where’s the nearest station?">
+      <img class="station-reply" src="hindi.webp" width="680" height="226" lang="hi" alt="निकटतम स्टेशन कहाँ है?">
     </button>
   </div>
 </section>
@@ -348,11 +351,26 @@ func begin() {
   <div id="shortcuts">
     <h2>Keyboard shortcuts</h2>
 
-    <dl>
-      <div><dt><kbd>⌥ Option</kbd><kbd>Space</kbd></dt><dd>Open Mitra</dd></div>
-      <div><dt><kbd>⌃ Control</kbd><kbd>⌥ Option</kbd></dt><dd>Hold to talk or interrupt</dd></div>
-      <div><dt><kbd>Esc</kbd></dt><dd>Stop and clear visuals</dd></div>
-    </dl>
+    <p class="key-guide">Choose a shortcut to see which keys to press.</p>
+    <div class="shortcut-list" role="group" aria-label="Preview a shortcut">
+      <button type="button" data-keys="⌥ Space" aria-pressed="true" aria-controls="key-tip">
+        <span><kbd>⌥ Option</kbd><kbd>Space</kbd></span>Open Mitra
+      </button>
+      <button type="button" data-keys="⌃ ⌥" aria-pressed="false" aria-controls="key-tip">
+        <span><kbd>⌃ Control</kbd><kbd>⌥ Option</kbd></span>Hold to talk or interrupt
+      </button>
+      <button type="button" data-keys="esc" aria-pressed="false" aria-controls="key-tip">
+        <span><kbd>Esc</kbd></span>Stop and clear visuals
+      </button>
+    </div>
+    <div class="key-preview">
+      <div class="keyboard" dir="ltr" aria-hidden="true"></div>
+      <div id="key-tip" role="status">
+        <p>Press Option and Space together, then type “Show the water cycle in Hindi.”</p>
+        <p hidden>Hold Control and Option while you speak. Release to send, or hold both again to interrupt Mitra.</p>
+        <p hidden>Press Escape once to stop the reply and clear Mitra’s visuals from your screen.</p>
+      </div>
+    </div>
   </div>
   <div id="faq">
     <h2>Common questions</h2>

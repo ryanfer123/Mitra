@@ -358,13 +358,13 @@ video,.cover,.cover>img {display:block;width:100%;height:100%;object-fit:cover}
 }
 /* Keyboard, help and download */
 .learn {display:grid;grid-template-columns:48% 52%;padding:clamp(64px,7vw,126px) 0}
-#shortcuts {padding-right:10%}
+#shortcuts {padding-inline-end:10%}
 #shortcuts,#faq {scroll-margin-top:4em}
 dl {display:grid;margin-top:1.4em;gap:1em;font-size:clamp(15px,1.26vw,22px);font-weight:520}
 dl div,dt {display:flex;align-items:center}
 dt {gap:.5em;min-width:12.9em}
 kbd {background:white;box-shadow:0 2px #d4deeb;border:1px solid #b7c2d3;border-radius:.52em;padding:.4em .68em;font:inherit;font-size:.92em;transition:transform .18s var(--ease)}
-#faq {border-left:1px solid #cfd7e5;padding-left:12%}
+#faq {border-inline-start:1px solid #cfd7e5;padding-inline-start:12%}
 #shortcuts h2,#faq h2 {font-size:clamp(34px,3vw,60px);margin:0 0 .55em}
 details {border-top:1px solid #d5dce8}
 summary {list-style:none;display:flex;align-items:center;justify-content:space-between;font-weight:550;font-size:clamp(18px,1.45vw,25px);padding:.88em 0}
@@ -399,7 +399,6 @@ dialog .pill {width:100%;font-size:18px}
   .sound:hover .sound-icon,.cover:hover .play {transform:scale(1.09)}
   .cover:hover>img {transform:scale(1.035)}
   .chapters button:hover,.inline:hover {color:#344795}
-  dl div:hover kbd {transform:translateY(2px)}
   .close:hover {background:#d5dff5}
 }
 @media (max-width:1050px) {
@@ -408,8 +407,8 @@ dialog .pill {width:100%;font-size:18px}
   .chapters {gap:2%}
   .chapters small {display:block;margin-bottom:.3em}
   .learn {grid-template-columns:50% 50%}
-  #faq {padding-left:8%}
-  #shortcuts {padding-right:6%}
+  #faq {padding-inline-start:8%}
+  #shortcuts {padding-inline-end:6%}
   dl div {gap:.5em;flex-wrap:wrap}
   dt {min-width:11.5em}
 }
@@ -431,7 +430,7 @@ dialog .pill {width:100%;font-size:18px}
   h1 {font-size:clamp(46px,10vw,75px)}
   .pitch p {margin:1em auto 1.3em}
   .sample {width:min(100%,660px)}
-  #shortcuts {padding-right:10%}
+  #shortcuts {padding-inline-end:10%}
   dl div {flex-direction:column;align-items:start;gap:.75em}
   footer .wrap div {align-items:flex-start;flex-direction:column}
   footer .wrap div:last-child {align-items:flex-end;flex-direction:column-reverse}
@@ -465,7 +464,6 @@ dialog .pill {width:100%;font-size:18px}
   #shortcuts {padding:0 0 46px}
   #shortcuts h2,#faq h2 {font-size:8.75vw}
   #shortcuts,#faq {scroll-margin-top:1em}
-  dl div {align-items:center;flex-direction:row;flex-wrap:nowrap;gap:.5em;font-size:clamp(13px,3.65vw,16px)}
   dt {min-width:11em}
   #faq {border:none;padding:0}
   footer {padding:62px 0 48px}

@@ -18,7 +18,7 @@ header.wrap{padding:clamp(18px,2vw,36px) 0}
 .pitch p{max-width:21em;font-size:clamp(19px,1.64vw,26px);line-height:1.4;margin:.84em 0 1.28em}
 .postcard{display:block;position:relative;width:105%;margin-left:-2%;transition:transform .3s var(--ease)}
 .postcard img{display:block;width:100%;height:auto;filter:drop-shadow(4px 12px 6px #392b271f)}
-@media(hover:hover){.postcard:hover{transform:rotate(-1.6deg) translateY(-4px)}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.postcard:hover{transform:rotate(-1.6deg) translateY(-4px)}}
 .postcard:active,.pill:active,.get:active{transform:scale(.96)}
 .hero .actions{display:flex;justify-content:flex-start;gap:clamp(18px,2vw,34px);flex-wrap:wrap}
 .actions .film-start{font-size:clamp(16px,1.36vw,21px);min-height:3.15em;gap:.6em;padding:0 1.35em}
@@ -96,6 +96,81 @@ kbd,.screen,.play,.conversation [data-sample],.desktop #listen{box-shadow:none}
 .search-preview{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:420px){.cowork-demo .window-pair h3{line-height:1.15;min-height:3em;display:grid;place-items:center;padding:4px}.desktop #listen{font-size:13px}}
 @media(prefers-reduced-motion:no-preference){
- .postcard img{animation:unpack .52s steps(7,end) both;transform-origin:50% 78%}
+ .postcard>img:first-child{animation:unpack .52s steps(7,end) backwards;transform-origin:50% 78%}
+ .railway img{animation:pull-in 1.1s .12s steps(16,end) backwards}
+ .station-question,.station-reply{animation:stick .36s .54s steps(5,end) backwards}
+ .station-reply{animation-delay:.86s;--turn:6deg}
+ @keyframes pull-in{from{transform:translateX(-106%)}65%{transform:translateX(-10%)}}
+ @keyframes stick{from{opacity:0;transform:translateY(-12%) rotate(var(--turn,-6deg)) scale(1.08)}75%{opacity:1;transform:scale(.98)}}
  @keyframes unpack{from{transform:translate(0,20px) rotate(4deg);opacity:.4}to{transform:none;opacity:1}}
+}
+
+/* Paper layers share the 1300 × 1100 stage from the film. */
+.postcard .railway,.postcard .station-question,.postcard .station-reply{position:absolute}
+.railway{inset:55.55% 0 auto;overflow:clip}
+.railway img{width:86.92%;margin-left:4.77%}
+.postcard .station-question{width:62.62%;left:13.77%;top:3.55%}
+.postcard .station-reply{width:52.31%;left:35.62%;top:15%}
+
+/* Keyboard guide */
+#shortcuts{container-type:inline-size}
+#shortcuts h2{margin-block-end:.36em}
+.key-guide,#key-tip{font-size:clamp(16px,3.3cqw,21px);line-height:1.4;color:var(--muted);text-wrap:pretty}
+.shortcut-list{display:grid;gap:.35em;margin-block:1.25em 1.9em;font-size:clamp(15px,3.36cqw,22px)}
+.shortcut-list button{
+ display:grid;grid-template-columns:46% minmax(0,1fr);align-items:center;gap:.55em;
+ min-height:44px;text-align:start;padding:.65em .8em;border-radius:.86em;
+ font-weight:580;line-height:1.28;transition:background-color .15s,transform .15s var(--ease)
+}
+.shortcut-list span{display:flex;gap:.42em;flex-wrap:wrap}
+.shortcut-list kbd{white-space:nowrap;padding:.4em .58em;font-weight:580;border-color:#c8c5bf;box-shadow:0 2px #dad6cc}
+@media(hover:hover){.shortcut-list button:hover{background:#f3f0ea}}
+.shortcut-list button[aria-pressed=true]{background:#ffe4df;color:#802625}
+.shortcut-list [aria-pressed=true] kbd{background:#ffb3a5;color:var(--ink);border-color:#df8171;box-shadow:0 2px #ce6b5a;transform:translateY(1px)}
+.keyboard{
+ background:#243356;border:solid .58cqw var(--ink);box-shadow:0 1.1cqw var(--ink);
+ padding:2cqw 2cqw 2.55cqw;border-radius:3.6cqw;user-select:none;
+ display:grid;gap:1cqw;font-size:2.55cqw;font-weight:680;letter-spacing:0
+}
+.keyboard div{display:flex;gap:.62cqw}
+.keyboard span{
+ flex:1 1 0;min-width:0;display:grid;place-items:center;height:5.35cqw;
+ background:var(--paper);color:var(--ink);border-radius:1cqw;box-shadow:0 .46cqw #a8afc4
+}
+.keyboard div:first-child span{height:3.7cqw;font-size:2cqw}
+.keyboard [data-wide],.keyboard div:first-child span:first-child{flex-grow:1.55}
+.keyboard [data-wide="⇧"]{flex-grow:2.68}
+.keyboard [data-wide="Space"]{flex-grow:5.2}
+.keyboard .pressed{background:#ffab9b;box-shadow:0 .12cqw #d05d54;transform:translateY(.38cqw)}
+#key-tip{display:flex;gap:.7em;margin-top:1.65em;min-height:4.2em}
+#key-tip::before{content:"";background:url(mark.svg) center/contain no-repeat;flex:0 0 1.55em;height:1.4em}
+@container (max-width:400px){
+ .shortcut-list button{grid-template-columns:1fr;gap:.68em;padding:.8em}
+ .shortcut-list{margin-block:1em 1.55em}
+}
+@media(max-width:850px){
+ .learn{display:block;padding-block:52px}
+ #shortcuts{padding:0 0 46px}
+ #faq{border:none;padding:0}
+ .key-preview{container-type:inline-size}
+}
+@media(prefers-reduced-motion:reduce){details::details-content{transition:none}}
+
+@media(prefers-reduced-motion:no-preference){
+ .arrived:not(.method dl,.conversation),
+ .conversation.arrived button[data-sample],
+ .method dl.arrived div{animation:lift-in .32s var(--ease) backwards}
+ .conversation.arrived [data-sample="a"],.method dl.arrived div:nth-child(2){animation-delay:.1s}
+ .method dl.arrived div:nth-child(3){animation-delay:.2s}
+ @keyframes lift-in{from{opacity:.35;transform:translateY(12px)}}
+ .keyboard span{transition:transform .12s var(--ease),background-color .12s,box-shadow .12s}
+ #key-tip p:not([hidden]){animation:tip-in .15s ease-out}
+ @keyframes tip-in{from{opacity:.3;transform:translateY(4px)}}
+ #faq details{transition:background-color .22s ease-out}
+ .prompts button,.tool-picker button{transition:background-color .15s,color .15s,transform .15s var(--ease)}
+ .station-question,.station-reply{transition:translate .3s var(--ease)}
+ @media(hover:hover) and (pointer:fine){
+   .postcard:hover .station-question{translate:-2% -4%}
+   .postcard:hover .station-reply{translate:2% 5%}
+ }
 }

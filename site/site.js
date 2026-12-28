@@ -616,3 +616,54 @@ sample.addEventListener('pointermove', e => {
 });
 sample.addEventListener('pointerleave', () => planet.removeAttribute('style'));
 reduced.addEventListener('change', () => planet.removeAttribute('style'));
+
+// A visual guide only. Leave keyboard shortcuts to the Mac and the browser.
+const keyRows = [
+  ['esc', ...Array.from({length:12}, (_, i) => 'F' + (i + 1)), '◉'],
+  [...'`1234567890-=', '⌫'],
+  ['Tab', ...'QWERTYUIOP[]', '\\'],
+  ['⇪', ..."ASDFGHJKL;'", '↩'],
+  ['⇧', ...'ZXCVBNM,./', '⇧'],
+  ['fn', '⌃', '⌥', '⌘', 'Space', '⌘', '⌥', '←', '↕', '→']
+];
+const keyboard = $('.keyboard');
+for (const keys of keyRows) {
+  const row = document.createElement('div');
+  for (const key of keys) {
+    const cap = document.createElement('span');
+    cap.textContent = key;
+    if (['⌫','Tab','⇪','↩','⇧','⌘','Space'].includes(key)) cap.dataset.wide = key;
+    row.append(cap);
+  }
+  keyboard.append(row);
+}
+
+const shortcuts = all('[data-keys]');
+const tips = all('#key-tip p');
+function previewShortcut(button, index) {
+  select(button);
+  const keys = button.dataset.keys.split(' ');
+  for (const cap of keyboard.querySelectorAll('span')) {
+    // Show one combination, even when a modifier appears on both sides.
+    const match = keys.indexOf(cap.textContent);
+    cap.classList.toggle('pressed', match !== -1);
+    if (match !== -1) keys.splice(match, 1);
+  }
+  tips.forEach((tip, i) => tip.hidden = i !== index);
+}
+shortcuts.forEach((button, i) => button.addEventListener('click', () => previewShortcut(button, i)));
+previewShortcut(shortcuts[0], 0);
+
+// Play each entrance once. The content stays visible without JS or an observer.
+if (!reduced.matches && 'IntersectionObserver' in window) {
+  const entrances = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      entrances.unobserve(target);
+      if (!reduced.matches && !target.matches(':focus-within')) target.classList.add('arrived');
+    }
+  });
+  for (const part of all('#answer, .tour .screen, .method dl, .conversation, .orbits .sample, #tool-preview, .keyboard')) {
+    entrances.observe(part);
+  }
+}

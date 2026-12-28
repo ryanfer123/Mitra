@@ -204,3 +204,27 @@ test("the Mumbai film opens on request and stops when moving to the Hindi record
   }
   assert.ok(dialog.querySelector('track[src="mumbai.vtt"]'));
 });
+
+test("shortcut previews show the correct keys and instructions without capturing key presses", t => {
+  const {window: win} = new JSDOM(asset("index.html"), {
+    url: "https://mitra-mac.vercel.app/#shortcuts", runScripts: "outside-only", pretendToBeVisual: true
+  });
+  t.after(() => win.close());
+  win.matchMedia = () => ({matches:true, addEventListener() {}});
+  win.eval(asset("site.js"));
+  const all = selector => Array.from(win.document.querySelectorAll(selector));
+  const check = (index, keys, tip) => {
+    assert.deepEqual(all(".keyboard .pressed").map(key => key.textContent), keys);
+    assert.deepEqual(all("[data-keys][aria-pressed=true]"), [all("[data-keys]")[index]]);
+    const visible = all("#key-tip p:not([hidden])");
+    assert.equal(visible.length, 1);
+    assert.match(visible[0].textContent, tip);
+  };
+  check(0, ["⌥", "Space"], /water cycle/);
+  all("[data-keys]")[1].click();
+  check(1, ["⌃", "⌥"], /Release to send/);
+  assert.ok(win.document.dispatchEvent(new win.KeyboardEvent("keydown", {key:"Escape", cancelable:true})));
+  check(1, ["⌃", "⌥"], /interrupt/);
+  all("[data-keys]")[2].click();
+  check(2, ["esc"], /clear/);
+});
