@@ -198,3 +198,29 @@ extension NavigationIconTests {
     #expect(result == (["🔍","🔎"].contains(glyph) ? left : nil))
   }
 }
+
+extension NavigationIconTests {
+  @Test(arguments:["🔎","🔍","⚪","🗑️","🔒","🔘","📤","⚙️","❌"])
+  func darkRoundedToolbar(_ glyph:String) async throws {
+    let target = try #require(NamedControl("Open Field Lab and click Search"))
+    let bounds = CGRect(x:0,y:0,width:580,height:280)
+    let button = CGRect(x:529,y:8,width:43,height:36)
+    let canvas = NSImage(size:bounds.size)
+    canvas.lockFocus()
+    NSColor(white:0.16,alpha:1).setFill()
+    bounds.fill()
+    let border = NSBezierPath(roundedRect:CGRect(x:529,y:236,width:43,height:36),xRadius:18,yRadius:18)
+    NSColor(white:0.27,alpha:1).setFill()
+    border.fill()
+    NSColor(white:0.45,alpha:1).setStroke()
+    border.lineWidth = 0.7
+    border.stroke()
+    let attrs:[NSAttributedString.Key:Any] = [.font:NSFont.systemFont(ofSize:17)]
+    let size = (glyph as NSString).size(withAttributes:attrs)
+    (glyph as NSString).draw(at:NSPoint(x:550.5-size.width/2,y:254-size.height/2),withAttributes:attrs)
+    canvas.unlockFocus()
+    let image = try #require(canvas.cgImage(forProposedRect:nil,context:nil,hints:nil))
+    let result = try await CoworkWindowText.find(target,image:image,window:bounds,candidates:[button],icons:.shared)
+    #expect(result == (["🔎","🔍"].contains(glyph) ? button : nil))
+  }
+}

@@ -67,7 +67,17 @@ public struct NavigationIcon: Sendable {
       guard !Task.isCancelled, window.contains(rect), rect.width >= 12, rect.height >= 12 else { continue }
       let crop = CGRect(x:(rect.minX-window.minX)*sx,y:(rect.minY-window.minY)*sy,
                         width:rect.width*sx,height:rect.height*sy).integral
-      guard let region = image.cropping(to:crop), let glyph = Mask(region) else { continue }
+      guard let region = image.cropping(to:crop) else { continue }
+      // AppKit surrounds toolbar buttons with a high-contrast rounded rim.
+      // Examine only the interior for a centered search glyph. Keep the full
+      // control as the OCR conflict boundary and the Accessibility target.
+      let inset = floor(min(crop.width,crop.height) * 0.17)
+      let center = name == "Search" && crop.width <= crop.height * 1.6
+        ? image.cropping(to:crop.insetBy(dx:inset,dy:inset)) : nil
+      // Compare every candidate label against the same foreground. Mixing
+      // masks makes a dark handle disappear only for the competing labels.
+      let contrast = name == "Search" ? Mask(center ?? region,twoTone:true) : nil
+      guard let glyph = contrast ?? Mask(region) else { continue }
       var score = 0.0, other = 0.0
       for (label, reference) in references {
         let similarity = glyph.similarity(reference)
@@ -76,7 +86,7 @@ public struct NavigationIcon: Sendable {
       }
       // A dark toolbar can hide the black handle of a magnifying glass at
       // the standard threshold. Require both tones and a distinct shape.
-      if name == "Search", let contrast = Mask(region,twoTone:true) {
+      if let contrast {
         for reference in darkSearch {
           score = max(score,contrast.similarity(reference))
         }

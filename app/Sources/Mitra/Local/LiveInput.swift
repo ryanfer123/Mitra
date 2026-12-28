@@ -53,6 +53,7 @@ import MitraCore
     }
     MitraPointer.shared.didPress()
     let delay = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 5 : 60
+    var replacementSent = false
     let failure = await VisibleInput.write(text,inserting:safariPID != nil,delay:.milliseconds(delay),
       replacingNativeSearch:original, valid:{ ready() && focused() },value:value,caret:caret) { payload in
         if let pid = safariPID {
@@ -76,9 +77,19 @@ import MitraCore
           return true
         }
         let outcome = AXUIElementSetAttributeValue(field,kAXValueAttribute as CFString,payload as CFString)
+        replacementSent = !original.isEmpty && (outcome == .success || outcome == .cannotComplete)
         // A timeout can still mean the edit landed. Read it back, never replay it.
         return outcome == .success || outcome == .cannotComplete
       }
+    // Dictionary may move focus to its results after replacing a populated
+    // field. Only read the original AX object. Never focus or write again.
+    if failure == .target, replacementSent {
+      for _ in 0..<5 {
+        guard !Task.isCancelled, valid() else { break }
+        if ready(), value()?.utf16.elementsEqual(text.utf16) == true, ready() { return true }
+        try? await Task.sleep(for:.milliseconds(40))
+      }
+    }
     if let failure { onStop(failure); return false }
     return true
   }
