@@ -8,11 +8,15 @@ import Foundation
   private var mode = ""
   private(set) var serial = 0
 
-  func begin(voice: Bool) {
+  func begin(voice: Bool) { begin(mode: voice ? "voice" : "typed") }
+
+  func beginHosted() { begin(mode: "hosted") }
+
+  private func begin(mode: String) {
     serial += 1
     start = .now
     seen.removeAll()
-    mode = voice ? "voice" : "typed"
+    self.mode = mode
     mark("request")
   }
 
@@ -29,6 +33,10 @@ import Foundation
 
   func screenLookup(found: Bool, since launch: ContinuousClock.Instant) {
     record(found ? "0 screen matched" : "0 screen no_match", since: launch)
+  }
+
+  func accountsReady(since start: ContinuousClock.Instant) {
+    record("0 startup accounts_ready", since: start)
   }
 
   func helperReady(since launch: ContinuousClock.Instant) {

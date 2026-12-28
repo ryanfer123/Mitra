@@ -73,6 +73,12 @@ final class AppController {
   @ObservationIgnored private var moments: [JobView] = []
   @ObservationIgnored private var momentClock: Task<Void, Never>?
   @ObservationIgnored private let helper: HelperProcess
+  @ObservationIgnored private var helperReady = false
+  @ObservationIgnored private var accountLoad: Task<Void, Never>?
+
+  private var startingVoice: Bool {
+    settings.loadingAccounts || (!helperReady && !settings.needsSetup)
+  }
   @ObservationIgnored private let places = PlaceFinder()
   /// Typing and controlling apps, when the helper asks. ActionPolicy decides what needs a click.
   @ObservationIgnored private let actions = ActionRunner()
@@ -158,7 +164,7 @@ final class AppController {
       self?.settingsModel.pane = .accounts
       self?.dock.actions.openSettings()
     }
-    commands.startingVoice = !settings.needsSetup
+    commands.startingVoice = startingVoice
     commands.holdAvailable = hotkey.isMonitoring
     settings.onMacApprovalChanged = { [weak self] in
       guard let self, macTask.active else { return }
@@ -369,17 +375,23 @@ final class AppController {
     settingsModel.disconnectGmail = { [weak self] in _ = self?.helper.send(.googleDisconnect) }
     // The settings must be the helper's first message, or a quick question would miss the keys.
     helper.onReady = { [weak self] launch in
-      self?.timing.helperReady(since: launch)
-      self?.dock.model.local?.startingVoice = false
+      guard let self else { return }
+      timing.helperReady(since: launch)
+      helperReady = true
+      dock.model.local?.startingVoice = startingVoice
     }
     helper.onStarted = { [weak self] in
       guard let self else { return }
-      self.dock.model.local?.startingVoice = !self.settings.needsSetup
-      self.settingsChanged()
+      helperReady = false
+      dock.model.local?.startingVoice = startingVoice
+      settingsChanged()
     }
     helper.onMessage = { [weak self] in self?.received($0) }
     helper.onStopped = { [weak self] givingUp in
-      if let self { self.dock.model.local?.startingVoice = !self.settings.needsSetup }
+      if let self {
+        helperReady = false
+        dock.model.local?.startingVoice = startingVoice
+      }
       self?.actions.reset()
       self?.handle(.helperStopped)
       if givingUp { self?.show("Mitra's helper keeps stopping. It will try again in a moment, or when you press the keys.") }
@@ -387,6 +399,14 @@ final class AppController {
     // Local push-to-talk is available before account setup.
     hotkey.start()
     if helper.isRunning { settingsChanged() } else { helper.start() }
+    accountLoad = Task { [weak self, settings] in
+      let began = ContinuousClock.now
+      await settings.restoreAccounts()
+      guard let self, !Task.isCancelled else { return }
+      timing.accountsReady(since: began)
+      settingsModel.accountsRestored()
+      dock.model.local?.startingVoice = startingVoice
+    }
   }
 
   /// Only for the snapshot pictures (Snapshots.swift): show one look without a real turn.
@@ -726,6 +746,7 @@ final class AppController {
   }
 
   func shutDown() {
+    accountLoad?.cancel()
     draft.cancel()
     macTask.cancel()
     documentReader.cancel()
@@ -763,7 +784,7 @@ final class AppController {
     if action == .start {
       localReading?.cancel()
       localHold = state == .idle && dock.answering == nil &&
-        (settingsModel.cloud.useHosted || dock.model.local?.answers.screenSession == true ||
+        (settings.loadingAccounts || settingsModel.cloud.useHosted || dock.model.local?.answers.screenSession == true ||
          dock.model.local?.canListenDuringStartup == true ||
          settingsModel.neededKeys.contains(where: settingsModel.isMissing))
       // With neither local dictation nor a responsive helper, offer typing

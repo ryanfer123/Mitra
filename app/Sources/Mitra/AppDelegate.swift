@@ -119,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
           self?.welcomeWindow?.close()
           guard let model = self?.controller.settingsModel else { return }
           model.left(model.pane)
-          model.pane = model.store.needsSetup ? .accounts : .voice
+          model.pane = model.store.loadingAccounts || model.store.needsSetup ? .accounts : .voice
           self?.openSettings()
         },
         run: { [weak self] in

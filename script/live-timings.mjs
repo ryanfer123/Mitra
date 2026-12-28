@@ -9,13 +9,13 @@ const startups = [];
 const matches = [];
 let active;
 for (const line of readFileSync(file, "utf8").split("\n")) {
-  const entry = /^(\d+) (startup|screen|voice|typed) ([a-z_]+) (\d+) ms$/.exec(line);
+  const entry = /^(\d+) (startup|screen|voice|typed|hosted) ([a-z_]+) (\d+) ms$/.exec(line);
   if (!entry) continue;
   const [, id, mode, event, raw] = entry;
   const ms = Number(raw);
   if (mode === "startup") {
     if (event === "launcher_ready") active = undefined;
-    if (["launcher_ready", "helper_ready"].includes(event)) startups.push({event, ms});
+    if (["launcher_ready", "helper_ready", "accounts_ready"].includes(event)) startups.push({event, ms});
   } else if (mode === "screen") {
     if (["matched", "no_match"].includes(event)) matches.push({event, ms});
   } else if (event === "request") {
@@ -28,12 +28,19 @@ for (const line of readFileSync(file, "utf8").split("\n")) {
 const recent = turns.filter(t => t.mode === "voice").slice(-10);
 const metrics = ["queued", "transcribed", "widget_frame", "audio_received", "player_started", "reply_caption", "first_buffer_played"];
 console.log("Latest startup events in ms");
-console.table(startups.slice(-6));
+console.table(startups.slice(-9));
 if (matches.length) {
   console.log("Recent local screen lookups in ms");
   console.table(matches.slice(-5));
 }
-console.log("Last ten microphone turns in ms from release. A dash means no event was recorded.");
+const hosted = turns.filter(t => t.mode === "hosted").slice(-10);
+if (hosted.length) {
+  console.log("Hosted voice in ms from the transcribed question, including the Mac speech callback.");
+  console.table(hosted.map(({id, times}) => ({
+    id, ...Object.fromEntries(["first_sentence", "speaker_started", "answer_complete"].map(key => [key, times.get(key) ?? "–"]))
+  })));
+}
+console.log("Last ten direct microphone turns in ms from release. A dash means no event was recorded.");
 console.table(recent.map(({id, times}) => ({
   id, ...Object.fromEntries(metrics.map(key => [key, times.get(key) ?? "–"]))
 })));

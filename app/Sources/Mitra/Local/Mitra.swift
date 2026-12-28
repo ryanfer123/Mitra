@@ -80,6 +80,7 @@ final class LocalCommands: NSObject, ObservableObject {
     private let testSpeaker = AVSpeechSynthesizer()
     private var ready = false
     private var finalReceived = false
+    private var speechTail = SpeechTail()
     @Published var activeLine: String?
     @Published var busy = false
     @Published var focus = UUID()
@@ -122,6 +123,13 @@ final class LocalCommands: NSObject, ObservableObject {
             if let text {
                 voice.speak(text.enumerated().map { ("answer-\(start + $0.offset)", $0.element) })
             }
+        }
+        answers.onHostedSentence = { [weak self] text in
+            self?.voice.enqueue([("answer-0", text)])
+        }
+        cloud?.stopHosted = { [weak self] in
+            guard let self, answers.card.hosted else { return }
+            answers.close()
         }
         answers.onFollowUp = { [weak self] in
             guard let self else { return }
@@ -287,9 +295,13 @@ final class LocalCommands: NSObject, ObservableObject {
         }
         if finalReceived { submitSpeech(); return }
         let id = inputID
+        let delay = speechTail.delay(hasTranscript: !query.isEmpty)
         Task {
-            // Allow the final hardware buffer to arrive, then flush recognition.
-            try? await Task.sleep(for: .milliseconds(120))
+            // Keep the full tail if another word starts just after release.
+            try? await Task.sleep(for: delay)
+            guard inputID == id else { return }
+            let remaining = speechTail.delay(hasTranscript: !query.isEmpty) - delay
+            if remaining > .zero { try? await Task.sleep(for: remaining) }
             guard inputID == id else { return }
             voice.endInput()
             indicate(.thinking)
@@ -318,6 +330,7 @@ final class LocalCommands: NSObject, ObservableObject {
         let id = inputID
         inputMode = hold ? .held : (cowork ? .cowork : .button)
         finalReceived = false
+        speechTail = SpeechTail()
         ready = false
         prompt = "Starting microphone…"
         listening = true
@@ -355,6 +368,7 @@ final class LocalCommands: NSObject, ObservableObject {
                 }
             }, level: { value in
                 if value > 0.01 { signal = true }
+                self.speechTail.observe(level: value)
                 self.inputLevel = value
                 self.meter(value)
             }) { text, done, error in

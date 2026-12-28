@@ -2,6 +2,25 @@
 
 Run `node script/latency.mjs` from the project root with the project's local Sarvam configuration and helper dependencies installed. This uses paid recognition, generation and speech requests. No physical microphone or screenshots are used. The English samples run sequentially with fresh conversation context for each, in one helper process. Local generation of each question's audio is outside the clock. The live services vary, and synthesized inputs are regenerated. The short prompts in the script identify each row by index.
 
+## Native performance
+
+Run `./script/native-performance.sh` from the repo root on macOS. It builds MitraCore in release mode and runs local checks without launching Mitra, capturing the screen or contacting a provider. Use `--scratch-path "$PWD/build/perf/optimized"` for a separate Swift build directory.
+
+Each microbenchmark runs once to warm up and reports the median of 15 timed trials. The icon check draws a synthetic toolbar, then times locating Home among two or twenty candidate controls. This includes cropping, grayscale conversion and matching. Screen capture, Vision text recognition and initial symbol rendering are outside the timer. The helper checks measure line assembly from bytes, excluding pipe I/O, JSON decoding and audio playback.
+
+The script also runs the Mac client against simulated sign-in and gateway responses during a blocked account lookup. It checks early delivery, compatibility with older gateways, quota errors, interrupted streams and disabling hosted answers. Run `node --test cloud/server.test.mjs` for the gateway checks.
+
+The table shows the median of three runs per version on the same Apple silicon Mac with Swift 6.4.4. The runs alternated the order of the two release binaries. Other development tasks were running, so absolute times can vary.
+
+| Local operation | Before (ms) | After (ms) |
+| --- | ---: | ---: |
+| Match 2 controls | 5.049 | 0.918 |
+| Match 20 controls | 48.287 | 9.263 |
+| Assemble a 256 KiB line in 4 KiB chunks | 38.146 | 0.118 |
+| Split a batch of 512 short lines | 0.180 | 0.079 |
+
+The matcher now counts overlapping bits in 32 rows instead of building sets for each comparison. The helper reader searches only newly received bytes for line breaks. These measurements cover individual operations and cannot predict the time to complete a Cowork task or hear a reply.
+
 ## Physical microphone trials
 
 Run `node script/live-timings.mjs` to review the ten most recent microphone requests in the macOS timing log. No provider requests are made. Timing starts on release of Control + Option. A missing entry means the app did not record that event. Serial numbers restart with each process.
@@ -77,6 +96,16 @@ The following are individual typed requests from the macOS app, timed from submi
 The Tokyo trial produced four spoken days and six numbered pins for eight stops. Two uncertain locations were left as text. A subsequent change ranks exact and accent-insensitive matches first. The generated motor contained visible solids and labels, but the voice used Hindi for an English question. The direct scene prompt now specifies the target language at the end. The repeat produced spoken English and six visible labels. It was slower, with drawing instructions arriving at 645 ms but the first frame callback at 2938 ms. This test checks rendering and language, not mechanical accuracy. The water model had the correct two bonds and the recorded English output described one oxygen and two hydrogens. The user confirmed interruption and recolouring by voice on an earlier build. The timing log during that check contained typed turns only. There is no physical key-release-to-speaker measurement.
 
 ### Startup
+
+In a controlled debug launch with a 10-second delay injected into local account loading, the launcher was ready at 12.37 s before and 1.55 s after moving the lookup off the main thread. These were single observations with the helper, global shortcuts and onboarding disabled. The launcher can open while direct accounts are still loading. Use `node script/live-timings.mjs` to inspect launcher, helper and account timings separately. Each timer starts at the beginning of its own operation.
+
+### Hosted voice
+
+A local test used the gateway with simulated Supabase and Sarvam responses. The first sentence and the start of the next arrived at 120 ms, with another 900 ms before completion. Across three runs per version, the median time from the submitted text to the Mac speech synthesizer's first start callback dropped from 1,036 ms to 129 ms. Median response completion was 1,035 ms before and 1,029 ms after. Audio was silenced. These figures exclude microphone input, transcription, production network latency and speaker output. A single sentence can still take the entire generation time.
+
+The live timing script shows hosted turns separately from direct microphone turns. Hosted timing begins after transcription and records the first sentence, speech start callback and completion. When on-device transcription already has text and fresh input has stayed quiet for at least 180 ms, releasing the shortcut allows a 35 ms audio tail. Active speech or uncertain input keeps the 120 ms tail.
+
+### Earlier helper measurements
 
 In two isolated launches on this external drive, Node started the original helper in 735 and 603 ms, and the bundled helper in 104 and 109 ms. These launches excluded normal desktop configuration loading. An actual packaged launch took 67,323 ms before the helper was ready. A sample found the process blocked in a file open. After inlining the renderer grammar, two startup times were 3,171 ms and 10,919 ms, of which 3,007 ms and 10,776 ms were local configuration reads. The last launch of that build took 4,069 ms, including 3,931 ms for configuration. The original long delay cannot be attributed to one file with certainty. Report startup separately from warm requests. Cold response outliers reached 21,358 and 20,309 ms to player start when questions were submitted before ready.
 

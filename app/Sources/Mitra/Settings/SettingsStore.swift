@@ -121,6 +121,18 @@ final class SettingsStore {
   @ObservationIgnored var onChanged: () -> Void = {}
 
   private(set) var keys: ApiKeys
+  private(set) var loadingAccounts: Bool
+
+  /// A Keychain prompt can stay open indefinitely. Only direct accounts
+  /// depend on it. The launcher, local tools and Supabase remain usable.
+  func restoreAccounts(using load: @escaping @Sendable () -> ApiKeys = KeychainStore.load) async {
+    guard loadingAccounts else { return }
+    let saved = await Task.detached(priority: .userInitiated, operation: load).value
+    guard !Task.isCancelled, loadingAccounts else { return }
+    keys = saved
+    loadingAccounts = false
+    onChanged()
+  }
 
   @ObservationIgnored var onDictationChanged: () -> Void = {}
   var shortcutUnavailable = false
@@ -201,7 +213,8 @@ final class SettingsStore {
     cardToolbar = CardToolbarLayout.read(from: defaults)
     autoHideToolbar = CardToolbarLayout.shouldHide(in: defaults)
     isSample = sampleKeys != nil
-    keys = sampleKeys ?? KeychainStore.load()
+    keys = sampleKeys ?? ApiKeys()
+    loadingAccounts = sampleKeys == nil
     model = ModelChoice.with(id: defaults.string(forKey: "model") ?? "").id
     fast = defaults.bool(forKey: "fast")
     voiceId = VoiceChoice.with(id: defaults.string(forKey: "voice") ?? "").id
@@ -221,6 +234,7 @@ final class SettingsStore {
 
   /// Keeps a key in the Keychain, or takes it out with nil. Returns false if macOS refused.
   func setKey(_ key: String?, for service: KeyService) -> Bool {
+    guard !loadingAccounts else { return false }
     var new = keys
     new[service] = key
     guard new != keys else { return true }
@@ -253,5 +267,5 @@ final class SettingsStore {
   }
 
   /// True on a first run with no keys anywhere.
-  var needsSetup: Bool { keys == ApiKeys() && Self.envFile == nil }
+  var needsSetup: Bool { !loadingAccounts && keys == ApiKeys() && Self.envFile == nil }
 }

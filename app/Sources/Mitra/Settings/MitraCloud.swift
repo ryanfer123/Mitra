@@ -10,7 +10,11 @@ final class MitraCloud {
     let expires_in: Int
   }
   private struct Preferences: Codable { let model, voice: String }
-  private struct Reply: Decodable { let answer: String }
+  private struct Reply: Decodable {
+    let answer: String?  // Older gateways return one JSON object.
+    let text: String?
+    let done: Bool?
+  }
   private enum Failure: LocalizedError {
     case message(String)
     var errorDescription: String? { if case let .message(text) = self { return text }; return nil }
@@ -26,7 +30,11 @@ final class MitraCloud {
       completionHandler(nil)
     }
   }
-  private let http = URLSession(configuration: .ephemeral, delegate: DirectOnly(), delegateQueue: nil)
+  private let http: URLSession
+
+  init(configuration: URLSessionConfiguration = .ephemeral) {
+    http = URLSession(configuration: configuration, delegate: DirectOnly(), delegateQueue: nil)
+  }
   private var session: Session?
   private var expires = Date.distantPast
   private var generation = UUID()
@@ -34,13 +42,16 @@ final class MitraCloud {
   private(set) var examples: [Example] = []
   private(set) var busy = false
   private(set) var status = ""
-  var hosted = false
+  @ObservationIgnored var stopHosted: () -> Void = {}
+  var hosted = false {
+    didSet { if oldValue && !hosted { stopHosted() } }
+  }
   var signedIn: Bool { session != nil }
   var useHosted: Bool { signedIn && hosted }
   @ObservationIgnored var compose: (String) -> Void = { _ in }
 
-  private func send(_ path: String, method: String = "GET", body: [String:String]? = nil,
-                    bearer: String? = nil, gateway: Bool = false) async throws -> Data {
+  private func request(_ path: String, method: String, body: [String:String]?,
+                       bearer: String?, gateway: Bool) throws -> URLRequest {
     let origin = gateway ? Self.gateway : Self.project
     var req = URLRequest(url: URL(string: origin + path)!, timeoutInterval: gateway ? 95 : 25)
     req.httpMethod = method
@@ -54,7 +65,18 @@ final class MitraCloud {
     if path.hasPrefix("/rest/") && method == "POST" {
       req.setValue("resolution=merge-duplicates,return=minimal", forHTTPHeaderField: "Prefer")
     }
+    return req
+  }
+
+  private func send(_ path: String, method: String = "GET", body: [String:String]? = nil,
+                    bearer: String? = nil, gateway: Bool = false) async throws -> Data {
+    let req = try request(path, method: method, body: body, bearer: bearer, gateway: gateway)
     let (data, response) = try await http.data(for: req)
+    try validate(response, path: path, gateway: gateway, data: data)
+    return data
+  }
+
+  private func validate(_ response: URLResponse, path: String, gateway: Bool, data: Data = Data()) throws {
     try Task.checkCancellation()
     let code = (response as? HTTPURLResponse)?.statusCode ?? 0
     if path.hasPrefix("/auth/"), [400, 422, 429].contains(code) {
@@ -62,7 +84,7 @@ final class MitraCloud {
       throw Failure.message(EmailConfirmation.message(code: fields?["error_code"] as? String, status: code))
     }
     switch code {
-    case 200...299: return data
+    case 200...299: return
     case 401: throw Failure.message("Sign in again to continue.")
     case 403: throw Failure.message("Hosted answers require approval from the project owner.")
     case 429: throw Failure.message(gateway ? "Daily allowance reached. It resets at midnight UTC." : "Too many requests. Try again later.")
@@ -158,12 +180,38 @@ final class MitraCloud {
     examples = try SharedExample.library(data)
     return examples.isEmpty ? "No examples published yet." : ""
   }
-  func ask(_ question: String) async throws -> String {
+  func ask(_ question: String, onSentence: (String) -> Void) async throws -> String {
     guard useHosted else { throw CancellationError() }
     guard question.utf16.count <= 2000 else { throw Failure.message("Shorten your question to 2,000 characters.") }
     let id = generation
-    let data = try await send("/v1/ask", method:"POST", body:["question":question], bearer:token(), gateway:true)
-    guard id == generation && useHosted else { throw Failure.message("Hosted answers are off.") }
-    return try JSONDecoder().decode(Reply.self, from:data).answer
+    func checkSession() throws {
+      try Task.checkCancellation()
+      guard id == generation && useHosted else { throw Failure.message("Hosted answers are off.") }
+    }
+    let bearer = try await token()
+    try checkSession()
+    var req = try request("/v1/ask", method:"POST", body:["question":question], bearer:bearer, gateway:true)
+    req.setValue("application/x-ndjson", forHTTPHeaderField:"Accept")
+    // One POST reserves one allowance. Never retry a partial response.
+    let (bytes, response) = try await http.bytes(for: req)
+    defer { bytes.task.cancel() }
+    try checkSession()
+    try validate(response, path: "/v1/ask", gateway: true)
+    let streaming = response.mimeType == "application/x-ndjson"
+    let incomplete = Failure.message("The hosted reply was interrupted. Try again.")
+    var answer = ""
+    for try await line in bytes.lines {
+      try checkSession()
+      guard line.utf8.count <= 131072,
+            let part = try? JSONDecoder().decode(Reply.self, from: Data(line.utf8)) else { throw incomplete }
+      if streaming && part.done == true && !answer.isEmpty { return answer.trimmingCharacters(in: .whitespacesAndNewlines) }
+      guard let text = streaming ? part.text : part.answer,
+            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            answer.utf16.count + text.utf16.count <= 16384 else { throw incomplete }
+      answer += text
+      onSentence(text)
+      if !streaming { return answer }
+    }
+    throw incomplete
   }
 }

@@ -53,7 +53,10 @@ final class AnswerSession: ObservableObject {
     }
     @Published var card = Answer(question: "")
     @Published var generating = false
-    @Published var spokenLine: Int?
+    private let timing = TurnTiming()
+    @Published var spokenLine: Int? {
+        didSet { if spokenLine != nil { timing.mark("speaker_started") } }
+    }
     var speaking: Bool { spokenLine != nil }
     @Published var visible = false
     private(set) var screenSession = false
@@ -61,11 +64,13 @@ final class AnswerSession: ObservableObject {
     private var work: Task<Void, Never>?
     private var panel: AnswerPanel?
     var onSpeech: ([String]?, Int) -> Void = { _, _ in }
+    var onHostedSentence: (String) -> Void = { _ in }
     var onFollowUp: () -> Void = {}
     var onSettings: () -> Void = {}
     var onCloud: () -> Void = {}
 
     func listen(from start: Int = 0) {
+        timing.cancel()
         if speaking && start == 0 { onSpeech(nil, 0); return }
         let lines = card.chart == nil ? [card.summary] + card.points.map { $0.label + ". " + $0.detail }
                                       : card.text.components(separatedBy: "\n")
@@ -74,7 +79,7 @@ final class AnswerSession: ObservableObject {
 
     func close() {
         cancel()
-        if speaking { onSpeech(nil, 0) }
+        if speaking || card.hosted { onSpeech(nil, 0) }
         visible = false
         screenSession = false
         panel?.orderOut(nil)
@@ -84,6 +89,7 @@ final class AnswerSession: ObservableObject {
     }
 
     func cancel() {
+        timing.cancel()
         work?.cancel()
         work = nil
         if generating {
@@ -109,14 +115,20 @@ final class AnswerSession: ObservableObject {
         }
         if let hosted, !screenSession {
             card.hosted = true
+            if read { timing.beginHosted() }
             work = Task {
                 do {
-                    let text = try await hosted.ask(question)
+                    let text = try await hosted.ask(question) { sentence in
+                        timing.mark("first_sentence")
+                        card.summary += sentence
+                        if read { onHostedSentence(sentence) }
+                    }
                     guard !Task.isCancelled else { return }
+                    timing.mark("answer_complete")
                     card.summary = text
                     generating = false
                     work = nil
-                    if read { listen() } else { onSpeech(nil, 0) }
+                    if !read { onSpeech(nil, 0) }
                 } catch {
                     if !Task.isCancelled { fail(error.localizedDescription) }
                 }
@@ -170,6 +182,7 @@ final class AnswerSession: ObservableObject {
     }
 
     private func fail(_ message: String) {
+        timing.cancel()
         card.error = message
         generating = false
         work = nil

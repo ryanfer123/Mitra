@@ -60,8 +60,8 @@ final class KeyChecker {
   }
 
   /// Without a .env file there is no need to ask: a key that isn't in the Keychain isn't anywhere.
-  private func noteWhatIsMissing() {
-    guard SettingsStore.envFile == nil else { return }
+  func noteWhatIsMissing() {
+    guard !settings.loadingAccounts, SettingsStore.envFile == nil else { return }
     for service in KeyService.allCases where settings.keys[service] == nil { results[service] = .missing }
   }
 

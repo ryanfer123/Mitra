@@ -16,6 +16,11 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
     func speak(_ lines: [(id: String, text: String)], language: String? = nil) {
         speaker.stopSpeaking(at: .immediate)
         cues.removeAll()
+        enqueue(lines, language: language)
+    }
+
+    // Keep previously queued sentences playing while the gateway sends the rest.
+    func enqueue(_ lines: [(id: String, text: String)], language: String? = nil) {
         speaker.delegate = self
         for line in lines {
             let utterance = AVSpeechUtterance(string: line.text)

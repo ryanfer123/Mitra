@@ -88,14 +88,25 @@ final class SettingsModel {
 
   func isMissing(_ service: KeyService) -> Bool { keys.results[service] == .missing }
 
+  @ObservationIgnored private var isOpen = false
+  @ObservationIgnored private var gmailCheck: Task<Void, Never>?
+
+  func accountsRestored() {
+    if isOpen { opened() } else { keys.noteWhatIsMissing() }
+  }
+
   /// The window is about to show. Every key is checked again, which is free.
   func opened() {
+    isOpen = true
     refresh()
+    guard !store.loadingAccounts else { return }
     keys.checkAll()
     if store.needsSetup && !cloud.signedIn && [.general, .screen, .memory, .accounts].contains(pane) { startSetup() }
   }
 
   func closed() {
+    isOpen = false
+    gmailCheck?.cancel()
     voiceSearch = ""
     preview.stop()
     editing = nil
@@ -107,7 +118,12 @@ final class SettingsModel {
     permissions.refresh()
     guard !isSample else { return }
     factCount = MemoryFiles.factCount()
-    gmailConnected = KeychainStore.hasGmail
+    guard !store.loadingAccounts else { return }
+    gmailCheck?.cancel()
+    gmailCheck = Task { [weak self] in
+      let connected = await Task.detached { KeychainStore.hasGmail }.value
+      if !Task.isCancelled { self?.gmailConnected = connected }
+    }
   }
 
   /// Opens the Accounts pane at this service's box.
@@ -137,6 +153,7 @@ final class SettingsModel {
   }
 
   func signOutOfGmail() {
+    gmailCheck?.cancel()
     disconnectGmail()
     gmailConnected = false
   }

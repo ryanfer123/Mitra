@@ -88,6 +88,10 @@ struct AssistantView: View {
                 .accessibilityElement(children: .combine)
     }
 
+    private var waitingForDirectVoice: Bool {
+        model.draftNeedsHelper && model.startingVoice && model.cloud?.useHosted != true
+    }
+
     private var composer: some View {
         let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
         return VStack(spacing: 5) {
@@ -98,11 +102,11 @@ struct AssistantView: View {
                     lineWidth: focused || contrast == .increased ? 1.5 : 1
                 ).allowsHitTesting(false))
             if model.draftNeedsHelper {
-                launchNotice(model.startingVoice
-                    ? "Not sent. Your question will stay here while Sarvam connects."
-                    : "Sarvam is ready. Press Return to send your question.")
+                launchNotice(waitingForDirectVoice
+                    ? "Not sent. Your question stays here while voice settings load."
+                    : "Press Return to submit your question.")
             } else if model.startupDelayed && showTools && !active && model.cloud?.useHosted != true {
-                launchNotice("Sarvam is taking longer than usual. Lessons and Mac tools are available.")
+                launchNotice("Voice settings are still loading. Lessons and Mac tools are available.")
             }
             if showTools {
                 if choosingDuration && model.focusTimer?.session == .idle {
@@ -125,7 +129,7 @@ struct AssistantView: View {
     }
 
     private func launchNotice(_ text: String) -> some View {
-        Label(text, systemImage: model.startingVoice ? "clock" : "checkmark.circle")
+        Label(text, systemImage: model.draftNeedsHelper && !waitingForDirectVoice ? "checkmark.circle" : "clock")
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(.white.opacity(0.83))
             .fixedSize(horizontal: false, vertical: true)
@@ -175,12 +179,12 @@ struct AssistantView: View {
                     }.accessibilityLabel("Clear command").help("Clear command")
                 }
                 if hasQuery && !model.listening {
-                    let waiting = model.draftNeedsHelper && model.startingVoice
+                    let waiting = waitingForDirectVoice
                     Button(action: submit) { actionIcon("arrow.up") }
                         .disabled(waiting)
                         .opacity(waiting ? 0.5 : 1)
-                        .accessibilityLabel(waiting ? "Waiting for Sarvam" : "Ask Mitra")
-                        .help(waiting ? "Edit your question or wait for Sarvam" : "Ask Mitra (Return)")
+                        .accessibilityLabel(waiting ? "Waiting for voice settings" : "Ask Mitra")
+                        .help(waiting ? "Edit your question or wait for voice settings" : "Ask Mitra (Return)")
                 } else {
                     Button { model.dictate() } label: {
                         actionIcon(model.listening ? "stop.fill" : "mic.fill")
@@ -238,7 +242,7 @@ struct AssistantView: View {
 
     private func submit() {
         guard hasQuery, !model.busy, !model.listening,
-              !(model.draftNeedsHelper && model.startingVoice) else { return }
+              !waitingForDirectVoice else { return }
         model.run(model.query)
     }
 

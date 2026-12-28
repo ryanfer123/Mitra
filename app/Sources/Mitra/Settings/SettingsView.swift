@@ -127,6 +127,8 @@ struct SettingsView: View {
     case .voice: VoicePane(model: model)
     case .screen: ScreenPane(model: model)
     case .memory: MemoryPane(model: model)
+    case .accounts where model.store.loadingAccounts:
+      ProgressView("Waiting for Keychain…").frame(maxWidth: .infinity, maxHeight: .infinity)
     case .accounts: AccountsPane(model: model)
     case .cloud: CloudPane(model: model, cloud: model.cloud, register: model.snapshotRegistration)
     }

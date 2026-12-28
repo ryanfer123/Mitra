@@ -21,3 +21,29 @@ import Testing
   var buffer = LineBuffer()
   #expect(buffer.append(Data("\n\nx\n".utf8)) == [Data("x".utf8)])
 }
+
+@Test func slicedChunksPreserveMessageBoundariesAndZeroBasedIndexes() {
+  let input = Data("\nfirst\n\nनमस्ते\nthird line is longer than inline data\n\ntail".utf8)
+  let expected = ["first", "नमस्ते", "third line is longer than inline data", "tail"].map { Data($0.utf8) }
+  for size in 1...input.count {
+    var buffer = LineBuffer()
+    var lines: [Data] = []
+    for start in stride(from: 0, to: input.count, by: size) {
+      lines += buffer.append(input[start..<min(start + size, input.count)])
+      #expect(buffer.append(Data()).isEmpty)
+    }
+    lines += buffer.append(Data("\n".utf8))
+    #expect(lines == expected)
+    #expect(lines.allSatisfy { $0.startIndex == 0 })
+  }
+}
+
+@Test func largeMessageFollowedByCompleteAndPartialLines() {
+  var buffer = LineBuffer()
+  let payload = Data(repeating: 65, count: 512 * 1024)
+  for start in stride(from: 0, to: payload.count, by: 4096) {
+    #expect(buffer.append(payload[start..<(start + 4096)]).isEmpty)
+  }
+  #expect(buffer.append(Data("\nnext\npar".utf8)) == [payload, Data("next".utf8)])
+  #expect(buffer.append(Data("tial\n".utf8)) == [Data("partial".utf8)])
+}
