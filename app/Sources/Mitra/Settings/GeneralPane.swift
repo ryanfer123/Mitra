@@ -18,11 +18,7 @@ struct GeneralPane: View {
       Section { StatusCard(model: model) }
       Section("Responses") {
         Picker(selection: Bindable(model.store).model) {
-          ForEach([KeyService.sarvam, .openai, .anthropic], id: \.self) { service in
-            Section(service.name) {
-              ForEach(ModelChoice.all.filter { $0.service == service }) { Text($0.label).tag($0.id) }
-            }
-          }
+          ForEach(ModelChoice.all) { Text($0.label).tag($0.id) }
         } label: {
           Text("Model")
         }
@@ -32,7 +28,6 @@ struct GeneralPane: View {
         if model.nextStep != .addKey(choice.service) {
           MissingKeyNotice(model: model, service: choice.service, who: choice.label)
         }
-        speedPicker(choice)
         LabeledContent {
           Button("Change…") {
             model.left(.general)
@@ -74,20 +69,5 @@ struct GeneralPane: View {
 
   private func saveCity() { model.store.city = cleanCity(city) }
 
-  /// Preserve the user's fast preference when switching to a fixed-speed model.
-  @ViewBuilder private func speedPicker(_ choice: ModelChoice) -> some View {
-    if choice.hasFast {
-      Picker(selection: Bindable(model.store).fast) {
-        Text("Standard").tag(false)
-        Text("Fast").tag(true)
-      } label: {
-        Text("Response speed")
-        Text("Fast costs twice as much per request.")
-      }
-      .pickerStyle(.segmented)
-    } else {
-      LabeledContent("Response speed", value: "Standard")
-        .help("This model has one response speed.")
-    }
-  }
+
 }

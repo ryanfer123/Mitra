@@ -22,12 +22,12 @@ import SwiftUI
     self.settings = settings
     let names = MacPlan.apps.keys.filter { goal.range(of:"(?i)\\b"+$0+"\\b",options:.regularExpression) != nil }.sorted()
     guard !names.isEmpty else {
-      return finish("Name an app in your request. Try Calculator, Calendar, Clock, Maps, Notes, Reminders or TextEdit.")
+      return finish("Name an app in your request. Try Calculator, Calendar, Clock, Maps, Notes, Reminders, TextEdit, Weather, Stocks or Freeform.")
     }
     guard names.allSatisfy({ MacPlan.allowed(MacPlan.apps[$0]!,excluding:settings.blockedIDs) != nil }) else {
       return finish("One of those apps is hidden from Mitra.")
     }
-    guard settings.keys.sarvam?.isEmpty == false else { return finish("Connect Sarvam in Settings → Accounts to use Mac controls.") }
+    guard settings.sarvamKey?.isEmpty == false else { return finish("Connect Sarvam in Settings → Accounts to use Mac controls.") }
     guard AXIsProcessTrusted() else {
       display("Allow Mitra to control apps", detail: "Enable Mitra in Accessibility, then repeat your request.",
               button: "Open Accessibility") { [weak self] in
@@ -72,21 +72,27 @@ import SwiftUI
     }
   }
 
-  private static func resolver(_ settings:SettingsStore) -> (@MainActor ([SearchSelection.Option]) async -> Int?)? {
-    guard settings.keys.sarvam?.isEmpty == false else { return nil }
-    return { options in
-      guard !Task.isCancelled, let key = settings.keys.sarvam, !key.isEmpty,
-            var request = try? SearchSelection.request(options:options,model:settings.model) else { return nil }
-      request.setValue(key,forHTTPHeaderField:"api-subscription-key")
-      let config = URLSessionConfiguration.ephemeral
-      config.urlCache = nil
-      config.httpCookieStorage = nil
-      config.timeoutIntervalForResource = 6
-      let client = URLSession(configuration:config)
-      defer { client.invalidateAndCancel() }
-      guard let (data,response) = try? await client.data(for:request,delegate:NoMitraRedirect()),
-            (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-      return SearchSelection.selected(data,count:options.count)
+  func check(_ task:String, action:String, settings:SettingsStore, proceed:@escaping ()->Void) {
+    guard !active else { return }
+    let id = display("Checking with Sarvam…",detail:action)
+    job = Task { [weak self] in
+      guard let self, id == generation, !Task.isCancelled else { return }
+      do {
+        let start = ContinuousClock.now
+        let request = try WorkspaceSequence.singleRequest(task:task,action:action,model:settings.model)
+        let data = try await SarvamClient.send(request,using:settings)
+        guard id == generation, !Task.isCancelled else { return }
+        let verdict = WorkspaceSequence.verification(data,count:1)
+        timing.cowork(0,action:"single_" + verdict.rawValue,since:start)
+        guard verdict == .verified else {
+          return finish("Sarvam couldn’t confirm this action. Nothing ran.")
+        }
+        job = nil
+        cancel()
+        proceed()
+      } catch {
+        if id == generation && !Task.isCancelled { finish(SarvamClient.message(error)) }
+      }
     }
   }
 
@@ -122,13 +128,24 @@ import SwiftUI
     }
   }
 
+  private func resolve(_ name:String, in apps:[URL]) -> URL? {
+    if name == AppIntent.defaultBrowser {
+      // Ask Launch Services for the HTTPS handler without opening a URL.
+      guard let url = NSWorkspace.shared.urlForApplication(toOpen:URL(string:"https://example.com/")!),
+            AppSurface.browser(url) else { return nil }
+      return url
+    }
+    guard case .found(let url) = AppControl.findInstalled(name,in:apps) else { return nil }
+    return url
+  }
+
   func searchApp(_ name:String, query:String, settings:SettingsStore) {
     guard !active else { return }
     let token = display("Finding the app…")
     job = Task { [weak self] in
       let apps = await AppControl.installed()
       guard let self, generation == token, !Task.isCancelled else { return }
-      guard case .found(let url) = AppControl.findInstalled(name,in:apps),
+      guard let url = resolve(name,in:apps),
             let bundle = Bundle(url:url)?.bundleIdentifier else { return finish("Check the app name and try again.") }
       guard AppCatalog.permits(bundle,excluding:settings.blockedIDs), !isTerminal(bundleID:bundle),
             bundle != Bundle.main.bundleIdentifier else { return finish("This app is unavailable for search.") }
@@ -146,7 +163,7 @@ import SwiftUI
         let id = self.display("Opening " + title)
         self.job = Task { [weak self] in
           guard let self, generation == id, !Task.isCancelled else { return }
-          let message = await AppSurface.search(query,in:url,web:web,settings:settings,hidden:{settings.blockedIDs},resolve:Self.resolver(settings)) { status in
+          let message = await AppSurface.search(query,in:url,web:web,settings:settings,hidden:{settings.blockedIDs}) { status in
             guard self.generation == id else { return }
             self.presentation?.title = status
             self.changed()
@@ -157,7 +174,7 @@ import SwiftUI
         }
       }
       if web && settings.macApproval == .full { run() }
-      else { display(web ? "Search DuckDuckGo in " + title + "?" : "Fill the search field in " + title + "?",
+      else { display(web ? "Search with the default engine in " + title + "?" : "Fill the search field in " + title + "?",
                      detail:query,button:web ? "Search" : "Fill search",confirm:run) }
     }
   }
@@ -188,7 +205,7 @@ import SwiftUI
       var targets = [StepTarget]()
       var identifiers = Set<String>()
       for step in plan.steps {
-        guard case .found(let url) = AppControl.findInstalled(step.app,in:catalog),
+        guard let url = resolve(step.app,in:catalog),
               let bundle = Bundle(url:url)?.bundleIdentifier,
               bundle != Bundle.main.bundleIdentifier, !isTerminal(bundleID:bundle),
               AppCatalog.permits(bundle,excluding:settings.blockedIDs),
@@ -201,74 +218,38 @@ import SwiftUI
         }
         targets.append(.init(url:url,bundle:bundle,action:step.action,web:web))
       }
-      self.review(plan,targets:targets,settings:settings,reviewMode:.standard,completed:completed)
+      self.review(plan,targets:targets,settings:settings,completed:completed)
     }
   }
 
-  private enum ReviewMode { case standard, local, offline }
-  private struct LocalReview { let choose: () -> Void }
-
   private func review(_ plan:WorkspaceSequence, targets:[StepTarget], settings:SettingsStore,
-                      reviewMode:ReviewMode, completed:@escaping ([String])->Void) {
-    let check = reviewMode == .standard && settings.keys.sarvam?.isEmpty == false
+                      completed:@escaping ([String])->Void) {
     let rows = targets.map { target in
       let action: String
       switch target.action {
       case .open: action = "Open app"
       case .select(let control): action = "Select “" + control.destination + "”"
-      case .search(let text): action = (target.web ? "Search DuckDuckGo for “" : "Search for “") + text + "”"
+      case .search(let text): action = (target.web ? "Web search for “" : "Search for “") + text + "”"
       }
       return MacTaskView.StepRow(app:target.title, action:action,
                             icon:NSWorkspace.shared.icon(forFile:target.url.path))
     }
-    let title = switch reviewMode {
-    case .offline: "Sarvam is unavailable. Run without Sarvam?"
-    case .local: "Run these steps without Sarvam?"
-    case .standard: check ? "Share this request with Sarvam and run it?" : "Run these steps?"
-    }
-    // Choose local review before sending anything. A rejected remote check
-    // ends its task and cannot transition to local execution.
-    var localReview: LocalReview?
-    if check {
-      localReview = LocalReview { [weak self] in
-        self?.review(plan,targets:targets,settings:settings,reviewMode:.local,completed:completed)
-      }
-    }
-    display(title,button:check ? "Check and run" : "Run steps",rows:rows,arrangeWindows:plan.tile,
-            focusMinutes:plan.focusMinutes,localReview:localReview) { [weak self] in
+    display("Review with Sarvam",button:"Check and run",rows:rows,arrangeWindows:plan.tile,
+            focusMinutes:plan.focusMinutes) { [weak self] in
       guard let self else { return }
-      let id = self.display(check ? "Checking the steps with Sarvam…" : "Starting steps…")
+      let id = self.display("Checking the steps with Sarvam…")
       self.job = Task { [weak self] in
         guard let self, generation == id, !Task.isCancelled else { return }
         let start = ContinuousClock.now
-        if check {
-          guard let key = settings.keys.sarvam, !key.isEmpty else { return finish("Check your Sarvam account.") }
-          do {
-            var request = try plan.request(model:settings.model)
-            request.setValue(key,forHTTPHeaderField:"api-subscription-key")
-            let config = URLSessionConfiguration.ephemeral
-            config.urlCache = nil
-            config.httpCookieStorage = nil
-            config.timeoutIntervalForResource = 15
-            let client = URLSession(configuration:config)
-            defer { client.invalidateAndCancel() }
-            let (data,response) = try await client.data(for:request,delegate:NoMitraRedirect())
-            guard generation == id, !Task.isCancelled else { return }
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-            let verdict = plan.verification(data)
-            timing.cowork(0,action:"sequence_" + verdict.rawValue,since:start)
-            switch verdict {
-            case .verified: break
-            case .declined, .mismatch:
-              return finish("Sarvam didn’t confirm the plan. No steps ran. Try one app at a time.")
-            case .incomplete, .malformed:
-              return finish("Sarvam returned an incomplete answer. No steps ran. Try again.")
-            }
-          } catch {
-            guard generation == id, !Task.isCancelled else { return }
-            timing.cowork(0,action:"sequence_unavailable",since:start)
-            return review(plan,targets:targets,settings:settings,reviewMode:.offline,completed:completed)
-          }
+        do {
+          let data = try await SarvamClient.send(plan.request(model:settings.model),using:settings)
+          guard generation == id, !Task.isCancelled else { return }
+          let verdict = plan.verification(data)
+          timing.cowork(0,action:"sequence_" + verdict.rawValue,since:start)
+          guard verdict == .verified else { return finish("Sarvam didn’t confirm the plan. No steps ran.") }
+        } catch {
+          guard generation == id, !Task.isCancelled else { return }
+          return finish(SarvamClient.message(error))
         }
         @MainActor func available(_ target: StepTarget) -> Bool {
           AXIsProcessTrusted() && Bundle(url:target.url)?.bundleIdentifier == target.bundle &&
@@ -289,8 +270,7 @@ import SwiftUI
           let error: String?
           switch target.action {
           case .search(let query):
-            error = await AppSurface.search(query,in:target.url,web:target.web,settings:settings,hidden:{settings.blockedIDs},
-                                            resolve:check ? Self.resolver(settings) : nil,progress:update)
+            error = await AppSurface.search(query,in:target.url,web:target.web,settings:settings,hidden:{settings.blockedIDs},progress:update)
           case .open:
             let result = await AppControl.open(target.url,hidden:{settings.blockedIDs})
             error = result.status == .done ? nil : result.text ?? "Couldn’t open the app."
@@ -386,7 +366,7 @@ import SwiftUI
   }
 
   private func next() {
-    guard let settings, let key = settings.keys.sarvam, !key.isEmpty, AXIsProcessTrusted() else {
+    guard let settings, let key = settings.sarvamKey, !key.isEmpty, AXIsProcessTrusted() else {
       return finish("Check Sarvam and Accessibility access.")
     }
     let number = plan.completed.count + 1
@@ -406,23 +386,9 @@ import SwiftUI
     job = Task { [weak self] in
       guard let self, id == generation, !Task.isCancelled else { return }
       do {
-        var request = try plan.request(app:snapshot.app,choices:snapshot.choices,model:settings.model)
-        request.setValue("Bearer " + key,forHTTPHeaderField:"Authorization")
-        let config = URLSessionConfiguration.ephemeral
-        config.urlCache = nil
-        config.httpCookieStorage = nil
-        config.timeoutIntervalForResource = 20
-        let client = URLSession(configuration:config)
-        defer { client.invalidateAndCancel() }
-        let (data,response) = try await client.data(for:request,delegate:NoMitraRedirect())
+        let request = try plan.request(app:snapshot.app,choices:snapshot.choices,model:settings.model)
+        let data = try await SarvamClient.send(request,using:settings)
         guard id == generation, !Task.isCancelled else { return }
-        switch (response as? HTTPURLResponse)?.statusCode {
-        case 200: break
-        case 401, 403: return finish("Check your Sarvam access in Settings → Accounts.")
-        case 402: return finish("Your Sarvam account needs more credits.")
-        case 429: return finish("Sarvam is busy. Try again shortly.")
-        default: return finish("Sarvam couldn’t plan this step. Try again.")
-        }
         switch try plan.decide(response:data,app:snapshot.app,choices:snapshot.choices) {
         case .finish:
           guard plan.clockTab == nil else { return finish("Clock hasn’t switched tabs.") }
@@ -447,7 +413,7 @@ import SwiftUI
             return
           }
           let label = switch action.choice.kind {
-          case .type: "Type text"
+          case .type: action.choice.label == "Existing search" ? "Replace search" : "Type text"
           case .press: "Click button"
           case .open: "Open " + action.choice.label
           }
@@ -457,7 +423,8 @@ import SwiftUI
         }
       } catch {
         guard id == generation, !Task.isCancelled else { return }
-        if error as? MacPlan.Issue == .limit { finish("Stopped after eight steps. Check the result before continuing.") }
+        if error is SarvamClient.Failure { finish(SarvamClient.message(error)) }
+        else if error as? MacPlan.Issue == .limit { finish("Stopped after eight steps. Check the result before continuing.") }
         else { finish("Couldn’t verify the next step. Try a more specific request.") }
       }
     }
@@ -523,20 +490,13 @@ import SwiftUI
   @discardableResult
   private func display(_ title: String, detail: String? = nil, button: String? = nil, closing: Bool = false,
                        rows: [MacTaskView.StepRow] = [], arrangeWindows: Bool = false, focusMinutes: Int? = nil,
-                       localReview: LocalReview? = nil, confirm: (() -> Void)? = nil) -> UUID {
+                       confirm: (() -> Void)? = nil) -> UUID {
     timeout?.cancel()
     generation = UUID()
     let id = generation
     approval = confirm
-    let localChoice: (() -> Void)? = localReview.map { option in
-      { [weak self] in
-        guard let self, generation == id, approval != nil else { return }
-        approval = nil
-        option.choose()
-      }
-    }
     presentation = MacTaskView(title:title,detail:detail,button:button,closing:closing,
-      rows:rows,arrangeWindows:arrangeWindows,focusMinutes:focusMinutes,chooseLocal:localChoice,
+      rows:rows,arrangeWindows:arrangeWindows,focusMinutes:focusMinutes,
       stop:{ [weak self] in
         guard self?.generation == id else { return }
         self?.cancel()
@@ -574,7 +534,6 @@ struct MacTaskView: View {
   var rows: [StepRow] = []
   var arrangeWindows = false
   var focusMinutes: Int?
-  var chooseLocal: (() -> Void)?
   var progress: ProgressStep?
   var stop: () -> Void = {}
   var approve: () -> Void = {}
@@ -631,6 +590,9 @@ struct MacTaskView: View {
           ForEach(rows.indices,id:\.self) { index in
             let row = rows[index]
             HStack(alignment:.top,spacing:10) {
+              Text(String(index+1)).font(.caption.monospacedDigit().weight(.semibold))
+                .foregroundStyle(MitraMark.accent).frame(width:14,height:36)
+                .accessibilityHidden(true)
               appIcon(row)
               VStack(alignment:.leading,spacing:2) {
                 Text(verbatim:row.app).font(.system(size:13,weight:.medium))
@@ -650,11 +612,7 @@ struct MacTaskView: View {
           if let minutes = focusMinutes { Text("Start a \(minutes)-minute focus timer") }
         }.font(.system(size:14))
       }
-      if let chooseLocal {
-        Button("Review without Sarvam",action:chooseLocal)
-          .buttonStyle(.plain).foregroundStyle(MitraMark.accent)
-          .font(.system(size:14,weight:.medium))
-      }
+
     }
   }
 
@@ -668,6 +626,8 @@ struct MacTaskView: View {
       if let row = step.row { appIcon(row) }
       VStack(alignment:.leading,spacing:3) {
         heading
+        ProgressView(value:Double(step.index),total:Double(max(step.total,1)))
+          .progressViewStyle(.linear).tint(MitraMark.accent).accessibilityHidden(true)
         if let row = step.row, !title.contains(row.app) {
           Text(verbatim:row.app).font(.system(size:13)).foregroundStyle(.white.opacity(0.78))
         }

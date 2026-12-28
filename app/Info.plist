@@ -5,10 +5,9 @@
   <key>CFBundleIdentifier</key><string>app.mitra.mac</string>
   <key>CFBundleName</key><string>Mitra</string>
   <key>CFBundleExecutable</key><string>Mitra</string>
-  <key>NSSpeechRecognitionUsageDescription</key><string>Transcribe local commands on this Mac.</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.6.4</string>
-  <key>CFBundleVersion</key><string>58</string>
+  <key>CFBundleShortVersionString</key><string>0.6.5</string>
+  <key>CFBundleVersion</key><string>59</string>
   <key>CFBundleIconFile</key><string>Mitra.icns</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
@@ -21,6 +20,6 @@
   <key>NSDesktopFolderUsageDescription</key><string>Mitra tidies your Desktop only when you ask, after you say yes to its plan. It never deletes anything.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Mitra tidies or looks in Documents only when you ask. It never deletes anything.</string>
   <key>NSDownloadsFolderUsageDescription</key><string>Mitra saves a clip here when you click Download. It tidies Downloads only when you ask, after you say yes to its plan, and never deletes anything.</string>
-  <key>NSMicrophoneUsageDescription</key><string>Mitra listens when you use the microphone or hold Control and Option.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Mitra sends your recording to Sarvam for transcription when you use the microphone or talk shortcut.</string>
 </dict>
 </plist>

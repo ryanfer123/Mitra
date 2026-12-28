@@ -1,6 +1,6 @@
 # Using Mitra
 
-[Install](#try-mitra) &nbsp; [Offline lesson](#try-an-offline-lesson) &nbsp; [Cards](#interactive-cards) &nbsp; [3D models](#explore-in-3d) &nbsp; [Files and text](#work-with-files-and-text-on-your-mac) &nbsp; [Video](#demo-video)
+[Install](#try-mitra) &nbsp; [Water cycle](#try-the-water-cycle) &nbsp; [Cards](#interactive-cards) &nbsp; [3D models](#explore-in-3d) &nbsp; [Files and text](#work-with-files-and-text-on-your-mac) &nbsp; [Video](#demo-video)
 
 ## Try Mitra
 
@@ -11,8 +11,8 @@
 **Install on Apple silicon with macOS 26 or later**
 
 1. [Download the latest DMG](https://github.com/ryanfer123/Mitra/releases/latest), drag Mitra into Applications and open it. The installer includes Node.
-2. Practice **Option + Space**, then hold **Control + Option** and release. Practice leaves the microphone off. Choose an offline lesson in English or Hindi, type a question, scan a folder or capture text. To repeat the tour, open **Settings → Practice shortcuts**.
-3. For online questions, voice conversations and draft revisions, [connect Sarvam](sarvam.md#direct-sarvam-and-privacy). [Mitra Cloud](sarvam.md#mitra-cloud) also offers text answers for approved accounts.
+2. Practice **Option + Space**, then hold **Control + Option** and release. Practice leaves the microphone off. To repeat the tour, open **Settings → Practice shortcuts**.
+3. [Connect Sarvam](sarvam.md#direct-sarvam-and-privacy) before asking questions, starting lessons or running tools.
 
 <p align="center">
   <img src="images/mitra-welcome.png" width="47%" alt="Practice pressing Option and Space on the first launch">
@@ -41,13 +41,13 @@ With [direct Sarvam](sarvam.md#direct-sarvam-and-privacy), hold **Control + Opti
 2. “Show me the weather in Mumbai this week.” Open **Precipitation** and compare two hours before picking a walking time.
 3. “Translate ‘Where is the nearest station?’ into Hindi.” Listen, hide the translation, then reveal it to check the phrase.
 
-## Try an offline lesson
+## Try the water cycle
 
-**Which stage of the water cycle forms clouds?** [Try it in English](https://mitra-mac.vercel.app/?example=cycle#examples) or [open the Hindi lesson](https://mitra-mac.vercel.app/?example=cycle&lesson=hi#examples). The website and Mac app use the [same quiz](../panel/src/waterCycle.ts). The first three steps below work on the Mac without an account.
+**Which stage of the water cycle forms clouds?** [Try it in English](https://mitra-mac.vercel.app/?example=cycle#examples) or [open the Hindi lesson](https://mitra-mac.vercel.app/?example=cycle&lesson=hi#examples). The website and Mac app use the [same quiz](../panel/src/waterCycle.ts).
 
 1. Press **⌥ Space** and ask “Show the water cycle”. Select a stage or click its number on the diagram.
 2. Click **Test yourself**. Try **Evaporation**, then **Condensation**. The first answer gives a hint and the second explains why clouds form. Choose **Next question** to continue the four-question quiz.
-3. Ask “Show the water cycle in Hindi” to hear and read the same lesson in Hindi. Offline speech uses a voice installed on your Mac.
+3. Ask “Show the water cycle in Hindi” to hear and read the lesson in Hindi. Bulbul reads the explanation.
 4. With [direct Sarvam](sarvam.md#direct-sarvam-and-privacy) enabled, ask **“Translate Water vapour cools into Hindi.”** Choose **Hide translation**, say the phrase, then reveal it to check your recall.
 
 | Explore a stage | Check your understanding in Hindi |
@@ -95,7 +95,7 @@ Type “Translate Where is the nearest metro station? into Hindi” and press **
 
 ## Explore in 3D
 
-Ask “Show the Moon orbiting Earth in 3D”. Drag to rotate, scroll to zoom and choose **हिन्दी** to switch the explanation. Select a label to highlight it and use the arrow keys to move between parts. The six built-in 3D lessons cover Saturn, Earth and Moon, an electric motor, water, methane and carbon dioxide. They work offline with the voices installed on your Mac.
+Ask “Show the Moon orbiting Earth in 3D”. Drag to rotate, scroll to zoom and choose **हिन्दी** to switch the explanation. Select a label to highlight it and use the arrow keys to move between parts. The six built-in 3D lessons cover Saturn, Earth and Moon, an electric motor, water, methane and carbon dioxide. The Mac renders the scenes locally. Bulbul supplies the speech.
 
 | Electric motor | Water in Hindi | Earth and Moon |
 | :---: | :---: | :---: |
@@ -121,16 +121,16 @@ Try these questions in a direct Sarvam session. Mitra calculates the values loca
 
 | Ask Mitra | What happens | Requires |
 | --- | --- | --- |
-| “Open Calculator” or “Safari kholo” | Opens an installed app. | Local commands |
-| `Chart sales: Jan 32, Feb 48, Mar 41, Apr 67` | Plots your values in a floating chart. | Local commands |
-| “Explain my screen” | Summarizes recognized screen text on the Mac. | Screen access and Apple Intelligence |
-| “Explain rainbows in Tamil” | Answers in the requested language. | Approved hosted access or a personal Sarvam key |
+| “Open Calculator” or “Safari kholo” | Opens an installed app. | Sarvam account |
+| `Chart sales: Jan 32, Feb 48, Mar 41, Apr 67` | Plots your values in a floating chart. | Sarvam account |
+| “Explain my screen” | Review and edit recognized text before sending it to Sarvam. | Screen access and Sarvam |
+| “Explain rainbows in Tamil” | Answers in the requested language. | Personal Sarvam key |
 | “Draw a 3D water molecule” then “Make the oxygen blue” | Updates the selected atom during the conversation. | Personal Sarvam key for edits |
 | “Plan four days in Tokyo with a map and photos” | Builds day cards, pins matched stops and adds available photos. | Direct online tools |
 
 ## Work with files and text on your Mac
 
-Press **⌥ Space** to open the launcher. These tools run locally without a Sarvam account.
+Press **⌥ Space** after connecting Sarvam. Folder scans and text recognition run on your Mac.
 
 <p>
   <img src="images/folder-scan.png" width="49%" alt="Folder report with a proportional storage bar, file counts and sizes by category">
@@ -141,12 +141,12 @@ Press **⌥ Space** to open the launcher. These tools run locally without a Sarv
 | --- | --- |
 | **Scan folder** or “Scan Downloads” | See how much space each file type uses. Pick a type, sort by name or size, then click a file to reveal it in Finder. ⌘R rescans. Only visible top-level files count. Mitra skips hidden files, subfolders, aliases and symbolic links. |
 | **Capture text** | Drag over text or press **Esc** to cancel. Search with ⌘F, select a passage, copy everything or listen. The image is processed in memory on your Mac. Screen exclusions apply. |
-| **Read clipboard** | Hear copied text aloud and choose Stop to end playback. Refresh after copying something else. Mitra skips clipboard content marked as concealed. |
+| **Read clipboard** | Review copied text. To hear it, approve sharing the text with Sarvam. Mitra skips clipboard content marked as concealed. |
 | “Read copied image” | Copy a screenshot, then extract and search the words in it without sharing your display. |
 
-Choose **Done** or close the launcher to clear the result. Reopening the launcher starts with a fresh view. The tools keep file lists, images and recognized text out of chat. A spoken request can use your configured transcription provider. **Explain on Mac** uses Apple Intelligence for the first 3,600 characters of a selection or clipboard result.
+Choose **Done** or close the launcher to clear the result. Recognition is local. A spoken command goes to Sarvam for transcription, and an explanation sends the text you approve.
 
-With Apple Intelligence available, general questions can use Apple’s on-device model. **Follow up** uses excerpts from up to two previous local exchanges. **New chat** clears that context.
+**Follow up** can include excerpts from the two previous exchanges. **New chat** clears that context.
 
 ## Demo video
 

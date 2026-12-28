@@ -104,6 +104,7 @@ export const AppMessage = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("configure"),
     keys: ApiKeys,
+    searchAgent: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional(),
     model: z.string(),
     voiceId: z.string(),
     /** The Mac's region, such as "IN", so "the news" means news from there. */

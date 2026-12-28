@@ -39,17 +39,16 @@ import Testing
       #expect(VisibleInput.prefixes(invalid).isEmpty)
     }
   }
-  @Test func validatedOriginAndQuery() {
-    #expect(VisibleInput.trusted(VisibleInput.home))
-    #expect(VisibleInput.trusted(URL(string:"https://duckduckgo.com/?t=brave&origin=funnel_home_website")))
-    #expect(!VisibleInput.trusted(URL(string:"https://duckduckgo.com/?redirect=abc")))
-    for other in ["http://duckduckgo.com","https://duckduckgo.com.evil.test/","https://duckduckgo.com@other.test","https://duckduckgo.com:456","https://duckduckgo.com/settings","https://duckduckgo.com/?q=x","https://duckduckgo.com/#a"] {
-      #expect(!VisibleInput.trusted(URL(string:other)))
+  @Test func browserSearch() {
+    for query in ["Mumbai hotels","C++","मुंबई","photosynthesis"] { #expect(VisibleInput.webQuery(query)) }
+    for query in ["https://example.org","javascript:alert(1)","example.com","file:///tmp","127.0.0.1","~/Downloads","data:text/html,test","a\nb","!g rain"] {
+      #expect(!VisibleInput.webQuery(query))
     }
-    #expect(VisibleInput.trusted(URL(string:"https://duckduckgo.com/?ia=web&q=Mumbai+hotels"),result:"Mumbai hotels"))
-    #expect(VisibleInput.trusted(URL(string:"https://duckduckgo.com/?q=C%2B%2B"),result:"C++"))
-    #expect(!VisibleInput.trusted(URL(string:"https://duckduckgo.com/?q=x&q=z"),result:"x"))
-    #expect(!VisibleInput.trusted(URL(string:"https://duckduckgo.com/?q=old"),result:"new"))
+    #expect(VisibleInput.searchResult(URL(string:"https://search.brave.com/search?q=Mumbai+hotels"),query:"Mumbai hotels"))
+    #expect(VisibleInput.searchResult(URL(string:"https://www.google.com/search?q=C%2B%2B"),query:"C++"))
+    for other in ["http://search.test/?q=x","https://user@search.test/?q=x","https://search.test:456/?q=x","https://search.test/?q=x&q=z","https://search.test/?q=old"] {
+      #expect(!VisibleInput.searchResult(URL(string:other),query:"x"))
+    }
   }
 }
 
@@ -62,7 +61,31 @@ import Testing
       valid:{true},value:{field},caret:{nil},edit:{ field = $0; edits.append($0); return true })
     #expect(result == nil)
     #expect(field == "virtual")
-    #expect(edits == VisibleInput.prefixes("virtual"))
+    #expect(edits == ["virtual"])
+  }
+
+  @Test func redrawAfterReplacementNeverLeavesAPartialWord() async {
+    var field = "virtual memory"
+    var edits = 0
+    let result = await VisibleInput.write("monsoon",inserting:false,delay:.zero,replacingNativeSearch:field,
+      valid:{edits == 0},value:{field},caret:{nil},edit:{ field = $0; edits += 1; return true })
+    #expect(result == .target)
+    #expect(edits == 1)
+    #expect(field == "monsoon")
+  }
+
+  @Test func delayedReplacementIsReadBackWithoutRetryingTheEdit() async {
+    var edits = 0
+    var reads = 0
+    let result = await VisibleInput.write("मुंबई",inserting:false,delay:.zero,replacingNativeSearch:"orbit",
+      valid:{true},value:{
+        if edits == 0 { return "orbit" }
+        reads += 1
+        return reads == 1 ? "orbit" : "मुंबई"
+      },caret:{nil},edit:{ _ in edits += 1; return true })
+    #expect(result == nil)
+    #expect(edits == 1)
+    #expect(reads == 2)
   }
 
   @Test func neverEraseUnexpectedText() async {

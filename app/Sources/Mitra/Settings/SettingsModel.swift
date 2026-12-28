@@ -6,7 +6,7 @@ import MitraCore
 import Observation
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-  case general, dashboard, cowork, voice, cards, permissions, screen, memory, accounts, cloud
+  case general, dashboard, cowork, integrations, voice, cards, permissions, screen, memory, accounts, cloud
 
   // Keep the original keyboard shortcuts when adding panes to the sidebar.
   var shortcut: Character {
@@ -14,6 +14,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case .general: "1"
     case .dashboard: "9"
     case .cowork: "0"
+    case .integrations: "i"
     case .voice: "2"
     case .screen: "3"
     case .memory: "4"
@@ -31,6 +32,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case .general: "gearshape"
     case .dashboard: "menubar.rectangle"
     case .cowork: "waveform.and.mic"
+    case .integrations: "square.grid.2x2"
     case .voice: "speaker.wave.2"
     case .screen: "display"
     case .memory: "book"

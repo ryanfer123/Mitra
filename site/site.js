@@ -402,7 +402,7 @@ function restoreCowork(finished = false) {
 function playSearch(index) {
   const {field, result, query} = previewFields[index];
   cowork.dataset.step = index ? 'lookup' : 'web';
-  coworkStatus.textContent = index ? 'Searching Dictionary' : 'Searching DuckDuckGo';
+  coworkStatus.textContent = index ? 'Searching Dictionary' : 'Searching in Brave';
   let length = 0;
   function typeLetter() {
     field.classList.add('typing');

@@ -6,7 +6,7 @@ extension QuickAction {
         switch self {
         case .folder: ("Scan folder", "folder", "Compare sizes and reveal files in Finder")
         case .capture: ("Capture text", "text.viewfinder", "Drag to select text. Recognition stays on your Mac.")
-        case .clipboard: ("Read clipboard", "list.clipboard", "Read copied text aloud and review it on this Mac")
+        case .clipboard: ("Read clipboard", "list.clipboard", "Review copied text before sending it to Sarvam for speech")
         case .document: ("Read a document", "doc.viewfinder", "Choose a document for Sarvam to read")
         case .timer: ("Focus timer", "timer", "Choose a duration or manage your timer")
         case .downloads: ("Scan Downloads", "arrow.down.circle", "Compare file sizes in Downloads")

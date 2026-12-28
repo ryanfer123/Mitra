@@ -86,7 +86,7 @@ final class NotchDictation {
     task = Task { [weak self] in
       guard let self, self.sessionID == id else { return }
       do {
-        guard let key = settings.keys.sarvam, !key.isEmpty else {
+        guard let key = settings.sarvamKey, !key.isEmpty else {
           return self.problem("Connect Sarvam in Settings to dictate.")
         }
         var request = try DictationClip.request(pcm: clip, context: context)

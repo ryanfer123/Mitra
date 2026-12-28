@@ -130,3 +130,14 @@ it("answers Settings: a key that isn't there is missing, and a voice without a k
   helper.write({ type: "voice.try", id: "v1", voiceId: "ishita" });
   expect(await helper.next()).toEqual({ type: "voice.sampleEnd", id: "v1", message: "Add your Sarvam key in Settings." });
 });
+
+it("rejects typed tools and lessons with only legacy providers configured", async () => {
+  const helper = startHelper(join(folder, "does-not-exist.env"));
+  await helper.next();
+  await helper.next();
+  helper.write({ type: "configure", keys: { openai: "placeholder", fish: "placeholder" }, model:"gpt-6-luna", voiceId:"ishita" });
+  for (const text of ["Open Brave and search for Mumbai", "Show me the water cycle", "What is gravity?"]) {
+    helper.write({type:"turn.text", turnId:"t", text});
+    expect(await helper.next()).toEqual(noKey("t"));
+  }
+});

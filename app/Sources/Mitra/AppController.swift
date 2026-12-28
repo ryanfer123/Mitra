@@ -152,10 +152,8 @@ final class AppController {
       self?.handle(.escape)
       self?.readLocally(.explain, chooseWindow: true)
     }
-    commands.useCloud = { [weak self] in
-      guard let self else { return false }
-      return !self.settingsModel.neededKeys.contains(where: self.settingsModel.isMissing)
-    }
+    commands.useCloud = { [weak self] in self?.sarvamReady == true }
+    commands.sarvamSettings = settings
     commands.answers.onCloud = { [weak self] in
       self?.settingsModel.pane = .cloud
       self?.dock.actions.openSettings()
@@ -184,7 +182,7 @@ final class AppController {
       runMoments()
     }
     commands.focusTimer = focusTimer
-    commands.desktopRequest = { [weak self] in self?.desktopRequest($0) }
+    commands.desktopRequest = { [weak self] in self?.desktopRequest($0,transcript:$1) }
     commands.start(in: dock, openLauncher: openLauncher)
     dock.observeCodingApps(settings)
     focusTimer.changed = { [weak self] in
@@ -197,7 +195,7 @@ final class AppController {
     dock.updateFocus(focusTimer.session)
     draft.allowed = { [weak self] in
       guard let self else { return false }
-      return settings.dictateAtCursor && !frontAppIsHidden && settings.keys.sarvam != nil
+      return settings.dictateAtCursor && !frontAppIsHidden && settings.sarvamKey != nil
     }
     draft.changed = { [weak self] in
       guard let self else { return }
@@ -314,6 +312,7 @@ final class AppController {
     dock.actions.answerRobot = { [weak self] id, text in _ = self?.helper.send(.jobAnswer(id: id, text: text)) }
     dock.actions.reply = { [weak self] words in
       guard let self else { return }
+      guard self.sarvamReady else { self.show(SarvamClient.connect); return }
       self.onTurnStarted()
       self.helper.wakeIfStopped()
       self.walker.stop()  // as when the keys go down: the answer may carry a walkthrough on, or end it
@@ -503,19 +502,32 @@ final class AppController {
 
   /// Send the current keys, model and voice. The helper keeps the conversation.
   private func updateDictationShortcut() {
-    let enabled = settings.dictateAtCursor && settings.keys.sarvam != nil
+    let enabled = settings.dictateAtCursor && settings.sarvamKey != nil
     if !enabled { draft.cancel() }
     settings.shortcutUnavailable = dock.model.local?.enableDictationShortcut(enabled) == false
   }
 
+  @ObservationIgnored private var configuredKey:String?
   private func settingsChanged() {
+    if !settings.hasSarvam || (configuredKey != nil && configuredKey != settings.sarvamKey) {
+      appLaunch?.cancel()
+      documentReader.cancel()
+      draft.cancel()
+      dock.model.local?.answers.close()
+      if actions.hasCard { actions.escape() }
+      if configuredKey != nil { handle(.escape) }
+      macTask.cancel()
+      dock.model.local?.stop()
+    }
+    configuredKey = settings.sarvamKey
     updateDictationShortcut()
     let city = cleanCity(settings.city)
     helper.send(
       .configure(
-        keys: settings.keys, model: settings.model, voiceId: settings.voiceId,
+        keys: ApiKeys(sarvam:settings.sarvamKey), model: settings.model, voiceId: settings.voiceId,
         region: cleanRegion(Locale.current.region?.identifier), city: city.isEmpty ? nil : city,
-        learn: settings.learnsAboutMe, fast: settings.fast))
+        learn: settings.learnsAboutMe, fast: settings.fast,
+        searchAgent: settings.searchAgent.isEmpty ? nil : settings.searchAgent))
   }
 
   private func showVoiceGuide() {
@@ -534,7 +546,25 @@ final class AppController {
     macTask.start(goal, settings:settings)
   }
 
-  private func desktopRequest(_ request: DesktopRequest) {
+  private var sarvamReady: Bool {
+    settings.hasSarvam && settingsModel.keys.results[.sarvam] != .refused
+  }
+
+  private func desktopRequest(_ request: DesktopRequest, transcript:String) {
+    guard sarvamReady else { show(SarvamClient.connect); return }
+    guard !operatingMac, !dictating, training() == nil else { return }
+    appLaunch?.cancel()
+    if let action = request.reviewAction {
+      guard !actions.hasCard, walk == nil, question == nil else { show("Finish the current action first."); return }
+      dock.closeHome()
+      macTask.check(transcript,action:action,settings:settings) { [weak self] in
+        self?.performDesktopRequest(request)
+      }
+    } else { performDesktopRequest(request) }
+  }
+
+  private func performDesktopRequest(_ request:DesktopRequest) {
+    guard sarvamReady else { show(SarvamClient.connect); return }
     guard !operatingMac, !dictating, training() == nil else { return }
     appLaunch?.cancel()
     switch request {
@@ -671,10 +701,10 @@ final class AppController {
       if let request = DesktopRequest(text) {
         if case .invalidSequence = request { show(WorkspaceSequence.correction(for:text)); return }
         if case .operate = request { timing.mark("cowork_request") }
-        desktopRequest(request)
+        desktopRequest(request,transcript:text)
       }
       else if case .open(let name) = Command(text) {
-        desktopRequest(.launchApps([name]))
+        desktopRequest(.launchApps([name]),transcript:text)
       }
       else if let tool = MacTool(command: Command(text)) {
         dock.model.local?.startTool(tool)
@@ -767,7 +797,6 @@ final class AppController {
   @ObservationIgnored var training: () -> WelcomePractice? = { nil }
   private var practiceHold: WelcomePractice?
   private var permissionHold = false
-  private var localHold = false
   private func hotkeyAction(_ action: HotkeyAction) {
     guard !operatingMac, !dictating else { return }
     // Pair a release with its original destination even if the tour closes mid-hold.
@@ -783,29 +812,15 @@ final class AppController {
     }
     if action == .start {
       localReading?.cancel()
-      localHold = state == .idle && dock.answering == nil &&
-        (settings.loadingAccounts || settingsModel.cloud.useHosted || dock.model.local?.answers.screenSession == true ||
-         dock.model.local?.canListenDuringStartup == true ||
-         settingsModel.neededKeys.contains(where: settingsModel.isMissing))
+      guard sarvamReady else { permissionHold = true; show(SarvamClient.connect); return }
       // With neither local dictation nor a responsive helper, offer typing
       // instead of silently buffering microphone audio for a stalled process.
-      if !localHold, state == .idle, dock.answering == nil,
+      if state == .idle, dock.answering == nil,
          let local = dock.model.local, local.startupDelayed {
         helper.wakeIfStopped()
         local.show()
         return
       }
-    }
-    if localHold, let local = dock.model.local {
-      if action != .start { localHold = false }
-      switch action {
-      case .start:
-        settingsModel.preview.stop()
-        local.dictate(hold: true)
-      case .commit: local.releaseHold()
-      case .cancel: local.cancelHold()
-      }
-      return
     }
     if action == .start {
       permissionHold = mic.requestIfNeeded { [weak self] allowed in

@@ -47,8 +47,8 @@ if grep -qE 'MitraEnvFile|MitraNodePath' "$contents/Info.plist" ||
   echo 'Unexpected development files or paths in the app.' >&2
   exit 1
 fi
-codesign --force --sign - --identifier app.mitra.mac.node "$contents/Helpers/node"
-codesign --force --sign - "$bundle"
+codesign --force --sign "${MITRA_SIGN_IDENTITY:--}" --identifier app.mitra.mac.node "$contents/Helpers/node"
+codesign --force --sign "${MITRA_SIGN_IDENTITY:--}" "$bundle"
 codesign --verify --deep --strict "$bundle"
 if [[ -d build/release/Mitra.app ]]; then mv build/release/Mitra.app "$stage/previous.app"; fi
 mv "$bundle" build/release/

@@ -108,7 +108,7 @@
         <div class="focus-time" role="status">Cowork preview</div>
         <div class="window-pair">
           <div>
-            <h3>DuckDuckGo in Brave</h3>
+            <h3>Brave Browser</h3>
             <div class="search-preview" aria-hidden="true">monsoon in Mumbai</div>
             <div class="preview-result">
               <div class="mumbai-view"></div>
@@ -241,9 +241,9 @@ func begin() {
     <p>Hold <kbd>Control</kbd> + <kbd>Option</kbd> to talk. Release to send. Hold again to interrupt.</p>
     <a class="inline" href="https://github.com/ryanfer123/Mitra/blob/main/docs/sarvam.md">Read the voice and privacy guide</a></div>
     <dl>
-      <div><dt>On your Mac</dt><dd>Try a built-in science lesson or read copied text aloud offline. For a multi-app request, you review the steps before Cowork runs them.</dd></div>
+      <div><dt>On your Mac</dt><dd>Mitra renders lessons and recognizes window labels on your Mac. For a multi-app request, you review the steps before Cowork runs them.</dd></div>
       <div><dt>With your Sarvam key</dt><dd>Saaras turns speech into text. Sarvam 105B can plan a visual answer, Mayura translates phrases and Bulbul speaks. Provider charges may apply.</dd></div>
-      <div><dt>With a hosted account</dt><dd>Supabase handles sign-in and checks your allowance. For approved accounts, the Mac sends text to Sarvam through Render and starts reading as sentences arrive.</dd></div>
+      <div><dt>In Integrations</dt><dd>Set up Sarvam web search, connect a Voice Agent, dub a recording or prepare a brief for Indus Cowork.</dd></div>
     </dl>
   </div>
 </section>
@@ -376,12 +376,12 @@ func begin() {
     <h2>Common questions</h2>
 <details><summary>How do I practise the shortcuts?</summary><p>Open Mitra for the first time or choose Settings → Practice shortcuts. After you try both shortcuts, choose a lesson or a Mac tool. The microphone stays off during practice.</p></details>
 <details><summary>What can I ask Mitra?</summary><p>Try “Open Calculator” or “Explain rainbows in Tamil.” To change a model, draw a water molecule, circle the oxygen with the pencil and say “Make this blue.”</p></details>
-<details><summary>Can I use it offline?</summary><p>Yes. Explore built-in 3D lessons and a water cycle quiz, scan a folder, or read copied text aloud. With Apple Intelligence enabled, you can also ask questions on your Mac.</p></details>
+<details><summary>Can I use it offline?</summary><p>Try the browser examples without an account. The Mac app requires a configured Sarvam key, and speech, model responses and Cowork checks need an internet connection.</p></details>
 <details><summary>What does Sarvam power?</summary><p>Saaras transcribes speech, Mayura translates short phrases and Bulbul reads replies. Sarvam 105B can explain a topic, suggest what to draw and check a Cowork sequence against your request. Prism helps choose a diagram or comparison. <a class="inline" href="https://github.com/ryanfer123/Mitra#what-sarvam-does">See how Mitra uses Sarvam</a></p></details>
 <details><summary>Can I customize the dashboard?</summary><p>In Settings → Dashboard, drag the preview to position Mitra and choose three shortcuts. The fourth button, Cowork, lets you speak a task.</p></details>
 <details><summary>Can Mitra control my Mac?</summary><p>With Accessibility access, Mitra can <a class="inline" href="?example=cowork#examples">type in supported search fields</a>, select standard menu commands and <a class="inline" href="?example=workspace#examples">arrange compatible windows</a>. Review a sequence before it runs. Set approvals in Settings → Cowork. <a class="inline" href="https://github.com/ryanfer123/Mitra#mac-controls">See supported controls</a></p></details>
 <details><summary>How do I close an app?</summary><p>Say “Close Calculator” and confirm the app name. Mitra checks that the app quits. If a save prompt appears, you decide what to keep.</p></details>
-<details><summary>Do I need a cloud account?</summary><p>No. For voice conversations and visual edits, choose Sarvam 105B Conversations under Settings → General → Model. Add your key in Accounts. Sarvam usage may incur charges. Hosted text answers require approval.</p></details>
+<details><summary>Do I need a Sarvam account?</summary><p>Yes. Add your own Sarvam API key in Settings → Accounts. Usage may incur charges. Voice Agents also requires a deployment in your workspace.</p></details>
 <details><summary>Can Mitra see my screen?</summary><p>Cowork uses Accessibility to find controls. Mitra can also recognize text and common icons in the approved window if you enable it and allow Screen Recording. This lookup sends no images or recognized text to Sarvam. Capture Text is separate. If you include captured text in an online question, your provider receives it.</p></details>
 
   </div>
@@ -396,11 +396,11 @@ func begin() {
 <dialog id="access" aria-labelledby="download-title">
 <form method="dialog"><button class="close" aria-label="Close">×</button></form>
 <h2 id="download-title">Mitra for Mac</h2>
-<p>Version 0.6.4 for Apple silicon Macs with macOS 26 or later.</p>
-<p>Drag Mitra into Applications and open it. Practise the shortcuts, then choose a lesson or a Mac tool. To use Sarvam voice and visuals, add your own key in Settings → Accounts. Hosted text answers require approval.</p>
+<p>Version 0.6.5 for Apple silicon Macs with macOS 26 or later.</p>
+<p>Drag Mitra into Applications and open it. Connect your Sarvam key in Settings → Accounts. This build is ad hoc signed and lacks Apple notarization.</p>
 <p class="note">This build is ad hoc signed. Apple hasn’t notarized it, so macOS may block it.</p>
-<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.6.4/Mitra-0.6.4-macOS-arm64.dmg">Download DMG</a>
-<p class="note resources"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.6.4">Release notes and checksum</a><a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
+<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.6.5/Mitra-0.6.5-macOS-arm64.dmg">Download DMG</a>
+<p class="note resources"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.6.5">Release notes and checksum</a><a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
 </dialog>
 <dialog id="film" aria-labelledby="film-title">
   <div class="film-head"><h2 id="film-title">Two days in Mumbai</h2><form method="dialog"><button class="close" aria-label="Close film">×</button></form></div>

@@ -74,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     hint.isEnabled = false
     menu.addItem(hint)
     menu.addItem(withTitle: "Practice shortcuts…", action: #selector(showWelcome), keyEquivalent: "").target = self
-    menu.addItem(withTitle: "Test microphone with spoken sample", action: #selector(testMic), keyEquivalent: "").target = self
+    menu.addItem(withTitle: "Test Sarvam dictation", action: #selector(testMic), keyEquivalent: "").target = self
     menu.addItem(.separator())
     menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
     menu.addItem(withTitle: "Quit Mitra", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")

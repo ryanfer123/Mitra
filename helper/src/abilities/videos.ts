@@ -1,7 +1,7 @@
 /**
  * The abilities to find YouTube videos and to play one.
  *
- * Where it fits: two of the abilities in index.ts. search/brave.ts finds the videos, and the Mac app
+ * Where it fits: two of the abilities in index.ts. the configured search service finds the videos, and the Mac app
  * plays them in its own window. Here we only tell the app which one.
  *
  *   "play a video about knots"  ──▶ find_videos ──▶ numbers 4, 5, 6 ──▶ play_video(4) ──▶ video.play

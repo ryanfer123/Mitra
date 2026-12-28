@@ -90,17 +90,43 @@ public struct NamedControl: Equatable, Sendable {
 
   /// A tooltip is useful for an icon-only tab. Accept only a complete
   /// navigation phrase, never a substring of a different action.
-  public func evidence(title:String, description:String, linkedLabel:String, help:String) -> Evidence {
+  public func evidence(title:String, description:String, linkedLabel:String, help:String,
+                       identifier:String = "", actionDescription:String = "") -> Evidence {
     let names = [title,description,linkedLabel].filter { !$0.isEmpty }
-    if !names.isEmpty {
-      guard names.allSatisfy({ matches(title:$0,description:nil) }) else { return .conflict }
-      return .named
-    }
-    if help.isEmpty { return .unnamed }
-    let phrase = help.lowercased().trimmingCharacters(in:.whitespacesAndNewlines)
     let expected = label.lowercased()
-    return [expected,"show " + expected,"go to " + expected,"switch to " + expected,
-            "show the " + expected + " tab"].contains(phrase) ? .named : .conflict
+    let phrases = [expected,"show " + expected,"go to " + expected,"switch to " + expected,
+                   "show the " + expected + " tab","open " + expected,"show " + expected + " field",
+                   "show " + expected + " bar","show the " + expected + " field"]
+    func normalized(_ value:String) -> String {
+      value.lowercased().trimmingCharacters(in:.whitespacesAndNewlines)
+        .replacingOccurrences(of:#"\s*\(?(?:⌘|cmd\+|command\+)f\)?$"#,with:"",options:.regularExpression)
+    }
+    let searchHints = ["find","find…","find...","show find bar","open search field","open search bar","focus search field"]
+    let hints = [help,actionDescription].map(normalized).filter { !["","press","click","select","press button"].contains($0) }
+    guard hints.allSatisfy({ phrases.contains($0) || (expected == "search" && searchHints.contains($0)) }) else { return .conflict }
+    if names.allSatisfy({ matches(title:$0,description:nil) }) && !names.isEmpty { return .named }
+    // Only a corroborating functional hint can disambiguate artwork.
+    // An arbitrary identifier, a destructive hint, or a bare glyph is never a command.
+    let symbol = NavigationVocabulary.symbols[label] ?? []
+    let glyphs = symbol + (label == "Search" ? ["magnifyingglass.circle","magnifyingglass.circle.fill","🔍","🔎","magnifying glass"] : [])
+    if !names.isEmpty {
+      guard !customTab, !hints.isEmpty, names.allSatisfy({ glyphs.contains($0.lowercased()) ||
+        matches(title:$0,description:nil) }) else { return .conflict }
+    }
+    if !hints.isEmpty { return .named }
+    if !identifier.isEmpty && !MacPlan.safe(identifier) { return .conflict }
+    return .unnamed
+  }
+
+  /// Some native toolbar items are published as plain buttons with no
+  /// name, help or subrole. Only direct search candidates can be evaluated
+  /// visually, never arbitrary action buttons or items with unrelated IDs.
+  public func visualSearchCandidate(role:String, subrole:String, identifier:String,
+                                    direct:Bool, inTabs:Bool) -> Bool {
+    guard direct, !inTabs, role == "AXButton", label == "Search", !tabOnly,
+          ["","AXToolbarButton","AXUnknown"].contains(subrole) else { return false }
+    return ["","search","find","searchbutton","searchfield","showsearch","findbutton"]
+      .contains(identifier.lowercased())
   }
 
   public func permits(role: String, subrole: String?, inToolbar: Bool, inTabs: Bool,

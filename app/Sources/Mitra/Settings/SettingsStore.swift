@@ -19,12 +19,6 @@ struct ModelChoice: Identifiable {
     ModelChoice(id: "sarvam-105b-conversations", label: "Sarvam 105B Conversations", service: .sarvam, hasFast: false),
     ModelChoice(id: "sarvam-105b", label: "Sarvam 105B", service: .sarvam, hasFast: false),
     ModelChoice(id: "gemma4", label: "Gemma 4 31B", service: .sarvam, hasFast: false),
-    ModelChoice(id: "gpt-6-luna", label: "GPT-6 Luna", service: .openai),
-    ModelChoice(id: "gpt-6.2-sol", label: "GPT-6.2 Sol", service: .openai),
-    ModelChoice(id: "gpt-6.3-astra", label: "GPT-6.3 Astra", service: .openai),
-    ModelChoice(id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", service: .anthropic, hasFast: false),
-    ModelChoice(id: "claude-opus-5-5", label: "Claude Opus 5.5", service: .anthropic),
-    ModelChoice(id: "claude-fable-5-2", label: "Claude Fable 5.2", service: .anthropic),
   ]
 
   /// The helper answers with the default model for an ID it doesn't know, so Settings shows that too.
@@ -85,10 +79,6 @@ struct VoiceChoice: Identifiable {
     VoiceChoice(id: "amelia_en_conversational", name: "Amelia", group: .others),
     VoiceChoice(id: "sophia_en_conversational", name: "Sophia", group: .others),
     VoiceChoice(id: "dev_en_conversational", name: "Dev", group: .others),
-    // American English, but it starts speaking later and needs a Fish Audio key.
-    VoiceChoice(
-      id: "536d3a5e000945adb7038665781a4aca", name: "Ethan", group: .others,
-      note: "American English, from Fish Audio. Starts a little later.", service: .fish),
   ] + (narrationModel == nil ? [] : [
     VoiceChoice(id: "narration", name: "Mitra", style: "Expressive", group: .narration,
                 note: "Requires access to Sarvam’s latest TTS model.")
@@ -123,12 +113,23 @@ final class SettingsStore {
   private(set) var keys: ApiKeys
   private(set) var loadingAccounts: Bool
 
-  /// A Keychain prompt can stay open indefinitely. Only direct accounts
-  /// depend on it. The launcher, local tools and Supabase remain usable.
+  // A development key stays in memory and is never written to preferences
+  // or saved along with unrelated Keychain changes.
+  private var developmentKey: String?
+  var sarvamKey:String? { keys.sarvam.flatMap(cleanKey) ?? developmentKey }
+  var searchAgent:String = "" {
+    didSet { if !isSample { save(searchAgent,as:"MitraSearchAgent",if:searchAgent != oldValue) } }
+  }
+  var hasSarvam:Bool { !loadingAccounts && sarvamKey != nil }
   func restoreAccounts(using load: @escaping @Sendable () -> ApiKeys = KeychainStore.load) async {
     guard loadingAccounts else { return }
-    let saved = await Task.detached(priority: .userInitiated, operation: load).value
+    let path = Self.envFile
+    let (saved, fallback) = await Task.detached(priority:.userInitiated) {
+      let fallback = path.flatMap { try? String(contentsOfFile:$0,encoding:.utf8) }.flatMap(sarvamValue)
+      return (load(),fallback)
+    }.value
     guard !Task.isCancelled, loadingAccounts else { return }
+    developmentKey = fallback
     keys = saved
     loadingAccounts = false
     onChanged()
@@ -206,6 +207,7 @@ final class SettingsStore {
   /// sampleKeys: only for the snapshot pictures (Snapshots.swift), with preferences of their own.
   init(defaults: UserDefaults = .standard, sampleKeys: ApiKeys? = nil) {
     self.defaults = defaults
+    searchAgent = defaults.string(forKey:"MitraSearchAgent").flatMap { SarvamWorkspace.valid($0) ? $0 : nil } ?? ""
     dictateAtCursor = defaults.bool(forKey: "MitraDictateAtCursor")
     coworkWindowRecognition = sampleKeys == nil && defaults.bool(forKey:"MitraCoworkWindowRecognition")
     macApproval = sampleKeys == nil ? MacApproval(saved:defaults.string(forKey:"MitraMacApproval")) : .ask
@@ -240,6 +242,7 @@ final class SettingsStore {
     guard new != keys else { return true }
     guard isSample || KeychainStore.save(new) else { return false }
     keys = new
+    if service == .sarvam { searchAgent = "" }
     onChanged()
     return true
   }
@@ -267,5 +270,5 @@ final class SettingsStore {
   }
 
   /// True on a first run with no keys anywhere.
-  var needsSetup: Bool { !loadingAccounts && keys == ApiKeys() && Self.envFile == nil }
+  var needsSetup: Bool { !loadingAccounts && !hasSarvam }
 }

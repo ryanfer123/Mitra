@@ -11,6 +11,9 @@ const home = mkdtempSync(join(tmpdir(), "mitra-workspace-"));
 const app = resolve(process.argv[2], "Contents");
 const prompts = [
   "Open Brave and search for monsoon in Mumbai, then open Dictionary and search for monsoon, then put them side by side.",
+  "Search the web for Mumbai monsoon rainfall",
+  "Open Sample Reader and select the Reading Queue tab",
+  "Open Field Lab and search for rainfall",
   "Close Calculator",
   "Quit PDFgear",
   "Open hotels for me on Brave",
@@ -42,7 +45,13 @@ const prompts = [
 ];
 
 async function check(restart) {
-  const child = spawn(join(app, "Helpers/node"), [join(app, "Resources/helper/src/main.mjs")], {
+  // Exercise routing without a real credential. Any attempt to reach an
+  // online model during this test is a failure, even if the caller retries.
+  const offline = "data:text/javascript," + encodeURIComponent(`
+    globalThis.fetch = () => process.exit(91);
+    globalThis.WebSocket = class { constructor() { process.exit(92); } };
+  `);
+  const child = spawn(join(app, "Helpers/node"), ["--import", offline, join(app, "Resources/helper/src/main.mjs")], {
     cwd: home,
     env: {
       HOME: home, PATH: "/usr/bin:/bin", MITRA_HISTORY_DIR: join(home, "history"),
@@ -53,13 +62,14 @@ async function check(restart) {
   child.stderr.resume();
   const send = message => child.stdin.write(JSON.stringify(message) + "\n");
   const timeout = setTimeout(() => child.kill(), 20000);
-  let n = 0, initialized = false, routed = false;
+  let n = 0, initialized = false, routed = false, checkedMissingKey = false;
+  const configure = keys => send({ type: "configure", keys, model: "sarvam-105b-conversations", voiceId: "", region: "IN", learn: false });
   const ask = () => send({ type: "turn.text", turnId: String(n), text: prompts[n] });
   try {
     for await (const line of createInterface({ input: child.stdout })) {
       const msg = JSON.parse(line);
       if (msg.type === "ready") {
-        send({ type: "configure", keys: {}, model: "sarvam-105b-conversations", voiceId: "", region: "IN", learn: false });
+        configure({});
         if (!restart) {
           for (const [i, summary] of prompts.slice(0, 4).entries()) {
             send({ type: "history.local", turnId: "w" + i, id: "pair", summary, text: "Fixture " + i });
@@ -71,9 +81,18 @@ async function check(restart) {
         assert.deepEqual(msg.entries.map(v => v.question), prompts.slice(0, 4).reverse());
         initialized = true;
         if (restart) break;
+        send({ type: "turn.text", turnId: "missing", text: prompts[0] });
+      }
+      if (msg.type === "turn.failed" && msg.turnId === "missing") {
+        assert.equal(msg.message, "Add your Sarvam key in Settings.");
+        assert.equal(checkedMissingKey, false);
+        checkedMissingKey = true;
+        configure({ sarvam: "offline-routing-fixture" });
         ask();
+        continue;
       }
       if (msg.type === "turn.localTool") {
+        assert.ok(checkedMissingKey);
         assert.equal(msg.turnId, String(n));
         assert.equal(msg.text, prompts[n]);
         assert.equal(routed, false);
@@ -99,7 +118,7 @@ async function check(restart) {
 try {
   await check(false);
   await check(true);
-  console.log("Verified packaged command routing and history grouping across restarts.");
+  console.log("Verified missing-key rejection,", prompts.length, "packaged commands and history grouping across restarts.");
 } finally {
   rmSync(home, { recursive: true, force: true });
 }

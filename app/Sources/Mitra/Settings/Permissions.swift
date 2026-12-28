@@ -4,6 +4,7 @@ import AVFoundation
 import AppKit
 import ApplicationServices
 import Observation
+import MitraCore
 
 @MainActor @Observable
 final class Permissions {
@@ -25,11 +26,9 @@ final class Permissions {
     if microphone != mic { microphone = mic }
     let trusted = AXIsProcessTrusted()
     if accessibility != trusted { accessibility = trusted }
-    let preflight = ScreenCapturer.isAllowed
-    if screenRecording != preflight {
-      screenRecording = preflight
-      screenCheck = nil
-    }
+    let access = ScreenCapturer.access
+    if screenRecording != access.passive { screenRecording = access.passive }
+    if screenCheck != access.check { screenCheck = access.check }
   }
 
   /// A successful manual check is not a grant for passive screen sharing.
@@ -37,14 +36,12 @@ final class Permissions {
     guard !isSample, !checkingScreen else { return }
     checkingScreen = true
     defer { checkingScreen = false }
-    let access = await ScreenCapturer.checkAccess()
-    guard !Task.isCancelled else { return }
-    screenRecording = ScreenCapturer.isAllowed
-    screenCheck = access
+    _ = await ScreenCapturer.checkAccess()
+    if !Task.isCancelled { refresh() }
   }
 
-  func clearScreenCheck() {
-    screenCheck = nil
+  var localScreenAllowed:Bool {
+    screenCheck == .allowed || screenRecording
   }
 
   /// macOS asks about the microphone once. After a no, only System Settings can change it.

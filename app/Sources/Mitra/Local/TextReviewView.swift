@@ -47,7 +47,7 @@ struct TextReviewView: View {
             .clipShape(RoundedRectangle(cornerRadius: 10))
 
             if review.shortened {
-                Text("Explain on Mac uses the first \(ReviewedText.explanationLimit.formatted()) characters.")
+                Text("Explain with Sarvam uses the first \(ReviewedText.explanationLimit.formatted()) characters.")
                     .font(.system(size: 12)).foregroundStyle(.white.opacity(0.78))
                     .frame(height: 15)
             }
@@ -131,8 +131,8 @@ struct TextReviewView: View {
                 copied = pasteboard.setString(text, forType: .string)
             }
             .help("Copy the full plain text, including line breaks")
-            Button("Explain on Mac", systemImage: "desktopcomputer") { explain(review.explanation) }
-                .help("Explain locally with Apple Intelligence")
+            Button("Explain with Sarvam", systemImage: "desktopcomputer") { explain(review.explanation) }
+                .help("Review the text before sending to Sarvam")
             Spacer(minLength: 0)
             Button("Done", action: dismiss).foregroundStyle(MitraMark.accent)
         }

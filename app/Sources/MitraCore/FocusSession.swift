@@ -8,6 +8,24 @@ public enum DesktopRequest: Equatable, Sendable {
   case quitApp(String), searchApp(String,String)
   case editPair(PairEdit), workSession([String], Int)
 
+  public var reviewAction: String? {
+    switch self {
+    case .searchApp(let app,let query): "Search in \(app) for “\(query)”"
+    case .selectControl(let target):
+      target.tabOnly ? "Select the \(target.destination) tab in \(target.app)" : "Select \(target.destination) in \(target.app)"
+    case .quitApp(let app): "Quit \(app)"
+    case .navigate(let app,let menu): "Open \(app) and select \(menu.rawValue)"
+    case .launchApps(let names): "Open " + names.joined(separator:" and ")
+    case .tile(let names): "Open " + names.joined(separator:" and ") + " side by side"
+    case .workSession(let names,let minutes): "Open " + names.joined(separator:" and ") + " side by side and focus for \(minutes) minutes"
+    case .editPair(.swap): "Swap the two windows"
+    case .editPair(.tile): "Arrange both windows side by side"
+    case .editPair(.replace(let side,let app)): "Replace the \(side) window with \(app)"
+    case .focus(let minutes): "Focus for \(minutes) minutes"
+    case .document, .operate, .sequence, .invalidSequence, .stop, .pause, .resume: nil
+    }
+  }
+
   public init?(_ text: String) {
     let raw = Cowork.task(text)
     guard raw.count <= 500 else { return nil }
@@ -58,7 +76,7 @@ public enum DesktopRequest: Equatable, Sendable {
     case "resume focus", "resume focus timer": self = .resume
     case "end focus", "stop focus", "cancel focus", "stop focus timer", "cancel focus timer": self = .stop
     case "start focus", "start a focus", "start a focus timer", "start focus timer": self = .focus(25)
-    case "read a document", "read a pdf", "scan a document": self = .document
+    case "read a document", "read a pdf", "scan a document", "scan documents", "scan document", "scan a pdf", "read documents": self = .document
     default:
       guard let match = words.wholeMatch(of: /(?:focus (?:for )?|start (?:a )?focus timer for |start (?:a )?)([0-9]{1,3}) (?:minutes?|mins?)( focus (?:timer|session))?/),
         let minutes = Int(match.1), (1...180).contains(minutes),

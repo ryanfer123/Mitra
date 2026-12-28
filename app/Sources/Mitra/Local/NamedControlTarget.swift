@@ -51,11 +51,10 @@ import MitraCore
                            unlabeled:{ candidates.append($0) },diagnose:{ reason = $0 })
         if found == nil, !candidates.isEmpty, !checkedWindow, settings.coworkWindowRecognition,
            ["missing","no_toolbar"].contains(reason), ContinuousClock.now >= started + .milliseconds(600) {
-          guard ScreenCapturer.isAllowed else {
-            return "Check Screen Recording access for this copy of Mitra in Settings."
-          }
           checkedWindow = true
-          visual = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,settings:settings,valid:ready)
+          var denied = false
+          visual = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,settings:settings,onDenial:{ denied = true },valid:ready)
+          if visual == nil && denied { return "To read this window, choose Settings → Screen → Check Access in Mitra." }
           guard let visual else { return "Couldn’t verify “\(request.destination)”. Try again." }
           found = locate(request,window:window,pid:app.processIdentifier,visual:visual)
         }
@@ -93,12 +92,15 @@ import MitraCore
       try? await Task.sleep(for:.milliseconds(120))
     }
     TurnTiming().cowork(0, action:"control_" + reason, since:started)
+    if reason == "missing" || reason == "no_toolbar" {
+      return "Can’t see “\(request.destination)”. Widen the window or show the toolbar and try again."
+    }
     return "Couldn’t identify a single “\(request.destination)” control."
   }
 
   /// Expand the app's own collapsed Search toolbar item once. The caller
-  /// must still discover an empty, editable AXSearchField in this window.
-  enum Expansion { case absent, attempted, stopped }
+  /// must still discover one visible, editable AXSearchField in this window.
+  enum Expansion { case absent, attempted, stopped, needsScreen, needsRecognition }
   static func expandSearch(in window:AXUIElement, app:NSRunningApplication,
                            settings:SettingsStore, allowLookup:Bool, valid:()->Bool) async -> Expansion {
     guard let name = app.localizedName, let id = app.bundleIdentifier, NamedControl.permits(bundleID:id),
@@ -108,8 +110,12 @@ import MitraCore
     var visual: CGRect?
     var found = locate(request,window:window,pid:app.processIdentifier,
                        unlabeled:{ candidates.append($0) },diagnose:{ reason = $0 })
-    if found == nil, !candidates.isEmpty, allowLookup, settings.coworkWindowRecognition, ["missing","no_toolbar"].contains(reason) {
-      visual = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,settings:settings,valid:valid)
+    if found == nil, !candidates.isEmpty, allowLookup, ["missing","no_toolbar"].contains(reason) {
+      guard settings.coworkWindowRecognition else { return .needsRecognition }
+      var denied = false
+      visual = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,
+                                              settings:settings,onDenial:{ denied = true },valid:valid)
+      if denied { return .needsScreen }
       if let visual { found = locate(request,window:window,pid:app.processIdentifier,visual:visual) }
     }
     guard let target = found,
@@ -207,20 +213,21 @@ import MitraCore
               MacControls.attr(item,"AXProtectedContent") as? Bool != true,
               let subrole = text(item,"AXSubrole"), let title = text(item,"AXTitle"),
               let description = text(item,"AXDescription") else { continue }
-        if !title.isEmpty || !description.isEmpty {
-          guard request.matches(title:title,description:description) else { continue }
+        guard let linked = linkedLabel(item,pid:pid), let help = text(item,"AXHelp") else { continue }
+        var action:CFString?
+        if [title,description].allSatisfy({ $0.isEmpty || !request.matches(title:$0,description:nil) }) {
+          _ = AXUIElementCopyActionDescription(item,kAXPressAction as CFString,&action)
         }
-        guard let linked = linkedLabel(item,pid:pid) else { continue }
-        var help = ""
-        if title.isEmpty && description.isEmpty && linked.isEmpty {
-          guard let tooltip = text(item,"AXHelp") else { continue }
-          help = tooltip
-        }
-        let evidence = request.evidence(title:title,description:description,linkedLabel:linked,help:help)
+        guard let identifier = text(item,"AXIdentifier") else { continue }
+        let evidence = request.evidence(title:title,description:description,linkedLabel:linked,help:help,
+          identifier:identifier,actionDescription:action as String? ?? "")
         guard evidence != .conflict else { continue }
         let selected = role == "AXButton" && subrole != "AXTabButton" ? nil : selection(item)
         let strict = request.side != nil || request.customTab || (title.isEmpty && description.isEmpty)
-        if strict && role == "AXButton" && !["AXSearchButton","AXTabButton"].contains(subrole) { continue }
+        let searchHint = evidence == .named && request.label == "Search" && !request.tabOnly && bar && toolbarDepth > 0
+        let visualSearch = evidence == .unnamed && request.visualSearchCandidate(
+          role:role,subrole:subrole,identifier:identifier,direct:bar && toolbarDepth > 0,inTabs:tabs)
+        if strict && role == "AXButton" && !searchHint && !visualSearch && !["AXSearchButton","AXTabButton"].contains(subrole) { continue }
         let enabled = MacControls.attr(item,"AXEnabled") as? Bool
         guard enabled != false, !strict || enabled == true else { diagnose("disabled"); continue }
         let standard = request.permits(role:role,subrole:subrole,inToolbar:bar,inTabs:tabs)
@@ -234,7 +241,7 @@ import MitraCore
         if evidence == .unnamed {
           guard let rect = MacControls.frame(item),
                 CoworkWindowText.identifies(visual ?? rect,control:rect,window:bounds,
-                  title:title,description:description,role:role,subrole:subrole) else { continue }
+                  title:title,description:description,role:role,subrole:subrole,toolbarSearch:visualSearch) else { continue }
           guard visual != nil else { unlabeled(rect); continue }
         } else if visual != nil {
           // A newly named candidate invalidates the visual snapshot.

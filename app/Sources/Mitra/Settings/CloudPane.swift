@@ -59,11 +59,6 @@ struct CloudPane: View {
       }
       if cloud.signedIn {
         Section {
-          Toggle("Use hosted Sarvam for questions", isOn:$cloud.hosted)
-        } footer: {
-          Text("Approved accounts only. Sends your question to Render and Sarvam.")
-        }
-        Section {
           HStack {
             Button("Save to cloud") { cloud.perform { try await cloud.save(model.store) } }
             Button("Restore on this Mac") { cloud.perform { try await cloud.restore(model.store) } }

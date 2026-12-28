@@ -23,7 +23,7 @@ struct ScreenPane: View {
     case .allowed: "Mitra checked access without taking a screenshot."
     case .denied: "If Mitra is already enabled in Screen & System Audio Recording, remove the old entry and add this copy again."
     case .unavailable: "Try again or type “Explain a window” in Mitra."
-    case nil: "This check doesn’t capture your screen."
+    case nil: model.permissions.screenRecording ? "This check doesn’t capture your screen." : "Check Access can show a macOS permission prompt. If already enabled, remove the old entry and add this copy in System Settings."
     }
   }
 
@@ -44,8 +44,7 @@ struct ScreenPane: View {
             .fixedSize()
             .help("After checking access, try “Point to Settings” or “Explain my screen”.")
           }
-          if model.permissions.screenCheck == .denied ||
-              (!model.permissions.screenRecording && model.permissions.screenCheck != .allowed) {
+          if !model.permissions.localScreenAllowed {
             Button("System Settings…") { model.permissions.openScreenRecording() }.fixedSize()
           }
         }
@@ -53,7 +52,7 @@ struct ScreenPane: View {
         Text("On-device text recognition")
       } footer: {
         Text(accessHelp).fixedSize(horizontal: false, vertical: true)
-        if model.permissions.screenCheck == .denied {
+        if !model.permissions.localScreenAllowed {
           Button("Show this copy of Mitra in Finder") {
             NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
           }.buttonStyle(.link)
@@ -96,7 +95,6 @@ struct ScreenPane: View {
     .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: store.sharesScreen)
     .onDisappear {
       checkTask?.cancel()
-      model.permissions.clearScreenCheck()
     }
   }
 

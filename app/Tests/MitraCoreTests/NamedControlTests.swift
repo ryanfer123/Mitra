@@ -176,3 +176,30 @@ extension NamedControlTests {
     #expect(!vertical.includes(CGRect(x:0,y:-540,width:60,height:48),in:bounds))
   }
 }
+
+@Test func keepExplicitTabInSarvamReview() throws {
+  let task = "Open Sample Reader and select the Reading Queue tab"
+  #expect(DesktopRequest(task)?.reviewAction == "Select the Reading Queue tab in Sample Reader")
+  #expect(DesktopRequest("Open Sample Reader and select Files")?.reviewAction == "Select Files in Sample Reader")
+  let sequence = try #require(WorkspaceSequence(task + ", then open Maps"))
+  let body = try #require(try sequence.request(model:"").httpBody)
+  #expect(String(decoding:body,as:UTF8.self).contains("select tab"))
+}
+
+@Test func constrainAlternateSearchButtons() throws {
+  let target = try #require(NamedControl("Open Field Lab and click Search"))
+  for help in ["Show search field (⌘F)","Find…","Open search bar","Focus search field"] {
+    #expect(target.evidence(title:"🔎",description:"",linkedLabel:"",help:help) == .named)
+  }
+  for help in ["Find and replace","Delete","Send","Clear search",""] {
+    #expect(target.evidence(title:"🔎",description:"",linkedLabel:"",help:help) == .conflict)
+  }
+  func eligible(_ id:String, direct:Bool = true, tabs:Bool = false, subrole:String = "") -> Bool {
+    target.visualSearchCandidate(role:"AXButton",subrole:subrole,identifier:id,direct:direct,inTabs:tabs)
+  }
+  #expect(eligible("Find"))
+  #expect(!eligible("Delete"))
+  #expect(!eligible("Find",direct:false))
+  #expect(!eligible("",tabs:true))
+  #expect(!eligible("Search",subrole:"AXCloseButton"))
+}

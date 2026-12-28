@@ -27,7 +27,16 @@ final class LocalCommands: NSObject, ObservableObject {
     private var hindi = false
     private var shortcut: EventHotKeyRef?
     private var dictationKey: EventHotKeyRef?
-    var desktopRequest: (DesktopRequest) -> Void = { _ in }
+    var desktopRequest: (DesktopRequest,String) -> Void = { _,_ in }
+    weak var sarvamSettings: SettingsStore?
+    @discardableResult func requireSarvam() -> Bool {
+        guard useCloud() else {
+            finish(sarvamSettings?.loadingAccounts == true ? "Waiting for Keychain. Check for a macOS prompt for Mitra, then try again." : SarvamClient.connect)
+            show()
+            return false
+        }
+        return true
+    }
     var focusTimer: FocusTimer?
     var onDictation: (Bool) -> Void = { _ in }
 
@@ -74,13 +83,13 @@ final class LocalCommands: NSObject, ObservableObject {
     @Published var listening = false
     @Published var inputLevel: Float = 0
     @Published var prompt = "Starting microphone…"
-    private enum InputMode { case button, cowork, held, released }
-    private var inputMode: InputMode = .button
     private var inputID = UUID()
-    private let testSpeaker = AVSpeechSynthesizer()
-    private var ready = false
-    private var finalReceived = false
-    private var speechTail = SpeechTail()
+    private let microphone = MicRecorder()
+    private var samples = Data()
+    private var transcription: Task<Void,Never>?
+    private var recordingLimit: Task<Void,Never>?
+    private(set) var recordingTask = false
+    private var testingMic = false
     @Published var activeLine: String?
     @Published var busy = false
     @Published var focus = UUID()
@@ -104,7 +113,6 @@ final class LocalCommands: NSObject, ObservableObject {
             }
         }
     }
-    var canListenDuringStartup: Bool { startingVoice && Voice.canDictate }
     @Published var holdAvailable = false
     @Published var hint = "⌥ Space"
 
@@ -116,6 +124,12 @@ final class LocalCommands: NSObject, ObservableObject {
 
     func start(in dock: DockPanel, openLauncher: Bool) {
         self.dock = dock
+        answers.settings = sarvamSettings
+        voice.settings = sarvamSettings
+        voice.failed = { [weak self] warning in
+            self?.message = warning
+            self?.show()
+        }
         dock.model.local = self
         answers.onSpeech = { [weak self] text, start in
             guard let self else { return }
@@ -123,13 +137,6 @@ final class LocalCommands: NSObject, ObservableObject {
             if let text {
                 voice.speak(text.enumerated().map { ("answer-\(start + $0.offset)", $0.element) })
             }
-        }
-        answers.onHostedSentence = { [weak self] text in
-            self?.voice.enqueue([("answer-0", text)])
-        }
-        cloud?.stopHosted = { [weak self] in
-            guard let self, answers.card.hosted else { return }
-            answers.close()
         }
         answers.onFollowUp = { [weak self] in
             guard let self else { return }
@@ -189,13 +196,8 @@ final class LocalCommands: NSObject, ObservableObject {
 
     func closeLauncher() { dock?.closeHome() }
 
-    /// An explicit offline example always uses the bundled scene, even with a connected provider.
-    func tryLesson(_ topic: String, hindi: Bool) {
-        guard !busy else { show(); return }
-        answers.close()
-        offlineLesson = OfflineLesson.match(topic)?.0
-        guard topic == "Saturn" || offlineLesson != nil else { show(); return }
-        playLesson(hindi: hindi)
+    func tryLesson(_ topic:String, hindi:Bool) {
+        run("Show me " + topic + (hindi ? " in Hindi" : " in English"))
     }
 
     func show() {
@@ -212,7 +214,12 @@ final class LocalCommands: NSObject, ObservableObject {
 
     func stop() {
         answers.cancel()
-        testSpeaker.stopSpeaking(at: .immediate)
+        recordingLimit?.cancel()
+        transcription?.cancel()
+        transcription = nil
+        microphone.stop()
+        samples.removeAll()
+        if listening { indicate(.idle) }
         strip?.orderOut(nil)
         strip = nil
         inputID = UUID()
@@ -223,6 +230,7 @@ final class LocalCommands: NSObject, ObservableObject {
     }
 
     func playLesson(hindi: Bool) {
+        guard requireSarvam() else { return }
         stop()
         self.hindi = hindi
         tools.clear()
@@ -243,16 +251,19 @@ final class LocalCommands: NSObject, ObservableObject {
     }
 
     func narrate() {
+        guard requireSarvam() else { return }
         if !lesson.isEmpty { playLesson(hindi: hindi); return }
         stop()
         switch tools.result {
         case .report(_, let groups):
+            guard approveSpeech("Only file categories, counts and sizes are shared.") else { return }
             voice.speak(groups.map { group in
                 let size = ByteCountFormatter.string(fromByteCount: group.bytes, countStyle: .file)
                 let count = group.entries.count
                 return (group.id, "\(group.id). \(count) \(count == 1 ? "file" : "files"), using \(size).")
             })
         case .text(let text):
+            guard approveSpeech("The entire displayed text will be sent, including any private details.") else { return }
             voice.speak([("text", text)])
         default:
             dock?.closeHome()
@@ -260,141 +271,88 @@ final class LocalCommands: NSObject, ObservableObject {
         }
     }
 
-    var recordingTask: Bool { inputMode == .cowork || inputMode == .released }
+    private func approveSpeech(_ detail:String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Read aloud with Sarvam?"
+        alert.informativeText = detail
+        alert.addButton(withTitle:"Send and read")
+        alert.addButton(withTitle:"Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
+    }
 
     func stopFromCaption() {
-        if inputMode == .cowork {
-            inputMode = .held
-            releaseHold()
-        } else if inputMode != .released {
-            finishDictation()
+        if transcription != nil { stop(); show(); return }
+        guard listening, transcription == nil, let settings = sarvamSettings else { return }
+        recordingLimit?.cancel()
+        for part in microphone.finish() { samples.append(part) }
+        guard (8000...960000).contains(samples.count) else {
+            stop(); finish("Speak for a moment, up to 29 seconds."); show(); return
         }
-    }
-
-    func finishDictation() {
-        guard listening else { return }
-        stop()
-        show()
-    }
-
-    func cancelHold() {
-        guard listening, inputMode != .button else { return }
-        stop()
-        query = ""
-    }
-
-    func releaseHold() {
-        guard listening, inputMode == .held else { return }
-        inputMode = .released
-        guard ready else {
-            let reason = prompt
-            stop()
-            finish(reason + ". Then hold Control and Option again.")
-            show()
-            return
-        }
-        if finalReceived { submitSpeech(); return }
+        let clip = samples
+        samples = Data()
         let id = inputID
-        let delay = speechTail.delay(hasTranscript: !query.isEmpty)
-        Task {
-            // Keep the full tail if another word starts just after release.
-            try? await Task.sleep(for: delay)
-            guard inputID == id else { return }
-            let remaining = speechTail.delay(hasTranscript: !query.isEmpty) - delay
-            if remaining > .zero { try? await Task.sleep(for: remaining) }
-            guard inputID == id else { return }
-            voice.endInput()
-            indicate(.thinking)
-            prompt = "Finishing…"
-            try? await Task.sleep(for: .seconds(2))
-            guard inputID == id else { return }
-            // An incomplete recognition result can be reviewed, never run automatically.
-            finishDictation()
+        prompt = "Transcribing with Sarvam…"
+        indicate(.thinking)
+        transcription = Task { [weak self] in
+            do {
+                let data = try await SarvamClient.send(DictationClip.request(pcm:clip,context:.plain),using:settings)
+                let result = try DictationClip.parse(data)
+                guard let self, inputID == id, !Task.isCancelled else { return }
+                let execute = recordingTask && !testingMic && !result.degraded
+                stop()
+                query = result.text
+                if execute { run(result.text,spoken:true) }
+                else { show() }
+            } catch {
+                guard let self, inputID == id, !Task.isCancelled else { return }
+                stop()
+                finish(error as? DictationClip.Failure == .noSpeech ? "No speech detected." : SarvamClient.message(error))
+                show()
+            }
         }
     }
 
-    private func submitSpeech() {
-        stop()
-        if query.isEmpty {
-            finish("No speech detected. Hold Control and Option while speaking.")
-            show()
-        } else {
-            run(query, spoken: true)
-        }
-    }
-
-    func dictate(hold: Bool = false, testing: Bool = false, cowork: Bool = false) {
+    func dictate(testing: Bool = false, cowork: Bool = false) {
         guard !busy else { return }
-        if listening && !hold { finishDictation(); return }
+        if listening { stopFromCaption(); return }
+        guard requireSarvam() else { return }
         stop()
+        if microphone.requestIfNeeded({ [weak self] allowed in
+            self?.finish(allowed ? "Tap the microphone again." : MicRecorder.deniedMessage)
+            self?.show()
+        }) { return }
         let id = inputID
-        inputMode = hold ? .held : (cowork ? .cowork : .button)
-        finalReceived = false
-        speechTail = SpeechTail()
-        ready = false
-        prompt = "Starting microphone…"
+        recordingTask = cowork
+        testingMic = testing
+        transcription = nil
+        prompt = cowork ? "Tell Sarvam what to do. Stop to run." : "Speak to Sarvam. Stop to review."
         listening = true
         query = ""
         let display = dock?.screen ?? NSScreen.main
         dock?.closeHome()
         indicate(.listening)
         if let display {
-            strip = DictationPanel(model: self, screen: display)
+            strip = DictationPanel(model:self,screen:display)
             strip?.orderFrontRegardless()
         }
-        var partials = 0
-        var signal = false
-        Task {
-            guard inputID == id else { return }
-            await voice.listen(status: { status in
-                self.prompt = status.prompt
-                self.ready = status == .ready
-                if testing && self.ready {
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(650))
-                        guard self.inputID == id else { return }
-                        let sample = AVSpeechUtterance(string: "Explain Saturn in Hindi")
-                        sample.voice = AVSpeechSynthesisVoice(language: "en-US")
-                        self.testSpeaker.speak(sample)
-                        try? await Task.sleep(for: .seconds(5))
-                        guard self.inputID == id else { return }
-                        self.voice.endInput()
-                        try? await Task.sleep(for: .seconds(3))
-                        if self.inputID == id {
-                            self.finish("Speech recognition timed out. Check the microphone input and try again.")
-                            self.finishDictation()
-                        }
-                    }
-                }
-            }, level: { value in
-                if value > 0.01 { signal = true }
-                self.speechTail.observe(level: value)
-                self.inputLevel = value
-                self.meter(value)
-            }) { text, done, error in
-                guard self.inputID == id, !self.finalReceived else { return }
-                if let text { self.query = text }
-                guard done else {
-                    if !self.query.isEmpty { partials += 1 }
-                    return
-                }
-                if testing && self.ready {
-                    let mic = signal ? "Input detected" : "No input detected"
-                    let result = error ?? (self.query.isEmpty ? "No transcript" : self.query)
-                    self.query = ""
-                    self.finish("\(mic)\n\(partials) live updates\n\(result)")
-                    self.finishDictation()
-                } else if let error {
-                    self.finish(error)
-                    self.finishDictation()
-                } else if self.inputMode == .button || text == nil {
-                    self.finishDictation()
-                } else {
-                    self.finalReceived = true
-                    self.voice.endInput()
-                    if self.inputMode == .released { self.submitSpeech() }
-                }
+        microphone.onAudio = { [weak self] part in
+            guard let self, inputID == id, listening, transcription == nil else { return }
+            guard samples.count + part.count <= 960000 else {
+                stop(); finish("Keep your request under 29 seconds."); show(); return
             }
+            samples.append(part)
+        }
+        microphone.onLevel = { [weak self] level in self?.inputLevel = level; self?.meter(level) }
+        microphone.onFailed = { [weak self] message in
+            guard let self, inputID == id else { return }
+            stop(); finish(message); show()
+        }
+        microphone.start()
+        recordingLimit = Task { [weak self] in
+            try? await Task.sleep(for:.seconds(29))
+            guard let self, inputID == id, !Task.isCancelled else { return }
+            recordingTask = false // Never auto-run a truncated request.
+            stopFromCaption()
         }
     }
 
@@ -409,6 +367,7 @@ final class LocalCommands: NSObject, ObservableObject {
     }
 
     func explainWindow() {
+        guard requireSarvam() else { return }
         stop()
         answers.close()
         query = ""
@@ -423,11 +382,27 @@ final class LocalCommands: NSObject, ObservableObject {
         let screen = dock?.screen
         finish("")
         dock?.closeHome()
-        answers.ask("Explain this \(source)", read: true, screen: screen, screenText: String(text.prefix(3600)))
+        guard requireSarvam() else { return }
+        let preview = NSAlert()
+        preview.messageText = "Explain this text with Sarvam?"
+        preview.informativeText = "Only the text below will be sent. Remove anything private before continuing."
+        let editor = NSTextView(frame:NSRect(x:0,y:0,width:410,height:170))
+        editor.isRichText = false
+        editor.string = String(text.prefix(3600))
+        let scroll = NSScrollView(frame:editor.frame)
+        scroll.documentView = editor
+        scroll.hasVerticalScroller = true
+        preview.accessoryView = scroll
+        preview.addButton(withTitle:"Send to Sarvam")
+        preview.addButton(withTitle:"Cancel")
+        NSApp.activate()
+        guard preview.runModal() == .alertFirstButtonReturn, !editor.string.isEmpty else { show(); return }
+        answers.ask("Explain this \(source)",read:false,screen:screen,screenText:String(editor.string.prefix(3600)))
     }
 
     func run(_ raw: String, spoken: Bool = false) {
         guard !busy else { return }
+        guard requireSarvam() else { return }
         let input = Cowork.task(raw)
         stop()
         if input.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
@@ -453,7 +428,7 @@ final class LocalCommands: NSObject, ObservableObject {
             query = ""
             finish("")
             dock?.closeHome()
-            desktopRequest(request)
+            desktopRequest(request,raw)
             return
         }
         if let intent = LocalScreen(input) {
@@ -466,33 +441,13 @@ final class LocalCommands: NSObject, ObservableObject {
         }
         let command = Command(input)
         if case .unknown = command {
-            query = ""
-            finish("")
-            let hosted = cloud?.useHosted == true ? cloud : nil
-            if (startingVoice || hosted != nil || !useCloud()), let (lesson, hindi) = OfflineLesson.match(input) {
-                answers.close()
-                offlineLesson = lesson
-                playLesson(hindi: hindi)
+            if ChartRequest(input) != nil || answers.screenSession {
+                query = ""
+                dock?.closeHome()
+                answers.ask(input, read: spoken, screen: dock?.screen)
                 return
             }
-            let screen = dock?.screen
-            let localQuestion = startingVoice && answers.canAnswerDuringStartup(input)
-            if hosted == nil && !answers.screenSession && !localQuestion && useCloud() && ChartRequest(input) == nil {
-                answers.close()
-                // Don't put a turn into a stalled process's pipe. Preserve the
-                // draft, including dictated text. Only a fresh Return sends it.
-                if startingVoice {
-                    query = input
-                    draftNeedsHelper = true
-                    show()
-                    return
-                }
-                dock?.actions.reply(input)
-            } else {
-                dock?.closeHome()
-                indicate(.thinking)
-                answers.ask(input, read: spoken, screen: screen, hosted: hosted)
-            }
+            askSarvam(input)
             return
         }
         if let tool = MacTool(command: command) {
@@ -500,29 +455,25 @@ final class LocalCommands: NSObject, ObservableObject {
             startTool(tool)
             return
         }
+        if case .open(let name) = command {
+            answers.close()
+            query = ""
+            finish("")
+            dock?.closeHome()
+            desktopRequest(.launchApps([name]),raw)
+        } else { askSarvam(input) }
+    }
+
+    private func askSarvam(_ input:String) {
         answers.close()
-        busy = true
-        query = ""
-        let requestID = inputID
-        Task {
-            switch command {
-                case .saturn(let hindi):
-                    offlineLesson = nil
-                    playLesson(hindi: hindi)
-                case .open(let name):
-                    let catalog = await AppControl.installed()
-                    guard requestID == inputID else { busy = false; return }
-                    switch AppControl.findInstalled(name, in:catalog) {
-                    case .missing(let problem): finish(problem.text ?? "App not found.")
-                    case .found(let url):
-                        guard busy, !Task.isCancelled else { return }
-                        let result = await AppControl.open(url, hidden:screenExclusions)
-                        if result.status == .done { dock?.closeHome(); finish("") }
-                        else { finish(result.text ?? "Couldn’t open the app.") }
-                    }
-                case .unknown, .folder, .downloads, .capture, .read, .readImage:
-                    finish("")
-            }
+        finish("")
+        if startingVoice {
+            query = input
+            draftNeedsHelper = true
+            show()
+            return
         }
+        query = ""
+        dock?.actions.reply(input)
     }
 }

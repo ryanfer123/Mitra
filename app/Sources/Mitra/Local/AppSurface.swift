@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import MitraCore
 
-/// Browser input uses verified page origins. Native search can request local toolbar label matching.
+/// Browser input stays in native browser chrome. Native search can request local toolbar label matching.
 @MainActor enum AppSurface {
   static func current(_ app:NSRunningApplication, _ hidden:()->Set<String>) -> Bool {
     !Task.isCancelled && !app.isTerminated && AppCatalog.permits(app.bundleIdentifier, excluding:hidden())
@@ -54,7 +54,7 @@ import MitraCore
   }
 
   static func browser(_ url:URL) -> Bool {
-    NSWorkspace.shared.urlsForApplications(toOpen:VisibleInput.home).contains {
+    NSWorkspace.shared.urlsForApplications(toOpen:URL(string:"https://example.com")!).contains {
       $0.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path
     }
   }
@@ -68,26 +68,145 @@ import MitraCore
     return (value as? URL) ?? (value as? String).flatMap(URL.init(string:))
   }
 
-  // Chromium can have hundreds of toolbar and tab controls before the page.
-  // Follow focus up first. Do not accept fields inside a nested web frame.
-  private static func focusedPage(_ root:AXUIElement) -> AXUIElement? {
-    var node = element(root,"AXFocusedUIElement")
-    var page:AXUIElement?
-    for _ in 0..<32 {
-      guard let item = node else { return nil }
-      let role = MacControls.attr(item,"AXRole") as? String
-      if role == "AXWebArea" {
-        guard page == nil else { return nil }
-        page = item
+  private static func emptyAddress(_ field:AXUIElement) -> Bool {
+    var range:CFRange?
+    if let raw = MacControls.attr(field,kAXSelectedTextRangeAttribute),
+       CFGetTypeID(raw) == AXValueGetTypeID() {
+      var selection = CFRange()
+      if AXValueGetValue(raw as! AXValue,.cfRange,&selection) { range = selection }
+    }
+    return BrowserAddress.isEmpty(value:MacControls.attr(field,"AXValue") as? String,
+                                  characters:MacControls.attr(field,"AXNumberOfCharacters") as? Int,selection:range)
+  }
+
+  /// Some browsers expose a different parent proxy for the omnibox. Walk
+  /// down from the active window to a native toolbar without entering a page.
+  private static func toolbarField(in window:AXUIElement, matching field:AXUIElement?) -> AXUIElement? {
+    let deadline = ContinuousClock.now + .milliseconds(300)
+    var queue:[(AXUIElement,[String])] = [(window,[])]
+    var index = 0
+    while index < queue.count, !Task.isCancelled, ContinuousClock.now < deadline {
+      let (container,path) = queue[index]
+      index += 1
+      for child in MacControls.children(container) {
+        guard let role = MacControls.attr(child,"AXRole") as? String else { continue }
+        if ["AXTextField","AXComboBox"].contains(role), BrowserAddress.toolbarPath(path) {
+          if let field {
+            if CFEqual(child,field) { return child }
+          } else if MacControls.attr(child,"AXFocused") as? Bool == true { return child }
+        }
+        guard path.count < 12, queue.count < 96, BrowserAddress.container(role) else { continue }
+        queue.append((child,path + [role]))
       }
-      if role == "AXWindow" { return page }
-      node = element(item,"AXParent")
     }
     return nil
   }
 
-  private static func pageURL(_ item:AXUIElement,window:AXUIElement) -> URL? {
-    address(item,"AXURL") ?? address(window,"AXDocument")
+  /// Never type in a page, even if a site calls its field "Address bar".
+  private static func addressField(_ root:AXUIElement, window:AXUIElement,
+                                   diagnose:(String)->Void = { _ in }) -> AXUIElement? {
+    diagnose("web_focus")
+    // A new tab can expose AXFocused on the native toolbar before the
+    // application publishes AXFocusedUIElement. Never override a live focus.
+    let reported = element(root,"AXFocusedUIElement")
+    guard let field = reported ?? toolbarField(in:window,matching:nil),
+          ["AXTextField","AXComboBox"].contains(MacControls.attr(field,"AXRole") as? String ?? ""),
+          MacControls.attr(field,"AXProtectedContent") as? Bool != true,
+          MacControls.attr(field,"AXSubrole") as? String != "AXSecureTextField",
+          MacControls.attr(field,"AXEnabled") as? Bool != false,
+          MacControls.attr(field,"AXHidden") as? Bool != true else { return nil }
+    diagnose("web_bounds")
+    guard let rect = MacControls.frame(field), let area = MacControls.frame(window),
+          area.contains(rect), rect.midY < area.minY + 155 else { return nil }
+    diagnose("web_name")
+    let name = label(field) + " " + (MacControls.attr(field,"AXIdentifier") as? String ?? "")
+    guard BrowserAddress.recognizes(name) else { return nil }
+    diagnose("web_ancestry")
+    var parent = element(field,"AXParent")
+    for _ in 0..<18 {
+      guard let item = parent, let role = MacControls.attr(item,"AXRole") as? String else { break }
+      if ["AXWebArea","AXSheet","AXDialog","AXPopover","AXScrollArea"].contains(role) { return nil }
+      if role == "AXWindow" {
+        if CFEqual(item,window) { return field }
+        break
+      }
+      parent = element(item,"AXParent")
+    }
+    return toolbarField(in:window,matching:field)
+  }
+
+  private static func browserSearch(_ query:String, app:NSRunningApplication, root:AXUIElement,
+                                    safe:()->Bool, progress:(String)->Void) async -> String? {
+    let stopped = "The browser changed. Search stopped."
+    let started = ContinuousClock.now
+    var reason = "web_window"
+    defer { TurnTiming().cowork(reason == "web_verified" ? 1 : 0,action:reason,since:started) }
+    let pid = app.processIdentifier
+    guard VisibleInput.webQuery(query), safe(), let window = element(root,"AXFocusedWindow") else { return stopped }
+    func currentWindow() -> Bool {
+      guard safe(), let active = element(root,"AXFocusedWindow"), CFEqual(active,window),
+            MacControls.attr(active,"AXSubrole") as? String == "AXStandardWindow",
+            MacControls.attr(active,"AXModal") as? Bool != true,
+            (MacControls.attr(active,"AXSheets") as? [AXUIElement] ?? []).isEmpty else { return false }
+      return true
+    }
+    // Cmd-T avoids overwriting the current tab or an unfinished address.
+    guard currentWindow(), NSEvent.modifierFlags.intersection([.control,.option,.shift,.command]).isEmpty,
+          let down = CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(kVK_ANSI_T),keyDown:true),
+          let up = CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(kVK_ANSI_T),keyDown:false) else { return stopped }
+    progress("Opening a new search tab…")
+    for event in [down,up] { event.flags = .maskCommand; event.postToPid(pid) }
+    let deadline = ContinuousClock.now + .seconds(4)
+    while currentWindow(), ContinuousClock.now < deadline {
+      try? await Task.sleep(for:.milliseconds(140))
+      guard currentWindow(), let field = addressField(root,window:window,diagnose:{ reason = $0 }) else { continue }
+      reason = "web_occupied"
+      guard emptyAddress(field), let rect = MacControls.frame(field) else { continue }
+      func valid() -> Bool {
+        guard currentWindow(), let active = addressField(root,window:window) else { return false }
+        return CFEqual(active,field)
+      }
+      progress("Searching with your browser’s default engine…")
+      await MitraPointer.shared.show(rect)
+      reason = "web_fill"
+      guard valid(), emptyAddress(field) else { return stopped }
+      let outcome = AXUIElementSetAttributeValue(field,kAXValueAttribute as CFString,query as CFString)
+      // Only use selected-text insertion after an explicit unsupported
+      // response. A timeout may have changed the field. Never replay it.
+      if outcome == .attributeUnsupported || outcome == .notImplemented {
+        guard valid(), emptyAddress(field),
+              AXUIElementSetAttributeValue(field,kAXSelectedTextAttribute as CFString,query as CFString) == .success else {
+          return "Couldn’t insert the search in the browser address bar."
+        }
+      } else if outcome != .success && outcome != .cannotComplete {
+        return "Couldn’t fill the browser address bar. No search was submitted."
+      }
+      reason = "web_readback"
+      for _ in 0..<10 {
+        try? await Task.sleep(for:.milliseconds(60))
+        guard valid() else { return stopped }
+        if !emptyAddress(field) { break }
+      }
+      guard submitWithReturn(pid:pid,field:field,root:root,valid:{
+        valid() && (MacControls.attr(field,"AXValue") as? String)?.utf16.elementsEqual(query.utf16) == true
+      }) else { return "Check the address bar. Mitra didn’t submit the search." }
+      MitraPointer.shared.didPress()
+      reason = "web_submitted"
+      progress("Checking the search result…")
+      let end = ContinuousClock.now + .seconds(8)
+      while currentWindow(), ContinuousClock.now < end {
+        if VisibleInput.searchResult(address(window,"AXDocument"),query:query) ||
+           VisibleInput.searchResult(address(window,"AXURL"),query:query) ||
+           VisibleInput.searchResult(locate(window,roleWanted:"web").flatMap { address($0,"AXURL") },query:query) {
+          reason = "web_verified"
+          return nil
+        }
+        try? await Task.sleep(for:.milliseconds(150))
+      }
+      return "Search submitted. Couldn’t verify the result in this browser."
+    }
+    guard currentWindow() else { return stopped }
+    return "Couldn’t verify an empty browser address bar. No query entered."
   }
 
   /// A bounded, breadth-first walk of visible chrome. Stop before all web
@@ -104,7 +223,6 @@ import MitraCore
       if role == "AXWebArea", roleWanted == "web" { return item }
       if role == "AXTextArea" || role == "AXTextField" || role == "AXComboBox" {
         guard MacControls.attr(item,"AXHidden") as? Bool != true, MacControls.frame(item) != nil else { continue }
-        if roleWanted == "form" && label(item).contains("search") { return item }
         if roleWanted == "native", role == "AXTextField",
            MacControls.attr(item,"AXSubrole") as? String == "AXSearchField" {
           guard native == nil else { return nil }
@@ -130,54 +248,11 @@ import MitraCore
     }.joined(separator:" ").lowercased()
   }
 
-  private struct Submit {
-    let item: AXUIElement
-    let frame: CGRect
-    let option: SearchSelection.Option
-  }
-
-  private static func submits(_ field:AXUIElement, area:CGRect) -> [Submit] {
-    guard let parent = element(field,"AXParent"), let input = MacControls.frame(field) else { return [] }
-    // Chromium sometimes puts the text area inside a wrapper separate from
-    // the submit button. Search siblings up to the nearest form, never the page.
-    var queue = MacControls.children(parent).map { ($0,0) }, index = 0
-    var group = parent
-    for _ in 0..<3 {
-      guard let outer = element(group,"AXParent"),
-            let role = MacControls.attr(outer,"AXRole") as? String,
-            ["AXGroup","AXForm","AXGenericElement"].contains(role) else { break }
-      queue.append(contentsOf:MacControls.children(outer).filter { !CFEqual($0,group) }.prefix(12).map { ($0,1) })
-      group = outer
-      if role == "AXForm" || (MacControls.attr(outer,"AXSubrole") as? String) == "AXLandmarkSearch" { break }
-    }
-    var matches = [Submit]()
-    while index < queue.count, index < 48 {
-      let (candidate,depth) = queue[index]
-      index += 1
-      let role = MacControls.attr(candidate,"AXRole") as? String
-      if depth < 4, role == "AXGroup" || role == "AXGenericElement" || role == "AXForm" {
-        queue.append(contentsOf:MacControls.children(candidate).prefix(16).map { ($0,depth+1) })
-      }
-      guard role == "AXButton", MacControls.attr(candidate,"AXEnabled") as? Bool != false,
-            MacControls.attr(candidate,"AXHidden") as? Bool != true,
-            let rect = MacControls.frame(candidate), area.intersects(rect) else { continue }
-      let names = ["AXTitle","AXDescription","AXLabel","AXHelp","AXValue"].compactMap {
-        (MacControls.attr(candidate,$0) as? String)?.lowercased().trimmingCharacters(in:.whitespacesAndNewlines)
-      }
-      guard names.contains(where:{ ["search","submit search","search the web"].contains($0) }),
-            !names.contains(where:{ $0.contains("clear") || $0.contains("ask") || $0.contains("suggest") }),
-            !matches.contains(where:{CFEqual($0.item,candidate)}) else { continue }
-      let distance = hypot(rect.midX-input.maxX,rect.midY-input.midY)
-      guard distance.isFinite, distance < 1200 else { continue }
-      matches.append(Submit(item:candidate,frame:rect,option:.init(sameParent:depth == 0,
-        sameRow:rect.maxY > input.minY && rect.minY < input.maxY,distance:Int(distance))))
-    }
-    return matches
-  }
-
   private static func focused(_ field:AXUIElement, root:AXUIElement) -> Bool {
-    guard let current = element(root,"AXFocusedUIElement") else { return false }
-    return CFEqual(current,field)
+    if let current = element(root,"AXFocusedUIElement") { return CFEqual(current,field) }
+    guard MacControls.attr(field,"AXFocused") as? Bool == true,
+          let window = element(root,"AXFocusedWindow") else { return false }
+    return toolbarField(in:window,matching:field) != nil
   }
 
   /// Form submit only. Never send Return to the global event stream or
@@ -186,6 +261,7 @@ import MitraCore
     guard let down = CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(kVK_Return),keyDown:true),
           let up = CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(kVK_Return),keyDown:false),
           valid(), focused(field,root:root), !IsSecureEventInputEnabled(),
+          NSEvent.modifierFlags.intersection([.control,.option,.shift,.command]).isEmpty,
           (MacControls.attr(field,"AXSelectedChildren") as? [AXUIElement])?.isEmpty != false,
           MacControls.attr(field,"AXActiveDescendant") == nil,
           NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return false }
@@ -197,7 +273,6 @@ import MitraCore
   }
 
   static func search(_ query:String, in url:URL, web:Bool, settings:SettingsStore, hidden:()->Set<String>,
-                     resolve: (@MainActor ([SearchSelection.Option]) async -> Int?)? = nil,
                      progress: (String)->Void) async -> String? {
     let stopped = "The app or field changed. Search stopped."
     guard let bundle = Bundle(url:url)?.bundleIdentifier, AppCatalog.permits(bundle,excluding:hidden()),
@@ -208,12 +283,8 @@ import MitraCore
     let app:NSRunningApplication
     do {
       let config = NSWorkspace.OpenConfiguration()
-      if web {
-        // Open only a blank form. The query never travels in a launch URL.
-        app = try await NSWorkspace.shared.open([VisibleInput.home],withApplicationAt:url,configuration:config)
-      } else {
-        app = try await NSWorkspace.shared.openApplication(at:url,configuration:config)
-      }
+      if web && !VisibleInput.webQuery(query) { return "Use a search phrase without a URL, path or browser command." }
+      app = try await NSWorkspace.shared.openApplication(at:url,configuration:config)
     } catch { return "Couldn’t open the app." }
     guard app.bundleIdentifier == bundle,
           app.bundleURL?.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path else { return stopped }
@@ -223,57 +294,23 @@ import MitraCore
     func safe() -> Bool { current(app,hidden) && AXIsProcessTrusted() && !IsSecureEventInputEnabled() }
     guard safe() else { return stopped }
     if web && (bundle.lowercased().contains("brave") || bundle.lowercased().contains("chrome")) {
+      AXUIElementSetAttributeValue(root,"AXManualAccessibility" as CFString,kCFBooleanTrue)
       AXUIElementSetAttributeValue(root,"AXEnhancedUserInterface" as CFString,kCFBooleanTrue)
     }
+    if web { return await browserSearch(query,app:app,root:root,safe:safe,progress:progress) }
     progress("Finding the search field…")
-    let deadline = ContinuousClock.now + .seconds(web ? 10 : 3)
-    var failure = "web_window_missing"
-    // Safari can expose the preceding tab during navigation, then replace
-    // its HTML field on hydration. Require an unchanged, empty target.
-    var observed: (window:AXUIElement, page:AXUIElement, field:AXUIElement, frame:CGRect, since:ContinuousClock.Instant)?
-    func settled(_ window:AXUIElement, _ page:AXUIElement, _ field:AXUIElement) -> Bool {
-      guard let frame = MacControls.frame(field), !frame.isEmpty,
-            MacControls.attr(field,"AXValue") as? String == "" else {
-        observed = nil
-        return false
-      }
-      guard bundle == "com.apple.Safari" else { return true }
-      if let prior = observed, CFEqual(window,prior.window), CFEqual(page,prior.page),
-         CFEqual(field,prior.field), frame == prior.frame {
-        return ContinuousClock.now >= prior.since + .milliseconds(400)
-      }
-      observed = (window,page,field,frame,.now)
-      return false
-    }
+    var deadline = ContinuousClock.now + .seconds(3)
     var toolbarChecks = 0
     var nativeWindow: AXUIElement?
-    var found:(AXUIElement,AXUIElement?,AXUIElement)?
+    var found:(AXUIElement,AXUIElement)?
     while safe(), ContinuousClock.now < deadline {
       if let window = element(root,"AXFocusedWindow") {
-        if web {
-          failure = "web_page_missing"
-          if let page = focusedPage(root) ?? locate(window,roleWanted:"web") {
-            let source = pageURL(page,window:window)
-            failure = source == nil ? "web_no_origin" : "web_wrong_origin"
-            if VisibleInput.trusted(source) {
-              failure = "web_field_missing"
-              if let focus = element(root,"AXFocusedUIElement"),
-                 ["AXTextArea","AXTextField","AXComboBox"].contains(MacControls.attr(focus,"AXRole") as? String ?? ""),
-                 let parentPage = focusedPage(root), CFEqual(parentPage,page),
-                 (label(focus).contains("search") || label(focus).contains("duckduckgo")) {
-                if settled(window,page,focus) { found = (window,page,focus); break }
-              } else if let field = locate(page,roleWanted:"form"), settled(window,page,field) {
-                found = (window,page,field); break
-              }
-            }
-          }
-        } else {
           if let nativeWindow, !CFEqual(nativeWindow,window) { return stopped }
           guard MacControls.attr(window,"AXSubrole") as? String == "AXStandardWindow",
                 MacControls.attr(window,"AXModal") as? Bool != true,
                 (MacControls.attr(window,"AXSheets") as? [AXUIElement] ?? []).isEmpty else { return stopped }
           if let field = locate(window,roleWanted:"native") {
-            found = (window,nil,field); break
+            found = (window,field); break
           }
           if toolbarChecks < 4 {
             toolbarChecks += 1
@@ -283,18 +320,24 @@ import MitraCore
                     (MacControls.attr(window,"AXSheets") as? [AXUIElement] ?? []).isEmpty else { return false }
               return locate(window,roleWanted:"native") == nil
             }
-            if expansion == .stopped { return stopped }
-            if expansion == .attempted { toolbarChecks = 4 }
+            switch expansion {
+            case .stopped: return stopped
+            case .needsScreen: return "To inspect the toolbar, choose Settings → Screen → Check Access in Mitra."
+            case .needsRecognition: return "Show the search field or enable Recognize text and icons in Settings → Cowork."
+            case .attempted:
+              toolbarChecks = 4
+              deadline = ContinuousClock.now + .seconds(2)
+            case .absent: break
+            }
           }
-        }
       }
       try? await Task.sleep(for:.milliseconds(135))
     }
     guard safe() else { return stopped }
-    guard let (window,page,field) = found, let rect = MacControls.frame(field),
+    guard let (window,field) = found, let rect = MacControls.frame(field),
           let area = MacControls.frame(window), area.contains(CGPoint(x:rect.midX,y:rect.midY)) else {
-      timing.cowork(0,action:web ? failure : "native_field_missing",since:started)
-      return web ? "Couldn’t identify the DuckDuckGo search field." : "Open a visible search field in the app and try again."
+      timing.cowork(0,action:"native_field_missing",since:started)
+      return "Open a visible search field in the app and try again."
     }
     func sameWindow() -> Bool {
       guard safe(), let active = element(root,"AXFocusedWindow"), CFEqual(active,window) else { return false }
@@ -302,7 +345,6 @@ import MitraCore
     }
     func valid() -> Bool {
       guard sameWindow() else { return false }
-      if let page { return VisibleInput.trusted(pageURL(page,window:window)) }
       return MacControls.attr(field,"AXRole") as? String == "AXTextField"
         && MacControls.attr(field,"AXSubrole") as? String == "AXSearchField"
         && MacControls.attr(window,"AXModal") as? Bool != true
@@ -331,7 +373,7 @@ import MitraCore
     await MitraPointer.shared.show(rect)
     guard valid(), let currentRect = MacControls.frame(field), currentRect.intersects(rect),
           area.contains(CGPoint(x:currentRect.midX,y:currentRect.midY)) else {
-      timing.cowork(0,action:web ? "web_field_changed" : "native_field_changed",since:started)
+      timing.cowork(0,action:"native_field_changed",since:started)
       return stopped
     }
     if currentRect != rect {
@@ -346,9 +388,8 @@ import MitraCore
     progress("Typing in " + (app.localizedName ?? "the app") + "…")
     var reason: VisibleInput.Stop = .target
     guard await LiveInput.type(query,into:field,root:root,
-                               safariPID:web && bundle == "com.apple.Safari" ? app.processIdentifier : nil,
                                replacingNativeSearch:original, onStop:{ reason = $0 },valid:valid) else {
-      timing.cowork(0,action:(web ? "web_input_" : "native_input_") + reason.rawValue,since:started)
+      timing.cowork(0,action:"native_input_" + reason.rawValue,since:started)
       switch reason {
       case .timeout: return "Couldn’t confirm the text. Check the search field."
       case .rejected: return "The app refused typing in this field."
@@ -356,67 +397,7 @@ import MitraCore
       case .target: return stopped
       }
     }
-    timing.cowork(1,action:web ? "web_typed" : "native_typed",since:started)
-    guard web else { return nil }
-    func formReady() -> Bool {
-      valid() && focused(field,root:root) && MacControls.attr(field,"AXValue") as? String == query
-    }
-    progress("Finding Search…")
-    var candidates = [Submit]()
-    for _ in 0..<7 {
-      try? await Task.sleep(for:.milliseconds(105))
-      guard formReady() else { return stopped }
-      let found = submits(field,area:area)
-      if !found.isEmpty, found.count == candidates.count,
-         zip(found,candidates).allSatisfy({CFEqual($0.item,$1.item) && $0.frame == $1.frame}) {
-        candidates = found
-        break
-      }
-      candidates = found
-    }
-    // The suggestions panel can expose a second button with the same name.
-    // Send only relative geometry to Sarvam, never page labels or contents.
-    let inline = candidates.filter { $0.option.sameRow }
-    var button = inline.count == 1 ? inline.first : nil
-    if candidates.count > 1, candidates.count <= 6, let resolve {
-      progress("Checking the search controls…")
-      if let choice = await resolve(candidates.map(\.option)), candidates.indices.contains(choice),
-         candidates[choice].option.sameRow {
-        button = candidates[choice]
-        timing.cowork(1,action:"web_model_choice",since:started)
-      }
-    }
-    guard formReady() else { return stopped }
-    if let button {
-      progress("Selecting Search…")
-      await MitraPointer.shared.show(button.frame)
-      guard formReady(), submits(field,area:area).contains(where:{
-        CFEqual($0.item,button.item) && $0.frame == button.frame && $0.option.sameRow
-      }), formReady() else { return stopped }
-      let action = AXUIElementPerformAction(button.item,"AXPress" as CFString)
-      guard action == .success || action == .cannotComplete else { return stopped }
-      MitraPointer.shared.didPress()
-      timing.cowork(1,action:"web_pressed",since:started)
-    } else {
-      progress("Pressing Return in Search…")
-      guard let frame = MacControls.frame(field) else { return stopped }
-      await MitraPointer.shared.show(frame)
-      guard submitWithReturn(pid:app.processIdentifier,field:field,root:root,valid:formReady) else { return stopped }
-      MitraPointer.shared.didPress()
-      timing.cowork(1,action:"web_return",since:started)
-    }
-    progress("Checking the search…")
-    let end = ContinuousClock.now + .seconds(8)
-    while sameWindow(), ContinuousClock.now < end {
-      let next = focusedPage(root) ?? locate(window,roleWanted:"web")
-      let document = address(window,"AXDocument")
-      if VisibleInput.trusted(document,result:query) ||
-          VisibleInput.trusted(next.flatMap { address($0,"AXURL") },result:query) {
-        timing.cowork(1,action:"web_verified",since:started)
-        return nil
-      }
-      try? await Task.sleep(for:.milliseconds(145))
-    }
-    return "Couldn’t verify the search. Check the browser."
+    timing.cowork(1,action:"native_typed",since:started)
+    return nil
   }
 }

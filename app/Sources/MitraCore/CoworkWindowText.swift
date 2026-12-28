@@ -6,7 +6,12 @@ import Vision
 public enum CoworkWindowText {
   public static func permitted(enabled:Bool, accessibility:Bool, recording:Bool,
                                secureInput:Bool, bundle:String, excluded:Set<String>) -> Bool {
-    guard enabled, accessibility, recording, !secureInput, NamedControl.permits(bundleID:bundle) else { return false }
+    recording && eligible(enabled:enabled, accessibility:accessibility, secureInput:secureInput, bundle:bundle, excluded:excluded)
+  }
+
+  /// Window and privacy checks before requesting shareable content.
+  public static func eligible(enabled:Bool, accessibility:Bool, secureInput:Bool, bundle:String, excluded:Set<String>) -> Bool {
+    guard enabled, accessibility, !secureInput, NamedControl.permits(bundleID:bundle) else { return false }
     let id = bundle.lowercased()
     return !excluded.union(["com.apple.Passwords","com.apple.SecurityAgent","com.apple.notificationcenterui",
                             "com.apple.dock","app.mitra.mac"]).contains {
@@ -17,10 +22,11 @@ public enum CoworkWindowText {
   /// A visual match cannot override an accessible name or turn an arbitrary
   /// button into a tab. The caller must still validate pid, role and action.
   public static func identifies(_ label:CGRect, control:CGRect, window:CGRect,
-                                title:String?, description:String?, role:String, subrole:String?) -> Bool {
+                                title:String?, description:String?, role:String, subrole:String?, toolbarSearch:Bool = false) -> Bool {
     guard [title,description].allSatisfy({ ($0 ?? "").trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }),
           role == "AXTab" || role == "AXRadioButton" ||
-            (role == "AXButton" && (subrole == "AXTabButton" || subrole == "AXSearchButton")),
+            (role == "AXButton" && (subrole == "AXTabButton" || subrole == "AXSearchButton" ||
+              (toolbarSearch && control.width <= 96 && control.height <= 64 && control.minY < window.minY + 140))),
           !label.isEmpty, !control.isEmpty, window.contains(control), control.contains(label),
           control.height <= 100, control.width <= 440 else { return false }
     return true

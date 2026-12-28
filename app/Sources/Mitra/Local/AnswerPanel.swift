@@ -44,7 +44,7 @@ struct AnswerView: View {
                 MitraMark(size: 13).accessibilityHidden(true)
                 Text("Mitra").fontWeight(.semibold)
                 Spacer()
-                Label(model.speaking ? "Speaking" : model.generating ? "Thinking…" : model.screenSession ? "Screen text" : card.hosted ? "Hosted Sarvam" : "On this Mac",
+                Label(model.speaking ? "Speaking" : model.generating ? "Thinking…" : model.screenSession ? "Sarvam · shared text" : card.hosted ? "Hosted Sarvam" : "On this Mac",
                       systemImage: model.speaking ? "waveform" : model.screenSession ? "text.viewfinder" : card.hosted ? "cloud" : "desktopcomputer")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(model.speaking ? accent : .white.opacity(0.74))

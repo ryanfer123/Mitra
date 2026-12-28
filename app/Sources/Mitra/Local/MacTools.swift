@@ -62,7 +62,7 @@ extension LocalCommands {
     }
 
     func startTool(_ tool: MacTool) {
-        guard !busy else { return }
+        guard !busy, requireSarvam() else { return }
         stop()
         answers.close()
         finish("")
@@ -73,7 +73,6 @@ extension LocalCommands {
         tools.task = Task { [weak self] in
             guard let self, !Task.isCancelled else { return }
             let result: MacToolSession.Result?
-            var read = false
             do {
                 switch tool {
                 case .folder(let location):
@@ -125,7 +124,6 @@ extension LocalCommands {
                         let value = board.string(forType: .string)
                         guard revision == board.changeCount else { throw CancellationError() }
                         result = review(.clipboard(value), from: tool)
-                        if case .text = result { read = true }
                     }
                 }
             } catch {
@@ -144,7 +142,6 @@ extension LocalCommands {
             if let result {
                 tools.result = result
                 show()
-                if read { narrate() }
             } else {
                 tools.clear()
                 show()
@@ -156,7 +153,7 @@ extension LocalCommands {
         switch capture {
         case .cancelled: return nil
         case .permissionRequired:
-            return .notice("macOS declined screen access", "Check Mitra in Screen & System Audio Recording. If it’s already on, remove the old entry and add this copy of Mitra again. Or press ⇧⌃⌘4 to copy a selection.", permission: true)
+            return .notice("Check screen access", "Choose Settings → Screen → Check Access in Mitra. Or press ⇧⌃⌘4 to copy a selection.", permission: true)
         case .empty:
             switch source {
             case .clipboard: return .notice("No copied text", "Copy text with ⌘C, then retry. If you copied a screenshot, read the image instead.")

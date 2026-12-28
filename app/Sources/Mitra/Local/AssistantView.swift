@@ -62,13 +62,11 @@ struct AssistantView: View {
                         Image(systemName: "waveform")
                             .symbolEffect(.variableColor, isActive: !reduceMotion)
                         Text(model.listening ? "Listening" : "Speaking")
-                    } else if model.cloud?.useHosted == true && !answers.screenSession {
-                        Label("Hosted Sarvam", systemImage: "cloud").foregroundStyle(accent)
                     } else if answers.screenSession {
-                        Label("Screen text on this Mac", systemImage: "lock").foregroundStyle(accent)
+                        Label("Sarvam · shared text", systemImage: "lock").foregroundStyle(accent)
                     } else if model.startingVoice {
                         Image(systemName: "desktopcomputer").foregroundStyle(accent)
-                        Text(model.startupDelayed ? "On this Mac" : "Local tools ready")
+                        Text(model.sarvamSettings?.loadingAccounts == true ? "Waiting for Keychain" : "Connecting to Sarvam")
                     } else if model.holdAvailable {
                         HStack(spacing: 4) {
                             Text("Hold")
@@ -89,7 +87,7 @@ struct AssistantView: View {
     }
 
     private var waitingForDirectVoice: Bool {
-        model.draftNeedsHelper && model.startingVoice && model.cloud?.useHosted != true
+        model.draftNeedsHelper && model.startingVoice
     }
 
     private var composer: some View {
@@ -105,11 +103,19 @@ struct AssistantView: View {
                 launchNotice(waitingForDirectVoice
                     ? "Not sent. Your question stays here while voice settings load."
                     : "Press Return to submit your question.")
-            } else if model.startupDelayed && showTools && !active && model.cloud?.useHosted != true {
-                launchNotice("Voice settings are still loading. Lessons and Mac tools are available.")
+            } else if model.startupDelayed && showTools && !active {
+                launchNotice(model.sarvamSettings?.loadingAccounts == true
+                    ? "Check for a macOS Keychain prompt for Mitra."
+                    : "Waiting for Sarvam. You can keep typing.")
             }
-            if showTools {
-                if choosingDuration && model.focusTimer?.session == .idle {
+            if showTools && !hasQuery && !active {
+                if !isStill && model.sarvamSettings?.needsSetup == true {
+                    HStack {
+                        Text("Connect Sarvam to start").foregroundStyle(.white.opacity(0.8))
+                        Spacer()
+                        Button("Open Accounts", action:answers.onSettings).foregroundStyle(accent)
+                    }.font(.system(size:13,weight:.medium)).padding(.horizontal,6).frame(minHeight:36)
+                } else if choosingDuration && model.focusTimer?.session == .idle {
                     HStack(spacing: 10) {
                         Text("Focus for")
                         ForEach([15, 25, 45, 60], id: \.self) { minutes in
@@ -190,9 +196,9 @@ struct AssistantView: View {
                         actionIcon(model.listening ? "stop.fill" : "mic.fill")
                     }
                     .accessibilityLabel(model.listening ? "Stop dictation" : "Dictate a question")
-                    .help(model.listening ? "Stop dictation" : "Dictate in English, then press Return")
+                    .help(model.listening ? "Stop dictation" : "Dictate with Sarvam, then press Return")
                     .contextMenu {
-                        Button("Test microphone with spoken sample") { model.dictate(testing: true) }
+                        Button("Test Sarvam dictation") { model.dictate(testing: true) }
                     }
                 }
             }
@@ -298,7 +304,9 @@ struct AssistantView: View {
                 }
             }
             HStack(spacing: 18) {
-                if model.activeLine == nil {
+                if model.message == SarvamClient.connect {
+                    Button("Open Accounts",action:answers.onSettings)
+                } else if model.activeLine == nil {
                     Button(model.lesson.isEmpty ? "Read aloud" : "Replay") { model.narrate() }
                 } else {
                     Button("Stop audio") { model.stop() }

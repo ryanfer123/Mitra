@@ -29,7 +29,7 @@ bash script/bundle-helper.sh "$resources/helper"
 node script/lessons.mjs "$resources/lessons.json"
 cp LICENSE "$resources/Fiever-LICENSE.txt"
 cp panel/vendor/LICENSE "$resources/Renderer-LICENSE.txt"
-codesign --force --sign - "$bundle"
+codesign --force --sign "${MITRA_SIGN_IDENTITY:--}" "$bundle"
 codesign --verify "$bundle"
 
 app="$PWD/build/Mitra.app"

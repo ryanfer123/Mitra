@@ -548,7 +548,7 @@ export class TurnRunner {
 
     // The native app rechecks this request. No folder names, pixels or clipboard content come back.
     const explicitLaunch = question !== transcript &&
-      /^(?:please )?open (?:calculator|clock|maps|notes|reminders|calendar|textedit)[.!?]*$/iu.test(question);
+      /^(?:please )?open (?:calculator|clock|maps|notes|reminders|calendar|textedit|weather|stocks|freeform)[.!?]*$/iu.test(question);
     if (!turn.card && !turn.walk && question.length <= 500 && !appPlannerTool(question) && (explicitLaunch || isMacUtility(question))) {
       turn.question = "";
       this.send(turn, { type: "turn.localTool", turnId: turn.id, text: explicitLaunch ? transcript : question });
@@ -1265,10 +1265,18 @@ function isMacUtility(transcript: string): boolean {
   // Only direct commands reach the native control planner. Cowork.task and
   // Cowork.macGoal validate these again before reading a window.
   const goal = words.replace(/^(?:can|could|would|will) you (?:please )?/u, "");
+  if (/^search (?:the web|online|the internet) for .+/u.test(goal)) return true;
   // Local navigation is rechecked against safe labels and live Mac controls.
-  const navigation = goal.match(/^(?:open|launch|bring up|switch to) .{1,64}(?:,? (?:and|then|and then) |, )(?:please )?(?:click|select) (?:on )?(?:the |its )?([a-z ]+?)(?: tab| button)?$/u)
-    ?? goal.match(/^show (?:me )?(?:the )?([a-z ]+) tab in .{1,64}$/u);
-  if (navigation?.[1] && /^(?:search|library|home|favorites|favourites|explore|recents|downloads|browse|history|playlists|cpu|memory|disk|network|energy|discover|bookmarks|overview|albums|photos|collections|artists|songs|podcasts|radio|today|inbox|all|american english|british english)$/u.test(navigation[1])) return true;
+  // Retain explicit tabs, spoken icon names and positional qualifiers. The
+  // Swift parser still owns the allowed actions, labels and actual targets.
+  const positioned = goal.replace(/ (?:on|at) the (?:left|right|top|bottom)(?: side)?$/u, "");
+  const nav = positioned.match(/^(?:open|launch|bring up|switch to) .{1,64}?(?:,? (?:and then|then|and) |, )(?:please )?(?:click|select|go to|switch to) (?:on )?(?:the |its )?([\p{L}\p{M}\p{N} ’'-]+?)(?: (tab|button|icon))?$/u)
+    ?? positioned.match(/^show (?:me )?(?:the )?([\p{L}\p{M}\p{N} ’'-]+) (tab) in .{1,64}$/u)
+    ?? positioned.match(/^in .{1,64}?,? (?:go to|switch to|select|click) (?:on )?(?:the )?([\p{L}\p{M}\p{N} ’'-]+?)(?: (tab|button|icon))?$/u);
+  if (nav?.[1] && !/\b(?:don't|don’t|not|never|instead|without|except|delete|send|buy|pay|submit|execute)\b/u.test(goal)) {
+    if (nav[2] === "tab" && nav[1].length <= 42 && nav[1].split(" ").length <= 5) return true;
+    if (/^(?:search|library|home|favorites|favourites|explore|recents|downloads|browse|history|playlists|cpu|memory|disk|network|energy|discover|bookmarks|overview|albums|photos|collections|artists|songs|podcasts|radio|today|inbox|all|american english|british english|videos|files|documents|calendar|messages|contacts|tags|charts|locations|lists|notifications|mail|globe|magnifying glass|house|heart|star|recent items|recent files|my downloads|music notes?|bell|folder|envelope|film strip|lightning bolt)$/u.test(nav[1])) return true;
+  }
   // Route mixed workspaces as one request. The native parser validates
   // every action and resolves the complete list of installed apps before review.
   if (goal.length <= 500 && /^(?:open|launch|use|switch to|search|find|look up|show (?:me|the)) /u.test(goal)
@@ -1300,13 +1308,13 @@ function isMacUtility(transcript: string): boolean {
   if (/^(?:open|launch|bring up) (?:my |the )?[\p{L}\p{N} .+’-]{1,59} app$/u.test(goal) && !/\b(?:instead|without|never|not|to|in|on|at)\b/u.test(goal)) return true;
   if (/^(?:open|launch|bring up) (?:my |the )?(?:apple )?(?:calender|ical|text edit|clock|calculator|calendar|maps|notes|reminders|mail|textedit)(?: app)?(?:,? (?:and|then|and then|&) |, ).+/u.test(goal)
       && !/\b(?:don't|don’t|do not|never|instead of|without)\b/u.test(goal)) return true;
-  if (/^open (?:calculator|clock|maps|notes|reminders|calendar|textedit)$/u.test(goal)) return false;
+  if (/^open (?:calculator|clock|maps|notes|reminders|calendar|textedit|weather|stocks|freeform)$/u.test(goal)) return false;
   if (/^(?:open|show|bring up|switch to)(?: me)? (?:the )?stop ?watch(?: (?:in|on) (?:the )?clock(?: app)?)?$/u.test(goal)) return true;
-  if (/^(?:open|launch|switch to|go to|bring up) (?:the )?(?:calculator|clock|maps|notes|reminders|calendar|textedit)(?: app)?(?:$|,? (?:and|then|to|in|on|at) .+)/u.test(goal)
+  if (/^(?:open|launch|switch to|go to|bring up) (?:the )?(?:calculator|clock|maps|notes|reminders|calendar|textedit|weather|stocks|freeform)(?: app)?(?:$|,? (?:and|then|to|in|on|at) .+)/u.test(goal)
     && !/\b(?:don't|don’t|do not|never|instead of|without)\b/u.test(goal)) return true;
   return [
     /^(?:use (?:my|this) mac to|control my mac)[,:.?!]? .+/u,
-    /^(?:read a (?:document|pdf)|scan a document)$/u,
+    /^(?:(?:read|scan) (?:a )?(?:documents?|pdf))$/u,
     /^(?:start (?:a )?focus(?: timer)?|(?:pause|resume|stop|cancel) focus(?: timer)?|end focus|(?:focus (?:for )?|start (?:a )?focus timer for )\d{1,3}[- ](?:minutes?|mins?)|start (?:a )?\d{1,3}[- ](?:minutes?|mins?) focus (?:timer|session))$/u,
     /^(?:scan (?:a |my )?folder|choose (?:a )?folder|analy[zs]e (?:a )?folder|folder scan)$/u,
     /^(?:(?:scan|show|analy[zs]e) (?:my )?downloads|scan (?:my )?downloads folder|downloads dikhao)$/u,

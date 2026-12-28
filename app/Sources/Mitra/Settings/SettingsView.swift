@@ -122,6 +122,7 @@ struct SettingsView: View {
     case .permissions: PermissionsPane(model:model)
     case .dashboard: DashboardPane()
     case .cowork: CoworkPane(model: model)
+    case .integrations: IntegrationsPane(model:model)
     case .cards: CardsPane(store: model.store)
     case .general: GeneralPane(model: model)
     case .voice: VoicePane(model: model)

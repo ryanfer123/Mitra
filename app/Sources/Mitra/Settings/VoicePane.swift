@@ -22,12 +22,12 @@ struct VoicePane: View {
       if filter.isEmpty {
         Section {
           Toggle("Dictate into other apps", isOn: Bindable(model.store).dictateAtCursor)
-            .disabled(model.store.keys.sarvam == nil && !model.store.dictateAtCursor)
+            .disabled(model.store.sarvamKey == nil && !model.store.dictateAtCursor)
           if model.store.shortcutUnavailable {
             Text("Shift, Option and Space are in use by another app.").foregroundStyle(.secondary)
           }
         } footer: {
-          if model.store.keys.sarvam == nil {
+          if model.store.sarvamKey == nil {
             Text("Connect Sarvam in Accounts to use dictation.")
           } else {
             Text("Hold Shift, Option and Space to record. Release to send audio to Sarvam and review the draft.")

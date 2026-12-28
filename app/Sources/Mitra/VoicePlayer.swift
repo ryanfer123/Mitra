@@ -20,12 +20,12 @@ final class VoicePlayer {
   /// The speaker doesn't work. The text is ready to show.
   var onFailed: (String) -> Void = { _ in }
 
-  private static let sampleRate = 24_000.0
+  private let sampleRate:Double
   private static let headStart = 0.15  // seconds saved up before playing
 
   private let engine = AVAudioEngine()
   private let node = AVAudioPlayerNode()
-  private let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
+  private let format:AVAudioFormat
 
   /// Pieces not heard yet, in order, and the lines whose last piece has arrived.
   private var unheard: [(line: Int, buffer: AVAudioPCMBuffer)] = []
@@ -37,7 +37,9 @@ final class VoicePlayer {
   /// Goes up on every stop, so reports about sound we threw away are ignored.
   private var generation = 0
 
-  init() {
+  init(sampleRate: Double = 24_000) {
+    self.sampleRate = sampleRate
+    format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
     engine.attach(node)
     engine.connect(node, to: engine.mainMixerNode, format: format)
     // Changing the speaker or headphones stops the engine. Carry on with the new one.
@@ -61,7 +63,7 @@ final class VoicePlayer {
   private func enqueue(_ line: Int, _ pcm: Data) {
     guard let buffer = makeBuffer(pcm) else { return }
     unheard.append((line, buffer))
-    savedSeconds += Double(buffer.frameLength) / Self.sampleRate
+    savedSeconds += Double(buffer.frameLength) / sampleRate
     schedule(buffer)
   }
 
@@ -101,7 +103,7 @@ final class VoicePlayer {
     guard let line = unheard.first?.line, line != startedLine else { return }
     startedLine = line
     let received = unheard.filter { $0.line == line }.reduce(0) { $0 + Double($1.buffer.frameLength) }
-    let seconds = received / Self.sampleRate
+    let seconds = received / sampleRate
     // Until all of its sound has arrived we can only guess. Most lines take 4 seconds or more.
     onLineStarted(line, complete.contains(line) ? seconds : max(seconds, 4))
   }

@@ -2,20 +2,23 @@ import Foundation
 
 /// Never split a composed character or let a page select a different origin.
 public enum VisibleInput {
-  public static let home = URL(string:"https://duckduckgo.com/")!
-  public static func trusted(_ url:URL?, result:String? = nil) -> Bool {
-    guard let url, url.scheme == "https", url.host()?.lowercased() == home.host(),
-          url.user() == nil, url.password() == nil, url.port == nil,
-          url.path == "/" || url.path.isEmpty else { return false }
-    if let result {
-      let parts = URLComponents(string:url.absoluteString.replacingOccurrences(of:"+",with:"%20"))
-      let values = parts?.queryItems?.filter { $0.name == "q" }
-      return values?.count == 1 && values?.first?.value == result
-    }
-    // A blank landing page can carry browser attribution parameters.
-    guard let parts = URLComponents(url:url,resolvingAgainstBaseURL:false) else { return false }
-    return url.fragment == nil && !(parts.queryItems ?? []).contains { ["q","query","url","redirect","next"].contains($0.name.lowercased()) }
+  /// A browser address bar also accepts URLs, scripts and local paths. Only
+  /// submit ordinary search terms. Never follow an address supplied as a query.
+  public static func webQuery(_ input:String) -> Bool {
+    guard !prefixes(input).isEmpty, input.count <= 320, input == input.trimmingCharacters(in:.whitespacesAndNewlines),
+          !input.contains(where:{ ":/\\@!%".contains($0) }),
+          !input.hasPrefix("~"), !input.hasPrefix("?"), !input.hasPrefix(">"),
+          !input.contains(/(?i)^[^\s]+[.。．｡][^\s]+$/) else { return false }
+    return input.contains { $0.isLetter || $0.isNumber }
+  }
 
+  /// Verify the resulting HTTPS search, including a literal plus in C++.
+  public static func searchResult(_ url:URL?, query:String) -> Bool {
+    guard let url, url.scheme == "https", url.user() == nil, url.password() == nil, url.port == nil,
+          let host = url.host(), !host.isEmpty,
+          let parts = URLComponents(string:url.absoluteString.replacingOccurrences(of:"+",with:"%20")) else { return false }
+    let values = (parts.queryItems ?? []).filter { ["q","query","p","text","search"].contains($0.name.lowercased()) }
+    return values.count == 1 && values[0].value?.utf16.elementsEqual(query.utf16) == true
   }
 
   // Foundation groups zero-width joiners with controls, but they also
@@ -67,12 +70,13 @@ extension VisibleInput {
   ) async -> Stop? {
     // Avoid transient trailing spaces in WebKit fields. Send whitespace
     // with the next visible grapheme, then verify the full prefix as usual.
-    let chunks = prefixes(text).filter { prefix in
+    let prefixesToType = prefixes(text).filter { prefix in
       !inserting || prefix.utf16.count == text.utf16.count || prefix.last?.isWhitespace != true
     }
-    guard !chunks.isEmpty, !inserting || original.isEmpty else { return .text }
-    // Replace the old query with the first prefix in one field-specific edit.
-    // A separate delete could leave a blank field if focus moves or typing fails.
+    guard !prefixesToType.isEmpty, !inserting || original.isEmpty else { return .text }
+    // Changing a populated native search can rebuild the results and invalidate
+    // its AX element. Commit the full replacement once, then only read it back.
+    let chunks = original.isEmpty ? prefixesToType : [text]
     var previous: String?
     var expected = original
     // The last iteration is a read-only confirmation of the complete text.

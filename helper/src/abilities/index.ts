@@ -6,6 +6,7 @@
  *
  * To add an ability: write one file like weather.ts, then add one line to createAbilities().
  */
+import { SearchSetupRequired } from "../search/sarvam.ts";
 import { z } from "zod";
 import { ServiceError } from "../errors.ts";
 import type { Tool } from "../models/types.ts";
@@ -103,7 +104,7 @@ export async function runAbility(
     return `Not done: wrong input (${wrong.join(", ")}).`;
   }
 
-  const tooLate = AbortSignal.timeout(ABILITY_LIMIT_MS);
+  const tooLate = AbortSignal.timeout(["search_web","find_videos"].includes(call.name) ? 45_000 : ABILITY_LIMIT_MS);
   const signal = AbortSignal.any([context.signal, tooLate]);
   try {
     // An ability that forgets to listen to the signal must not hang the answer either.
@@ -119,6 +120,7 @@ export async function runAbility(
 
 /** Why it failed, in words the model can pass on to the user. */
 function reasonFor(error: unknown, tooLate: boolean): string {
+  if (error instanceof SearchSetupRequired) return "live search is off. Enable Sarvam web search under Settings → Integrations, or say ‘Search the web for …’ to use the browser. Never invent results.";
   if (!(error instanceof ServiceError)) return tooLate ? "it took too long." : "something went wrong.";
   const { service } = error;
   switch (error.problem) {

@@ -4,14 +4,15 @@ import MitraCore
 import ScreenCaptureKit
 
 /// Only called by the executor of a reviewed, named Mac navigation step.
-/// Never ask for permissions here, capture a display, or use the chat image pipeline.
+/// An explicit Settings check can verify access when the preflight is stale.
+
 @MainActor enum CoworkWindowReader {
   // A cold Vision request can outlive the foreground task. Limit the
   // executor's wait and never queue another image behind a stuck request.
   private static var recognitionInFlight = false
 
   static func match(_ request:NamedControl, app:NSRunningApplication, window:AXUIElement, candidates:[CGRect],
-                    settings:SettingsStore, valid:()->Bool) async -> CGRect? {
+                    settings:SettingsStore, onDenial:()->Void = {}, valid:()->Bool) async -> CGRect? {
     guard settings.coworkWindowRecognition, let bundle = app.bundleIdentifier,
           let frame = MacControls.frame(window), !frame.isEmpty else { return nil }
     let pid = app.processIdentifier
@@ -28,11 +29,12 @@ import ScreenCaptureKit
       if let field = LiveInput.element(root,"AXFocusedUIElement"),
          MacControls.attr(field,"AXSubrole") as? String == "AXSecureTextField" ||
          MacControls.attr(field,"AXProtectedContent") as? Bool == true { return false }
-      return CoworkWindowText.permitted(enabled:settings.coworkWindowRecognition,accessibility:AXIsProcessTrusted(),
-        recording:ScreenCapturer.isAllowed,secureInput:IsSecureEventInputEnabled(),
+      return CoworkWindowText.eligible(enabled:settings.coworkWindowRecognition,accessibility:AXIsProcessTrusted(),
+        secureInput:IsSecureEventInputEnabled(),
         bundle:bundle,excluded:settings.blockedIDs)
     }
-    guard allowed(), !recognitionInFlight, (1...20).contains(candidates.count) else { return nil }
+    guard !recognitionInFlight, (1...20).contains(candidates.count), allowed() else { return nil }
+    guard ScreenCapturer.access.local else { onDenial(); return nil }
     let started = ContinuousClock.now
     var event = "window_unavailable"
     defer { TurnTiming().cowork(0,action:event,since:started) }
@@ -67,6 +69,10 @@ import ScreenCaptureKit
       guard let result = finished, allowed() else { return nil }
       event = candidates.contains(result) ? "window_icon" : "window_label"
       return result
+    } catch let error as SCStreamError where error.code == .userDeclined {
+      ScreenCapturer.record(.denied)
+      onDenial()
+      return nil
     } catch { return nil }
   }
 }

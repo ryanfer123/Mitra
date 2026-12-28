@@ -26,10 +26,10 @@ public enum Cowork {
       return "Open " + app + " and " + task
     }
     // A plain app launch already has a fast path that needs no screen controls.
-    if !addressed, words.wholeMatch(of: /open (?:calculator|clock|maps|notes|reminders|calendar|textedit)/) != nil {
+    if !addressed, words.wholeMatch(of: /open (?:calculator|clock|maps|notes|reminders|calendar|textedit|weather|stocks|freeform)/) != nil {
       return nil
     }
-    guard words.firstMatch(of: /^(?:open|launch|switch to|go to|bring up) (?:the )?(?:calculator|clock|maps|notes|reminders|calendar|textedit)(?: app)?(?:$|,? (?:and|then|to|in|on|at) .+)/) != nil,
+    guard words.firstMatch(of: /^(?:open|launch|switch to|go to|bring up) (?:the )?(?:calculator|clock|maps|notes|reminders|calendar|textedit|weather|stocks|freeform)(?: app)?(?:$|,? (?:and|then|to|in|on|at) .+)/) != nil,
           words.firstMatch(of: /\b(?:don't|don’t|do not|never|instead of|without)\b/) == nil else { return nil }
     return text
   }

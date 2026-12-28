@@ -1,3 +1,4 @@
+import AppKit
 import MitraCore
 import SwiftUI
 
@@ -12,6 +13,13 @@ struct PermissionsPane: View {
           Spacer()
           if model.permissions.accessibility { Text("Allowed").foregroundStyle(.secondary) }
           else { Button("Open Accessibility",action:model.permissions.openAccessibility) }
+        }
+        if !model.permissions.accessibility {
+          Text("Already enabled? Remove the old entry in Accessibility, add this copy, then reopen Mitra.")
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+          Button("Show this copy of Mitra in Finder") {
+            NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+          }.buttonStyle(.link)
         }
         HStack {
           Text("Microphone")

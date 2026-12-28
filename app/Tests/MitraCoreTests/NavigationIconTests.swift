@@ -2,7 +2,7 @@ import AppKit
 import Testing
 @testable import MitraCore
 
-@MainActor @Suite struct NavigationIconTests {
+@MainActor @Suite(.serialized) struct NavigationIconTests {
   let window = CGRect(x:-250,y:180,width:240,height:120)
   let left = CGRect(x:-230,y:200,width:80,height:80)
   let right = CGRect(x:-110,y:200,width:80,height:80)
@@ -179,5 +179,22 @@ extension NavigationIconTests {
     let image = try #require(canvas.cgImage(forProposedRect:nil,context:nil,hints:nil))
     #expect(try await CoworkWindowText.find(target,image:image,window:bounds,
       candidates:[CGRect(x:125,y:27,width:155,height:96)],icons:.shared) == nil)
+  }
+}
+
+extension NavigationIconTests {
+  @Test(arguments:["🔍","🔎","🗑️","❌","📤","⚙️","🔒","🎤","⚪","🔘","🟡"], [false,true])
+  func alternateToolbarGraphics(_ glyph:String, dark:Bool) async throws {
+    let target = try #require(NamedControl("Open Field Lab and click Search"))
+    let canvas = NSImage(size:window.size)
+    canvas.lockFocus()
+    (dark ? NSColor(white:0.24,alpha:1) : NSColor.white).setFill()
+    CGRect(origin:.zero,size:window.size).fill()
+    (glyph as NSString).draw(at:NSPoint(x:50,y:50),withAttributes:[.font:NSFont.systemFont(ofSize:13)])
+    canvas.unlockFocus()
+    let image = try #require(canvas.cgImage(forProposedRect:nil,context:nil,hints:nil))
+    let result = try await CoworkWindowText.find(target,image:image,window:window,
+                                                 candidates:[left,right],icons:.shared)
+    #expect(result == (["🔍","🔎"].contains(glyph) ? left : nil))
   }
 }

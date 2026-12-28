@@ -19,6 +19,7 @@ import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { rowFor, buttonsFor } from "./abilities/jobs.ts";
+import { sarvamSearch } from "./search/sarvam.ts";
 import { searchAbility } from "./abilities/search.ts";
 import { weatherAbility } from "./abilities/weather.ts";
 import { AppActions } from "./actions/appActions.ts";
@@ -35,18 +36,15 @@ import { ConversationStore } from "./history/store.ts";
 import { MemoryBook } from "./memory/book.ts";
 import { Learner } from "./memory/learner.ts";
 import { JobStore } from "./jobs/store.ts";
-import { claudeReadiness, codingRobot } from "./robots/coding.ts";
+import { codingRobot } from "./robots/coding.ts";
 import { merge } from "./robots/projectCopy.ts";
 import { filesRobot } from "./robots/files.ts";
 import { undoMoves } from "./robots/moves.ts";
 import { researchRobot } from "./robots/research.ts";
 import { BuildWatcher } from "./builds/watcher.ts";
 import { AppPlaces } from "./places/appPlaces.ts";
-import { createBrave } from "./search/brave.ts";
 import { createVisualAssist } from "./models/visualAnswer.ts";
 import { createSarvam } from "./speech/sarvam.ts";
-import { VoiceBackup } from "./speech/backup.ts";
-import { createMacVoice } from "./speech/macVoice.ts";
 import { cachedVoice } from "./speech/cache.ts";
 import { createVoice } from "./speech/voices.ts";
 import { writeOpening } from "./opening.ts";
@@ -78,10 +76,13 @@ const envFile = readEnvFile(process.env.MITRA_ENV_FILE);
 if (performance.now() - loadStarted > 250) log("configuration_read " + Math.round(performance.now() - loadStarted) + " ms");
 
 // The current settings. "configure" replaces them; until then only the .env file counts.
-let keys: ApiKeys = mergeKeys({}, envFile);
+const sarvamOnly = (provided: ApiKeys):ApiKeys => ({ sarvam: mergeKeys(provided,envFile).sarvam });
+let keys: ApiKeys = sarvamOnly({});
 let modelId: string = DEFAULT_MODEL;
 let fast = false;
 let voiceId = "";
+let searchAgent:string | undefined;
+const search = () => sarvamSearch({key:keys.sarvam,agent:searchAgent});
 let region: string | undefined;
 const weatherService = () => createOpenMeteo({ region, timing: (event, ms) => log(event + " " + Math.round(ms) + " ms") });
 let forecasts = weatherService();
@@ -124,7 +125,7 @@ const sendHistory = () => send({ type: "history", entries: conversations.newest(
 const github = () => createGitHub({ token: envFile.GITHUB_TOKEN });
 const builds = new BuildWatcher({ github, send });
 
-// Background robots. Research uses the cheap model, coding uses the Claude Code on this Mac.
+// Background robots. All jobs use Sarvam. Local coding CLIs are disabled.
 const jobStore = new JobStore(
   process.env.MITRA_JOBS_DIR ?? join(homedir(), "Library", "Application Support", "Mitra", "jobs"),
 );
@@ -143,19 +144,20 @@ const google = createGoogleAuth({
 const gmail = createGmail(google);
 /** One download for search and cards: a photo the search checked reaches its card at once. */
 const photo = createPhotoDownload();
-const claudeReady = claudeReadiness();
+
 const jobs = new JobManager({
   store: jobStore,
   robots: {
     research: researchRobot({
       model: () => createModel(CHEAP_MODEL, keys),
       abilities: [
-        searchAbility(() => createBrave({ key: keys.brave, region })),
+        searchAbility(search),
         weatherAbility({ weather: () => forecasts, city: () => city }),
       ],
     }),
     coding: codingRobot({
       jobFolder: (id) => jobStore.folderFor(id),
+      claudePlaces: [], codexPlaces: [],
       apiModel: () => createModel(modelId, keys),
     }),
     files: filesRobot({ model: () => createModel(CHEAP_MODEL, keys), jobFolder: (id) => jobStore.folderFor(id) }),
@@ -182,7 +184,7 @@ async function jobButton(id: string, button: JobButton) {
       jobs.stop(id);
       break;
     case "retry":
-      jobs.retry(id);
+      if (keys.sarvam) jobs.retry(id);
       break;
     case "dismiss":
       jobs.dismiss(id);
@@ -210,6 +212,7 @@ async function jobButton(id: string, button: JobButton) {
       if (job.copy) execFile("open", ["-a", "Visual Studio Code", job.copy.path], (error) => error && execFile("open", [job.copy!.path], () => {}));
       break;
     case "merge": {
+      if (!keys.sarvam) return;
       if (!job.copy || !job.place || merging.has(id)) return; // a double click merges once
       merging.add(id);
       try {
@@ -246,15 +249,6 @@ function logWalk(what: string): void {
   log(`walk ${new Date().toTimeString().slice(0, 8)} ${what}`);
 }
 
-/** When the chosen voice doesn't answer, the Mac's own voice reads the rest. */
-const backup = new VoiceBackup({
-  mac: createMacVoice(),
-  tell: (message) => {
-    log("the Mac's voice took over");
-    send({ type: "notice", message });
-  },
-});
-
 function makeChat() {
   return createModel(modelId, keys, { fast, onFastRefused: () => log("fast mode refused, answering at normal speed") });
 }
@@ -266,20 +260,15 @@ const currentChat = () => chat ??= makeChat();
 // long as the helper does, so changing a setting doesn't make it forget the conversation.
 const runner = new TurnRunner({
   stt: () => createSarvam({ key: keys.sarvam }),
-  tts: () => backup.behind(speech ??= cachedVoice(createVoice(voiceId, keys))),
+  tts: () => speech ??= cachedVoice(createVoice(voiceId, keys)),
   model: currentChat,
   visualAssist: createVisualAssist(() => keys.sarvam, fetch, log),
   opening: (ask, signal) => writeOpening(currentChat(), ask, signal),
-  modelService: () => {
-    // createModel uses the default model for an ID it doesn't know, so we do the same here.
-    const id = MODELS.some((m) => m.id === modelId) ? modelId : DEFAULT_MODEL;
-    const vendor = MODELS.find((m) => m.id === id)!.vendor;
-    return { sarvam: "Sarvam", anthropic: "Anthropic", openai: "OpenAI" }[vendor] as "Sarvam" | "Anthropic" | "OpenAI";
-  },
+  modelService: () => "Sarvam",
   walk: walks,
   abilities: [
     ...createAbilities({
-      search: () => createBrave({ key: keys.brave, region }),
+      search,
       photo,
       weather: () => forecasts,
       city: () => city,
@@ -288,12 +277,7 @@ const runner = new TurnRunner({
       builds: { github, watcher: builds },
       gmail: () => gmail,
       jobs,
-      codingReady: async () => {
-        const info = MODELS.find((m) => m.id === modelId) ?? MODELS.find((m) => m.id === DEFAULT_MODEL)!;
-        const hasKey = Boolean(keys[info.vendor]);
-        if (hasKey) return undefined;
-        return claudeReady();
-      },
+      codingReady: async () => keys.sarvam ? undefined : "Add your Sarvam key in Settings.",
       actions,
       memory,
     }),
@@ -331,7 +315,7 @@ async function tryVoice(id: string, voice: string) {
   sample?.abort();
   const mine = (sample = new AbortController());
   try {
-    const speaker = createVoice(voice, keys, true);
+    const speaker = createVoice(/^[a-f0-9]{32}$/i.test(voice) ? "ishita" : voice, keys, true);
     // Auditions should never silently substitute another speaker. Bound the wait
     // even if a provider stalls after delivering the first part of a sample.
     const sound = withTimeLimit({
@@ -356,10 +340,11 @@ async function tryVoice(id: string, voice: string) {
 function handle(message: AppMessage): void {
   switch (message.type) {
     case "configure":
-      keys = mergeKeys(message.keys, envFile);
-      modelId = message.model;
+      keys = sarvamOnly(message.keys);
+      searchAgent = message.searchAgent;
+      modelId = MODELS.find(m => m.vendor === "sarvam" && m.id === message.model)?.id ?? DEFAULT_MODEL;
       fast = message.fast ?? false;
-      voiceId = message.voiceId;
+      voiceId = /^[a-f0-9]{32}$/i.test(message.voiceId) ? "ishita" : message.voiceId;
       if (region !== message.region || city !== message.city) {
         region = message.region;
         city = message.city;
@@ -368,7 +353,6 @@ function handle(message: AppMessage): void {
       learns = message.learn ?? true;
       chat = undefined;
       speech = undefined;
-      backup.reset(); // perhaps there is a new key
       break;
     case "turn.start":
       sample?.abort();
@@ -382,6 +366,10 @@ function handle(message: AppMessage): void {
       void runner.end(message.turnId, message.focus);
       break;
     case "turn.text":
+      if (!keys.sarvam) {
+        send({ type:"turn.failed", turnId:message.turnId, message:"Add your Sarvam key in Settings." });
+        break;
+      }
       sample?.abort();
       void runner.reply(message.turnId, message.text, message.focus);
       break;
@@ -430,6 +418,10 @@ function handle(message: AppMessage): void {
       break;
     case "key.check":
       // checkKey never throws, whatever the service answers.
+      if (message.service !== "sarvam") {
+        send({ type:"key.checked", id:message.id, result:"missing" });
+        break;
+      }
       void checkKey(message.service, message.key ?? keys[message.service]).then((result) =>
         send({ type: "key.checked", id: message.id, result }),
       );
@@ -449,7 +441,7 @@ function handle(message: AppMessage): void {
       jobButton(message.id, message.button).catch(() => log("a dock button failed"));
       break;
     case "job.answer":
-      jobs.answer(message.id, message.text);
+      if (keys.sarvam) jobs.answer(message.id, message.text);
       break;
     case "app.did":
       actions.answer(message);

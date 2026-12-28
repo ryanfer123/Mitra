@@ -8,7 +8,7 @@ From the repository root, build and launch the development app. Quit any install
 ./script/build_and_run.sh --verify
 ```
 
-The script creates `build/Mitra.app`, launches it and checks that the helper starts. Open **⌥ Space** and try **Water cycle** without setting up a provider.
+The script creates `build/Mitra.app`, launches it and checks that the helper starts. Connect your Sarvam key in **Settings → Accounts**, then open **⌥ Space** and try **Water cycle**. For a no-key smoke test, use an isolated profile and verify that both a typed question and a Cowork action lead to Accounts.
 
 ## Run the tests
 
@@ -19,6 +19,7 @@ swift test --package-path app
 node --test cloud/server.test.mjs script/confirmation.test.mjs script/workspace-preview.test.mjs
 node script/sync-clock.mjs --check
 node panel/sync-lesson.mjs --check
+bash script/sample-reader/verify.sh
 ```
 
 The development bundle uses your installed Node path and can reference an ignored local `.env` containing `SARVAM_API_KEY`. Rebuild after moving the checkout or Node. The release script excludes that development configuration. Provider tests use simulated responses and local loopback servers. The native OCR tests use Apple Vision on generated images. These checks do not exercise a physical microphone or a live provider account.

@@ -2434,6 +2434,11 @@ describe("Sarvam planner turns", () => {
 
 
 it.each([
+  ["Cowork, open Sample Reader and select the Reading Queue tab on the right", "open Sample Reader and select the Reading Queue tab on the right"],
+  ["Open Sample Reader and select Files", "Open Sample Reader and select Files"],
+  ["In Music, click the magnifying glass icon", "In Music, click the magnifying glass icon"],
+  ["Show the संगीत tab in Studio", "Show the संगीत tab in Studio"],
+  ["Open Field Lab and search for rainfall", "Open Field Lab and search for rainfall"],
   ["Open Activity Monitor and select Memory", "Open Activity Monitor and select Memory"],
   ["Show the Network tab in Activity Monitor", "Show the Network tab in Activity Monitor"],
   ["Open Activity Monitor and select Memory, then open Calculator and tile them", "Open Activity Monitor and select Memory, then open Calculator and tile them"],
@@ -2462,6 +2467,9 @@ it.each([
   ["Co work. Open Maps.", "Co work. Open Maps."],
   ["Cowork mode, open Reminders.", "Cowork mode, open Reminders."],
   ["Cowork, read a PDF", "read a PDF"],
+  ["Cowork, scan documents", "scan documents"],
+  ["Search the web for monsoon in Mumbai", "Search the web for monsoon in Mumbai"],
+  ["Search online for C++", "Search online for C++"],
   ["Cowork, scan my downloads", "scan my downloads"],
   ["Cowork, focus for 25 minutes", "focus for 25 minutes"],
 ])("routes a spoken task without prompting for a category: %s", async (text, goal) => {

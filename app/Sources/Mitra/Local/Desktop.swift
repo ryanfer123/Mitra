@@ -6,13 +6,7 @@ enum Desktop {
     @concurrent
     static func capture(excluding hidden: Set<String> = []) async throws -> CaptureOutcome {
         try Task.checkCancellation()
-        let access = await ScreenCapturer.checkAccess()
-        try Task.checkCancellation()
-        switch access {
-        case .denied: return .permissionRequired
-        case .unavailable: return .unavailable
-        case .allowed: break
-        }
+        guard ScreenCapturer.access.local else { return .permissionRequired }
         guard let selection = await RegionPicker.choose() else { return .cancelled }
         try Task.checkCancellation()
         do {

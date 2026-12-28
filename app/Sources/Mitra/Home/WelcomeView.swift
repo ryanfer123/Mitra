@@ -54,7 +54,7 @@ struct WelcomeView: View {
       HStack(spacing: 14) {
         Button("Skip tour", action: start).keyboardShortcut(.cancelAction).buttonStyle(.link)
         if tour.step == .talk {
-          Button("Set up voice", action: accounts).buttonStyle(.link)
+          Button("Connect Sarvam", action: accounts).buttonStyle(.link)
         }
         Spacer()
         if tour.step != .open {
@@ -120,7 +120,7 @@ struct WelcomeView: View {
       else { "Hold both keys, then release. Your microphone stays off during practice." }
     case .tasks:
       switch tour.activity {
-      case .lesson: "Your Mac reads this lesson aloud offline."
+      case .lesson: "Connect Sarvam in Accounts for lessons and voice."
       case .type: "Type your question in the launcher and press Return to send it."
       case .folder: "Compare file sizes on your Mac. Mitra skips hidden files and subfolders."
       case .capture: "Select text on screen to read it on your Mac. macOS may ask for Screen Recording permission."

@@ -43,6 +43,7 @@ enum SettingsSnapshots {
     refused[.openai] = .refused
     refused[.brave] = .unsure
     let basic = [
+      ("integrations",model(keys,fine) { $0.showForSnapshot(pane:.integrations) }),
       ("permissions", model(keys, fine) { $0.showForSnapshot(pane: .permissions) }),
       ("cowork-auto", model(keys, fine) {
         $0.showForSnapshot(pane: .cowork)

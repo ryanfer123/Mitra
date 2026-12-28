@@ -3,7 +3,7 @@ import { showWaterCycle } from "./waterCycle.ts";
 import {z} from "zod/v4";
 import {defineComponent, type Component} from "../vendor/threejs-lang.mjs";
 import {el, text} from "./cards.ts";
-import {rainbowArt, stageArt} from "./stageArt.ts";
+import {rainbowArt, stageArt, processArt} from "./stageArt.ts";
 import {actionIcon} from "./icons.ts";
 
 interface StudyView extends Record<string,unknown> { root:HTMLElement; signature:string }
@@ -88,6 +88,10 @@ const Pathway=defineComponent<StudyView>({
         /refract|dispers|sunlight|raindrop|water drop|light bends|reflect|अपवर्तन|विक्षेपण|प्रकाश|बूंद|बूँद|रोशनी/i.test(subject)) {
       el("div","study-rays",root).append(rainbowArt());
     }
+    else {
+      const scene=processArt(subject);
+      if(scene) el("div","study-scene",root).append(scene);
+    }
     const list=el("ol","study-path",root);
     const steps: HTMLButtonElement[]=[];
     function expand(button:HTMLButtonElement, open:boolean) {
@@ -97,6 +101,7 @@ const Pathway=defineComponent<StudyView>({
     for (const [i,stage] of stages.entries()) {
       const item=el("li","",list);
       const button=el("button","study-step",item);
+      item.style.setProperty("--stage-index",String(i));
       button.type="button";
       const thumb=el("span","study-symbol",button);
       thumb.append(stageArt(text(stage.name),text(stage.icon)) ?? String(i+1));
@@ -131,7 +136,12 @@ const Pathway=defineComponent<StudyView>({
     });
     function focusStep(index:number) {
       current=index;
-      steps.forEach((button,i)=>expand(button,index<0 || i===index));
+      steps.forEach((button,i)=>{
+        expand(button,index<0 || i===index);
+        button.parentElement?.classList.toggle("current-step",index===i);
+        if(i===index) button.setAttribute("aria-current","step");
+        else button.removeAttribute("aria-current");
+      });
       toggle.textContent=index<0?(hindi?"एक-एक चरण":"Step through"):(hindi?"सभी दिखाएँ":"Show all");
       status.textContent=index<0?"":(index+1)+" / "+steps.length;
       next.hidden=index<0;

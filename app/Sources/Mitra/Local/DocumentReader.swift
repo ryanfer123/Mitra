@@ -18,7 +18,7 @@ final class DocumentReader: NSObject, NSWindowDelegate {
       return
     }
     NSApp.activate()
-    guard settings.keys.sarvam?.isEmpty == false else {
+    guard settings.sarvamKey?.isEmpty == false else {
       return show(.error("Connect Sarvam in Settings → Accounts to read documents."))
     }
     let panel = NSOpenPanel()
@@ -47,7 +47,7 @@ final class DocumentReader: NSObject, NSWindowDelegate {
         return self.cancel()
       }
       let language = DocumentParse.languages[languages.indexOfSelectedItem].1
-      guard let key = settings.keys.sarvam, !key.isEmpty else { return self.show(.error(Self.message(.access))) }
+      guard let key = settings.sarvamKey, !key.isEmpty else { return self.show(.error(Self.message(.access))) }
       let scoped = file.startAccessingSecurityScopedResource()
       defer { if scoped { file.stopAccessingSecurityScopedResource() } }
       self.show(.working)

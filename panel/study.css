@@ -137,3 +137,40 @@ body.planet .study:has(.study-quiz.return) #lesson:not([hidden]):has(#caption[hi
 .study .script-sample {font-size:clamp(18px,6cqi,24px);line-height:1.55;text-wrap:pretty}
 .script-result {margin:18px 0 12px}
 .study button.script-toggle {min-inline-size:8.5em;text-align:center}
+
+/* A narrow floating card needs room for script marks and a visible reading path. */
+.study:has(.study-path) {padding:clamp(14px,4vw,22px);border-radius:20px}
+.study:has(.study-path) .study-title {
+  font-size:clamp(20px,5.4cqi,25px);letter-spacing:-.025em;line-height:1.32;text-wrap:balance
+}
+.study-scene {margin-top:14px;border-radius:12px;overflow:hidden}
+.study-scene svg {width:100%;display:block}
+.study-path {margin-top:16px}
+.study-path li {padding:0 0 12px 46px}
+.study .study-path .study-step {
+  margin-left:-46px;width:calc(100% + 46px);gap:12px;
+  min-height:34px;padding:0;font-size:15px;line-height:1.4
+}
+.study .study-path .study-step:hover {text-decoration:none}
+.study-path li:not(:last-child):after {left:16px;top:38px;bottom:4px;border-color:color-mix(in srgb,var(--fv-muted) 26%,transparent)}
+.study-path .study-detail {line-height:1.48;margin-top:1px;text-wrap:pretty}
+.study-path .study-symbol {
+  color:var(--fv-accent);border-radius:50%;width:34px;height:34px;
+  font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;
+  background:color-mix(in srgb,currentColor 11%,var(--fv-surface))
+}
+.study-path li:nth-child(3n+2) .study-symbol {color:var(--study-success)}
+.study-path li:nth-child(3n+3) .study-symbol {color:light-dark(#975320,#ffc185)}
+.study-path .study-sentence {min-height:36px;padding-top:4px}
+.study-path .study-sentence .study-symbol {top:0}
+.study-path .current-step strong {color:var(--fv-accent)}
+.study-path .current-step .study-symbol {background:var(--fv-accent);color:var(--fv-surface)}
+.study-path+.study-footer {border-top:1px solid var(--fv-line);padding-top:12px;margin-top:15px}
+.study-path+.study-footer button {padding-inline:14px;border-radius:10px;font-size:13px}
+.study-path+.study-footer .secondary {padding-inline:4px;color:var(--fv-accent)}
+.study-path .study-step[aria-expanded=false] .study-symbol {background:transparent;color:var(--fv-muted)}
+@media(prefers-reduced-motion:no-preference) {
+  .study-drift {stroke-dasharray:6 5;animation:vapour 1.7s linear 3}
+  @keyframes vapour {to{stroke-dashoffset:-22}}
+  .study-path li {animation:fv-arrive .24s ease-out both;animation-delay:calc(42ms * var(--stage-index))}
+}

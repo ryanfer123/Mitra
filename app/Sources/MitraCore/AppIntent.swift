@@ -10,13 +10,19 @@ public enum AppIntent {
     return String(m.1)
   }
 
+  public static let defaultBrowser = "Default browser"
+
   /// Use a browser hint for ambiguous phrases like "find hotels in Mumbai".
   /// Explicit "open <app> and search" works with any installed app.
   public static func search(_ line:String) -> (app:String, query:String)? {
     guard !line.contains(/(?i)\b(?:never|don't|don’t|do not|instead of|without|then (?:book|send|buy|delete|click|open))\b/) else { return nil }
     let app: String
     var query: String
-    if let m = line.wholeMatch(of: /(?i)(?:open|launch|use|switch to) (.{1,80}?)(?:,? (?:and then|then|and|to) |, )(?:search(?: for)?|find|look up) (.+)/) {
+    if let m = line.wholeMatch(of: /(?i)search (?:the web|online|the internet) for (.+)/) {
+      app = defaultBrowser
+      query = String(m.1)
+      guard VisibleInput.webQuery(query) else { return nil }
+    } else if let m = line.wholeMatch(of: /(?i)(?:open|launch|use|switch to) (.{1,80}?)(?:,? (?:and then|then|and|to) |, )(?:search(?: for)?|find|look up) (.+)/) {
       app = String(m.1)
       query = String(m.2)
     } else if let m = line.wholeMatch(of: /(?i)(?:search(?: for)?|look up|find|open|show me) (.+) (in|on|using|with) (.{1,80})/) {

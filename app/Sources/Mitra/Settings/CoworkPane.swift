@@ -54,8 +54,14 @@ struct CoworkPane: View {
           if !model.permissions.accessibility {
             Button("Open Accessibility settings", action:model.permissions.openAccessibility)
           }
-          if !model.permissions.screenRecording {
+          if model.permissions.localScreenAllowed {
+            Label("Screen access available",systemImage:"checkmark.circle").foregroundStyle(.secondary)
+          } else if model.permissions.screenCheck == .denied {
             Button("Open Screen Recording settings", action:model.permissions.openScreenRecording)
+          } else {
+            Button(model.permissions.checkingScreen ? "Checking…" : "Check screen access") {
+              Task { await model.permissions.checkScreenAccess() }
+            }.disabled(model.permissions.checkingScreen)
           }
         }
       } footer: {

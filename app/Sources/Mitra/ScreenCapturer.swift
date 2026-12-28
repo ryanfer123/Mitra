@@ -22,10 +22,23 @@ struct ScreenCapturer {
   /// The longer side of a snapshot, in pixels. Matches the plan's limit for the model's image input.
   static let maxSide: CGFloat = 2048
 
-  /// Passive hint only. Keep background capture conservative even if an explicit check succeeds.
-  static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
+  typealias Access = ScreenAccess.Check
+  private static let evidence = Mutex(ScreenAccess())
 
-  enum Access: Sendable, Equatable { case allowed, denied, unavailable }
+  static var access:ScreenAccess {
+    let preflight = CGPreflightScreenCaptureAccess()
+    return evidence.withLock {
+      $0.refresh(preflight)
+      return $0
+    }
+  }
+
+  static var isAllowed:Bool { access.passive }
+
+  static func record(_ result:Access) {
+    let preflight = CGPreflightScreenCaptureAccess()
+    evidence.withLock { $0.record(result,preflight:preflight) }
+  }
 
   /// Explicit user requests only. ScreenCaptureKit may prompt. Discard the list immediately
   /// and never start a stream, request an image, or change automatic sharing preferences.
@@ -45,19 +58,9 @@ struct ScreenCapturer {
     }
     defer { check.cancel() }
     let result = await results(of: [check], within: .seconds(30))
-    return result[0] ?? .unavailable
-  }
-
-  /// A flag that can be safely read and changed from any thread.
-  private static let hasAsked = Mutex(false)
-
-  /// Shows the macOS Screen Recording prompt, but only the first time in each launch.
-  static func askOnce() {
-    let isFirst = hasAsked.withLock { asked in
-      defer { asked = true }
-      return !asked
-    }
-    if isFirst { _ = CGRequestScreenCaptureAccess() }
+    let outcome = result[0] ?? .unavailable
+    if !Task.isCancelled { record(outcome) }
+    return outcome
   }
 
   /// One snapshot of `display`, without the windows of apps whose bundle IDs are in `blocked`.
@@ -67,15 +70,15 @@ struct ScreenCapturer {
     display: CGDirectDisplayID, hiding blocked: Set<String>, showing widgets: Set<CGWindowID>, menuBar: Bool = false,
     sourceRect: CGRect? = nil, explicitLocal: Bool = false
   ) async throws(Failure) -> CGImage {
-    // An explicit on-device read goes through Apple's permission check in grab() itself.
-    // A negative preflight can be stale after a rebuild or permission change.
-    guard explicitLocal || Self.isAllowed else { throw .notAllowed }
+    // Only Settings can initiate a check when access is unknown.
+    guard (explicitLocal ? Self.access.local : Self.isAllowed) else { throw .notAllowed }
     do {
       try Task.checkCancellation()
       return try await grab(display: display, hiding: blocked, showing: widgets, menuBar: menuBar, sourceRect: sourceRect)
     } catch let error as Failure {
       throw error
     } catch let error as SCStreamError where error.code == .userDeclined {
+      Self.record(.denied)
       throw .notAllowed
     } catch {
       throw .failed

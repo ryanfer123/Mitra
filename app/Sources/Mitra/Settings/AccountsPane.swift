@@ -1,11 +1,4 @@
-// Settings > Accounts: the API keys, each with a mark that says whether it works, and Gmail.
-//
-//   Sarvam                                    ✓  ⋯      saved: change or remove it from the menu
-//   Hears you, and speaks
-//   ─────────────────────────────────────────────
-//   OpenAI                                              open: paste, and it is checked and saved
-//   [ Paste your key            ] [Cancel] [Save]
-//   Get a key from OpenAI ↗
+// Sarvam credentials are held in Keychain. Gmail authorizes access to mail separately.
 
 import MitraCore
 import SwiftUI
@@ -37,9 +30,6 @@ struct AccountsPane: View {
         Text("API keys")
       }
       .help("Keys are saved in Keychain on this Mac.")
-      Section("Optional") {
-        ForEach(model.optionalKeys, id: \.self) { KeyRow(service: $0, model: model) }
-      }
       Section {
         LabeledContent {
           if model.gmailConnected {

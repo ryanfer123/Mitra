@@ -19,7 +19,7 @@ public enum MacApproval: String, CaseIterable, Sendable {
     if step.choice.kind == .open { return MacPlan.apps[step.choice.label] != nil }
     guard MacPlan.apps[step.app] != nil else { return false }
     if step.choice.kind == .type {
-      return self == .full && step.text != nil && ["Maps","TextEdit","Notes"].contains(step.app)
+      return label != "existing search" && self == .full && step.text != nil && ["Maps","TextEdit","Notes"].contains(step.app)
     }
     // A generic button can be a destructive action, including on localized systems.
     // Unknown controls always need a click. Only known app-specific labels run unattended.

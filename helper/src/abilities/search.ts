@@ -1,7 +1,7 @@
 /**
  * The ability to search the web and the news.
  *
- * Where it fits: one of the abilities in index.ts. search/brave.ts does the searching. This file
+ * Where it fits: one of the abilities in index.ts. The configured service does the searching. This file
  * decides when the AI should use it, and turns the answer into numbered things it can show.
  */
 import { z } from "zod";

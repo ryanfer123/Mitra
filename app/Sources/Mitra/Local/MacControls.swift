@@ -10,6 +10,7 @@ struct MacControls {
     let choice: MacPlan.Choice
     let element: AXUIElement?
     let frame: CGRect?
+    var original: String? = nil
   }
   let pid: pid_t
   let app: String
@@ -151,19 +152,38 @@ struct MacControls {
     let subrole = attr(item,"AXSubrole") as? String
     let input = role == "AXTextField" || role == "AXTextArea"
     let label: String
+    var original:String?
     if input {
       guard (subrole == nil || subrole == "AXSearchField" || subrole == "AXStandardTextField"),
             attr(item,"AXProtectedContent") as? Bool != true else { return nil }
       var settable = DarwinBoolean(false)
       guard AXUIElementIsAttributeSettable(item,"AXValue" as CFString,&settable) == .success,
-        settable.boolValue, attr(item,"AXValue") as? String == "" else { return nil }
-      label = subrole == "AXSearchField" ? "Search" : "Empty text field"
+        settable.boolValue, let value = attr(item,"AXValue") as? String else { return nil }
+      let search = role == "AXTextField" && subrole == "AXSearchField"
+      guard value.isEmpty || search else { return nil }
+      original = value
+      label = search ? (value.isEmpty ? "Search" : "Existing search") : "Empty text field"
     } else {
       guard subrole == nil || subrole == "AXTabButton" else { return nil }
-      label = ["AXTitle","AXDescription"].lazy.compactMap { attr(item,$0) as? String }.first { !$0.isEmpty } ?? ""
+      let names = ["AXTitle","AXDescription","AXHelp"].compactMap { attr(item,$0) as? String }.filter { !$0.isEmpty }
+      guard names.allSatisfy(MacPlan.safe) else { return nil }
+      // Prefer an explanation over a glyph. Never infer what an unlabeled
+      // button does from its coordinates or its position among the choices.
+      if let name = names.first(where:{ $0.contains(where: { $0.isLetter || $0.isNumber }) }) {
+        label = name
+      } else {
+        var action:CFString?
+        _ = AXUIElementCopyActionDescription(item,kAXPressAction as CFString,&action)
+        guard let hint = action as String?, !["press","click","select","press button"].contains(hint.lowercased()),
+              MacPlan.safe(hint) else {
+          guard let symbol = names.first, ["+","−","×","÷","=","%",".","±","-"].contains(symbol) else { return nil }
+          return .init(choice:.init(.press,symbol),element:item,frame:rect,original:nil)
+        }
+        label = hint
+      }
     }
     guard MacPlan.safe(label) else { return nil }
-    return .init(choice:.init(input ? .type : .press,label),element:item,frame:rect)
+    return .init(choice:.init(input ? .type : .press,label),element:item,frame:rect,original:original)
   }
 
   func perform(_ index: Int, step: MacPlan.Step, goal: String, blocked: ()->Set<String>) async -> Bool {
@@ -216,14 +236,20 @@ struct MacControls {
       return AXUIElementPerformAction(menu,"AXPress" as CFString) == .success
     }
     if let text = step.text {
-      guard step.choice.kind == .type, Self.attr(element,"AXValue") as? String == "" else { return false }
+      guard step.choice.kind == .type, let original = targets[index].original,
+            (Self.attr(element,"AXValue") as? String)?.utf16.elementsEqual(original.utf16) == true,
+            original.isEmpty || (step.choice.label == "Existing search" &&
+              Self.attr(element,"AXSubrole") as? String == "AXSearchField") else { return false }
       let root = AXUIElementCreateApplication(pid)
       AXUIElementSetMessagingTimeout(root,0.15)
-      return await LiveInput.type(text,into:element,root:root) {
+      if original.utf16.elementsEqual(text.utf16) { return true }
+      return await LiveInput.type(text,into:element,root:root,replacingNativeSearch:original) {
         guard let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier == pid,
               AppCatalog.permits(front.bundleIdentifier,excluding:blocked()), let window,
               let current = LiveInput.element(root,"AXFocusedWindow") else { return false }
-        return CFEqual(current,window)
+        return CFEqual(current,window) && AXIsProcessTrusted() &&
+          Self.attr(window,"AXModal") as? Bool != true &&
+          (Self.attr(window,"AXSheets") as? [AXUIElement] ?? []).isEmpty
       }
     }
     guard step.choice.kind == .press, AXUIElementPerformAction(element,"AXPress" as CFString) == .success else { return false }

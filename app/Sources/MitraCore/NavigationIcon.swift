@@ -5,10 +5,11 @@ import AppKit
 public struct NavigationIcon: Sendable {
   private static let symbols = NavigationVocabulary.symbols
   private let references: [(String, Mask)]
+  private let darkSearch: [Mask]
   @MainActor public static let shared = NavigationIcon()
 
   @MainActor private init() {
-    references = Self.symbols.flatMap { name, variants in
+    let system:[(String, Mask)] = Self.symbols.flatMap { name, variants in
       // Symbol strokes change with point size, especially in small toolbars.
       let sizes: [CGFloat] = [18, 26, 32, 36]
       return variants.flatMap { symbol in sizes.map { (symbol,$0) } }.compactMap { symbol, size -> (String,Mask)? in
@@ -26,6 +27,28 @@ public struct NavigationIcon: Sendable {
         return (name,mask)
       }
     }
+    // Some toolbars use the two mirrored Unicode magnifiers instead of SF Symbols.
+    // Render the Mac's actual font so matching still uses the same mask and
+    // ambiguity thresholds as the rest of the vocabulary.
+    var magnifiers:[(String,Mask)] = []
+    var dark:[Mask] = []
+    for glyph in ["🔎","🔍"] {
+      for size:CGFloat in [13,16,17,18,20,26,32] {
+        for shade:CGFloat in [1,0.24] {
+          let canvas = NSImage(size:NSSize(width:64,height:64),flipped:false) { rect in
+            NSColor(white:shade,alpha:1).setFill()
+            rect.fill()
+            (glyph as NSString).draw(at:NSPoint(x:10,y:10),withAttributes:[.font:NSFont.systemFont(ofSize:size)])
+            return true
+          }
+          if let image = canvas.cgImage(forProposedRect:nil,context:nil,hints:nil), let mask = Mask(image,twoTone:shade < 1) {
+            if shade < 1 { dark.append(mask) } else { magnifiers.append(("Search",mask)) }
+          }
+        }
+      }
+    }
+    darkSearch = dark
+    references = system + magnifiers
   }
 
   /// Convert global, top-left AX points to a single-window image in pixels.
@@ -50,6 +73,13 @@ public struct NavigationIcon: Sendable {
         let similarity = glyph.similarity(reference)
         if label == name { score = max(score, similarity) }
         else { other = max(other, similarity) }
+      }
+      // A dark toolbar can hide the black handle of a magnifying glass at
+      // the standard threshold. Require both tones and a distinct shape.
+      if name == "Search", let contrast = Mask(region,twoTone:true) {
+        for reference in darkSearch {
+          score = max(score,contrast.similarity(reference))
+        }
       }
       guard score >= 0.74, score - other >= 0.12 else { continue }
       found.append(rect)
@@ -82,7 +112,7 @@ public struct NavigationIcon: Sendable {
 
     private static let centerArea = (0..<32).reduce(0) { $0 + center[$1].nonzeroBitCount }
 
-    init?(_ image:CGImage) {
+    init?(_ image:CGImage,twoTone:Bool = false) {
       let w = image.width, h = image.height
       guard (10...1024).contains(w), (10...512).contains(h) else { return nil }
       var gray = [UInt8](repeating:0,count:w*h)
@@ -100,7 +130,16 @@ public struct NavigationIcon: Sendable {
         remaining -= histogram[baseline]
         baseline += 1
       }
-      let threshold = max(45,gray.reduce(0) { max($0,abs(Int($1)-baseline)) } / 2)
+      let threshold:Int
+      if twoTone {
+        guard (30...105).contains(baseline) else { return nil }
+        let shadow = gray.filter { Int($0) <= baseline - 28 }.count
+        let light = gray.filter { Int($0) >= baseline + 65 }.count
+        guard shadow >= 6, light >= 30, shadow * 24 >= light, shadow <= light else { return nil }
+        threshold = 28
+      } else {
+        threshold = max(45,gray.reduce(0) { max($0,abs(Int($1)-baseline)) } / 2)
+      }
       var minX = w, minY = h, maxX = 0, maxY = 0
       for i in gray.indices where abs(Int(gray[i])-baseline) >= threshold {
         let x = i % w, y = i / w

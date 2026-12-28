@@ -89,8 +89,6 @@ final class ScreenWatcher {
     release()
     guard settings.canShareScreen else { return Task { Screen(status: .off) } }
     guard ScreenCapturer.isAllowed else {
-      // Asked in the background, so the app never waits for macOS's window.
-      Task.detached { ScreenCapturer.askOnce() }
       return Task { Screen(status: .notAllowed) }
     }
     // Nil if the permission was given while the keys were down.
@@ -114,7 +112,6 @@ final class ScreenWatcher {
   func snapshot(of target: NSScreen, afterClick: Bool) -> Task<Screen, Never> {
     guard settings.canShareScreen else { return Task { Screen(status: .off) } }
     guard ScreenCapturer.isAllowed else {
-      Task.detached { ScreenCapturer.askOnce() }
       return Task { Screen(status: .notAllowed) }
     }
     guard let id = target.displayID else { return Task { Screen(status: .failed) } }

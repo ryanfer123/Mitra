@@ -29,7 +29,7 @@ final class KeyChecker {
   /// Settings opened: look at every key again, because one may have been switched off meanwhile.
   func checkAll() {
     noteWhatIsMissing()
-    for service in KeyService.allCases where results[service] != .missing { check(service) }
+    if results[.sarvam] != .missing { check(.sarvam) }
   }
 
   /// Checks a new key and saves it. Returns what the service said about it.
