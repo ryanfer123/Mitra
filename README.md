@@ -2,7 +2,7 @@
 
 Ask a question by voice or text on your Mac. Mitra can show a map, explain a 3D model or work across apps from the notch.
 
-[**Download Mitra 0.6.4**](https://github.com/ryanfer123/Mitra/releases/download/v0.6.4/Mitra-0.6.4-macOS-arm64.dmg) &nbsp; [Watch the 32-second film](https://mitra-mac.vercel.app/mumbai.mp4) &nbsp; [Try it in your browser](https://mitra-mac.vercel.app/?example=cowork#examples) &nbsp; [Release notes](docs/releases/0.6.4.md)
+[**Download Mitra 0.6.4**](https://github.com/ryanfer123/Mitra/releases/download/v0.6.4/Mitra-0.6.4-macOS-arm64.dmg) &nbsp; [Watch the 2-minute film](https://mitra-mac.vercel.app/journey.mp4) &nbsp; [32-second cut](https://mitra-mac.vercel.app/mumbai.mp4) &nbsp; [Try it in your browser](https://mitra-mac.vercel.app/?example=cowork#examples) &nbsp; [Release notes](docs/releases/0.6.4.md)
 
 <img src="docs/images/mitra-home.png" width="680" alt="Mitra with a question field, microphone, folder scan, text capture, clipboard and Cowork">
 

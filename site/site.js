@@ -3,7 +3,7 @@ const all = selector => document.querySelectorAll(selector);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const video = $('#demo video');
 const film = $('#film');
-const short = $('#film video');
+const feature = $('#film video');
 const voice = $('#voice');
 const speechSamples = Array.from(all('[data-sample]'), el => $('#audio-' + el.dataset.sample));
 const cover = $('.cover');
@@ -16,10 +16,10 @@ const format = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padSta
 
 // One voice at a time. Leave the movie at its current position when interrupted.
 function silenceExcept(active) {
-  for (const media of [video, short, voice, ...speechSamples]) {
+  for (const media of [video, feature, voice, ...speechSamples]) {
     if (media === active || media.paused) continue;
     media.pause();
-    if (media !== video && media !== short) media.currentTime = 0;
+    if (media !== video && media !== feature) media.currentTime = 0;
   }
 }
 
@@ -592,14 +592,30 @@ dialog.addEventListener('click', e => {
 
 for (const button of all('[data-film]')) {
   button.addEventListener('click', () => {
-    silenceExcept(short);
+    silenceExcept(feature);
     film.showModal();
-    if (short.ended) short.currentTime = 0;
-    short.play().catch(() => short.focus());
+    if (feature.ended) feature.currentTime = 0;
+    feature.play().catch(() => feature.focus());
   });
 }
-short.addEventListener('play', () => silenceExcept(short));
-film.addEventListener('close', () => short.pause());
+const filmChapters = Array.from(film.querySelectorAll('[data-seek]'));
+function syncFilmChapter() {
+  const active = filmChapters.filter(button => Number(button.dataset.seek) <= feature.currentTime).pop();
+  for (const button of filmChapters) {
+    if (button === active) button.setAttribute('aria-current', 'time');
+    else button.removeAttribute('aria-current');
+  }
+}
+for (const button of filmChapters) {
+  button.addEventListener('click', () => {
+    feature.currentTime = Number(button.dataset.seek);
+    syncFilmChapter();
+    feature.play().catch(() => feature.focus());
+  });
+}
+feature.addEventListener('timeupdate', syncFilmChapter);
+feature.addEventListener('play', () => silenceExcept(feature));
+film.addEventListener('close', () => feature.pause());
 film.querySelector('a[href="#languages"]').addEventListener('click', () => film.close());
 film.addEventListener('click', event => {
   if (event.target !== film) return;

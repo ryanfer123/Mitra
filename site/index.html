@@ -43,12 +43,12 @@
       <h1 id="title">Talk to<br>your Mac<span>.</span></h1>
       <p>Mitra turns your voice into visual answers and actions. Plan a trip, hear a reply in Hindi or open two apps side by side.</p>
       <div class="actions">
-        <button class="pill film-start" data-film><svg aria-hidden="true"><use href="#play"/></svg>Watch the film <span>0:32</span></button>
+        <button class="pill film-start" data-film><svg aria-hidden="true"><use href="#play"/></svg>Watch the film <span>2:04</span></button>
         <a class="try-link" href="#examples">Try a request <span aria-hidden="true">↓</span></a>
       </div>
       <div class="made">Built with <strong>Sarvam AI</strong> for Apple silicon Macs</div>
     </div>
-    <button type="button" class="postcard" data-film aria-label="Play the 32-second film about a weekend in Mumbai">
+    <button type="button" class="postcard" data-film aria-label="Play Two days in Mumbai, a 2-minute film about Mitra and Sarvam">
       <img src="skyline.webp" width="1300" height="1100" alt="" fetchpriority="high">
       <span class="railway"><img src="local-train.webp" width="1130" height="228" alt=""></span>
       <img class="station-question" src="question.webp" width="814" height="222" alt="Where’s the nearest station?">
@@ -405,10 +405,23 @@ func begin() {
 <dialog id="film" aria-labelledby="film-title">
   <div class="film-head"><h2 id="film-title">Two days in Mumbai</h2><form method="dialog"><button class="close" aria-label="Close film">×</button></form></div>
   <video playsinline controls preload="none" aria-label="A weekend with Mitra, a paper animation" poster="film.jpg">
-    <source src="mumbai.mp4" type="video/mp4">
-    <track kind="captions" srclang="en" label="English and Hindi" src="mumbai.vtt">
+    <source src="journey.mp4" type="video/mp4">
+    <track kind="captions" srclang="en" label="English and Hindi" src="journey.vtt">
   </video>
-  <div class="film-foot"><span>Illustrated demo with recorded speech</span><a class="inline" href="mumbai.mp4" download="Mitra-Mumbai.mp4">Download film</a><a class="inline" href="#languages">Practise the Hindi phrase</a></div>
+  <div class="film-chapters" role="group" aria-label="Jump to a film chapter">
+    <button data-seek="0" aria-current="time"><small>0:00</small>Mumbai</button>
+    <button data-seek="20.75"><small>0:21</small>Sarvam voice</button>
+    <button data-seek="36.5"><small>0:37</small>Offline lessons</button>
+    <button data-seek="53.2"><small>0:53</small>Visual answers</button>
+    <button data-seek="75.45"><small>1:15</small>Cowork</button>
+    <button data-seek="106.15"><small>1:46</small>Cloud access</button>
+  </div>
+  <div class="film-foot">
+    <span>Illustrated demo with recorded speech</span>
+    <a class="inline" href="mumbai.mp4">Original short (0:32)</a>
+    <a class="inline" href="journey.mp4" download="Mitra-Two-Days-in-Mumbai.mp4">Download film</a>
+    <a class="inline" href="#languages">Practise the Hindi phrase</a>
+  </div>
 </dialog>
 </body>
 </html>

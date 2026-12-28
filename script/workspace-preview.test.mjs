@@ -202,7 +202,21 @@ test("the Mumbai film opens on request and stops when moving to the Hindi record
     assert.equal(dialog.open, false);
     assert.equal(playing, false);
   }
-  assert.ok(dialog.querySelector('track[src="mumbai.vtt"]'));
+  assert.ok(dialog.querySelector('track[src="journey.vtt"]'));
+  assert.ok(dialog.querySelector('source[src="journey.mp4"]'));
+  assert.ok(dialog.querySelector('a[href="mumbai.mp4"]'));
+  const chapters = dialog.querySelectorAll("[data-seek]");
+  assert.equal(chapters.length, 6);
+  win.document.querySelector("[data-film]").click();
+  for (const button of chapters) {
+    button.click();
+    assert.equal(short.currentTime, Number(button.dataset.seek));
+    assert.equal(button.getAttribute("aria-current"), "time");
+    assert.equal(dialog.querySelectorAll("[aria-current=time]").length, 1);
+  }
+  short.currentTime = 29;
+  short.dispatchEvent(new win.Event("timeupdate"));
+  assert.equal(chapters[1].getAttribute("aria-current"), "time");
 });
 
 test("shortcut previews show the correct keys and instructions without capturing key presses", t => {

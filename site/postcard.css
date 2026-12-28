@@ -47,7 +47,17 @@ header.wrap{padding:clamp(18px,2vw,36px) 0}
 .method kbd{display:inline-block;font-family:inherit;font-weight:700;padding:.12em .42em;margin-bottom:.25em}
 .method .inline,.orbits .inline{font-weight:660;font-size:clamp(16px,1.25vw,20px)}
 .orbits .sample{margin:0;width:100%}
-#film{width:min(1150px,93vw,calc((100dvh - 154px)*1.77));max-width:96vw;max-height:95dvh;background:var(--ink);color:white;padding:0;overflow:auto;border-radius:18px}
+#film{container-type:inline-size;width:min(1150px,93vw,calc((100dvh - 207px)*1.77));max-width:96vw;max-height:95dvh;background:var(--ink);color:white;padding:0;overflow:auto;border-radius:18px}
+.film-chapters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:12px 14px 0}
+.film-chapters button{padding:.5em .15em;border-radius:10px;font-size:clamp(13px,1.22vw,16px);font-weight:620;line-height:1.25;min-height:48px}
+.film-chapters small{display:block;font-size:.87em;opacity:.82;font-variant-numeric:tabular-nums}
+.film-chapters button:hover{background:#2e416c}
+.film-chapters button[aria-current]{background:#ffb5ac;color:var(--ink)}
+#film :focus-visible{outline-color:#ffcf73}
+@container (max-width:780px){
+ .film-chapters{grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 8px 0}
+ .film-foot span{flex-basis:100%}
+}
 #film::backdrop{background:#0d152cdf}
 #film h2{font-size:clamp(21px,2.25vw,33px);padding:0;letter-spacing:-.02em}
 .film-head,.film-foot{display:flex;align-items:center;gap:16px;padding:12px 20px}
@@ -80,7 +90,7 @@ body:has(dialog[open]){overflow:hidden}
  .made{font-size:13px}
 }
 @media(max-height:510px) and (orientation:landscape){
- #film{width:min(100vw,169dvh)}#film .film-foot,#film h2{display:none}
+ #film{width:min(100vw,169dvh)}#film .film-foot,#film .film-chapters,#film h2{display:none}
  #film .film-head{position:absolute;top:0;right:0;z-index:1}
  #film .close{background:#142140}
 }
@@ -174,3 +184,5 @@ kbd,.screen,.play,.conversation [data-sample],.desktop #listen{box-shadow:none}
    .postcard:hover .station-reply{translate:2% 5%}
  }
 }
+
+@media(max-width:640px){#film video::cue{font-size:clamp(13px,3.5vw,18px)}}
