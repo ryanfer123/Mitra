@@ -23,6 +23,12 @@ where user_id = '<verified-user-uuid>'::uuid;
 
 The database reserves a request before contacting Sarvam, so an upstream failure can use an allowance. The counter resets on the next request after midnight UTC. Removing the account also removes its preferences and allowance. The private membership table has row-level security and no client policies. Only the restricted reservation function can update the counter for a client.
 
+## Hosted voice replies
+
+The Mac requests `POST /v1/ask` with `Accept: application/x-ndjson`. After the same Supabase allowance check, the gateway sends complete text segments as newline-delimited JSON. Concatenate the `text` fields in order, preserving whitespace. Only `{"done":true}` marks success. If the stream stops early, the app stops playback and shows an error. It never automatically resubmits a question that may have used an allowance.
+
+Deploy the updated Render service and Mac app to enable early playback. No Supabase migration is needed. Older clients still receive a single JSON answer. The updated Mac app also accepts that format from an older gateway, with playback starting after the entire answer arrives.
+
 ## Publish an example
 
 In the Supabase table editor, add a unique integer ID, title and prompt to `public.examples`. Review the text before setting `published` to true. Published prompts are public. The library returns the first 20 by ID and caches them for up to 60 seconds on Render. The app always opens a prompt for review.
