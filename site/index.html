@@ -33,7 +33,7 @@
   <header class="wrap">
     <a class="brand" href="#overview"><img width="46" height="46" src="mark.svg" alt="">Mitra</a>
     <nav aria-label="Main" id="links">
-      <a href="#examples">Try it</a><a href="#demo">Mac demo</a><a href="#how">How it works</a><a href="#faq">FAQ</a>
+      <a href="#examples">Try it</a><a href="#demo">Mac demo</a><a href="#how">How it works</a><a href="#languages">Voice samples</a><a href="#faq">FAQ</a>
     </nav>
     <button class="get" data-download><svg aria-hidden="true"><use href="#apple"/></svg>Download</button>
     <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="links"><span></span><span></span></button>
@@ -41,41 +41,55 @@
   <div class="wrap stage">
     <div class="pitch">
       <h1 id="title">Talk to<br>your Mac<span>.</span></h1>
-      <p>Mitra turns your voice into visual answers and actions. Plan a trip, hear a reply in Hindi or open two apps side by side.</p>
+      <p>Mitra turns your voice into visual answers and actions. Plan a weekend in Mumbai, hear a Hindi translation or search across two apps.</p>
       <div class="actions">
         <button class="pill film-start" data-film><svg aria-hidden="true"><use href="#play"/></svg>Watch the film <span>2:04</span></button>
         <a class="try-link" href="#examples">Try a request <span aria-hidden="true">↓</span></a>
       </div>
       <div class="made">Built with <strong>Sarvam AI</strong> for Apple silicon Macs</div>
     </div>
-    <button type="button" class="postcard" data-film aria-label="Play Two days in Mumbai, a 2-minute film about Mitra and Sarvam">
-      <img src="skyline.webp" width="1300" height="1100" alt="" fetchpriority="high">
-      <span class="railway"><img src="local-train.webp" width="1130" height="228" alt=""></span>
-      <img class="station-question" src="question.webp" width="814" height="222" alt="Where’s the nearest station?">
-      <img class="station-reply" src="hindi.webp" width="680" height="226" lang="hi" alt="निकटतम स्टेशन कहाँ है?">
-    </button>
+    <div class="postcard-scene">
+      <button type="button" class="postcard" data-film aria-label="Play Two days in Mumbai, a 2-minute film about Mitra and Sarvam">
+        <img src="skyline.webp" width="1300" height="1100" alt="" fetchpriority="high">
+        <span class="railway"><img src="local-train.webp" width="1130" height="228" alt=""></span>
+        <img class="station-question" src="question.webp" width="814" height="222" alt="Where’s the nearest station?">
+        <img class="station-reply" src="hindi.webp" width="680" height="226" lang="hi" alt="निकटतम स्टेशन कहाँ है?">
+      </button>
+      <button type="button" class="hear-phrase" aria-pressed="false" aria-label="Hear the translation" aria-describedby="exchange-text">
+        <svg aria-hidden="true"><use href="#play"/></svg>
+        <span class="phrase-label">Hear the translation</span>
+        <span class="wave" aria-hidden="true"></span>
+      </button>
+      <span class="sr-only" id="exchange-text">Recording of “Where is the nearest station?” in English and Hindi. <span lang="hi">निकटतम स्टेशन कहाँ है?</span></span>
+      <audio id="exchange" preload="none" src="station.mp3"></audio>
+      <span class="phrase-error" role="status"></span>
+    </div>
   </div>
 </section>
 <section class="examples wrap" id="examples" aria-labelledby="examples-title">
   <div class="examples-text">
     <h2 id="examples-title">Try a request</h2>
-    <p class="examples-guide">Choose a prompt to preview the result. These samples run in your browser without a microphone or sign-in.</p>
-    <select id="choose-example" aria-label="Example request" aria-controls="answer"></select>
-    <div class="prompts" id="example-list" role="group" aria-label="Example requests">
-      <button aria-pressed="true" aria-controls="answer" data-example="cowork">Search two apps with Cowork</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="trip">Map two days in Mumbai</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="translate">Ask for directions in Hindi</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="cycle">Take the water cycle quiz</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="workspace">Arrange two apps and focus</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="weather">Check the week’s forecast</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="reader">Find an icon with Cowork</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="reminder">Schedule a review with a reminder</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="spending">Compare spending in rupees</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="clock">Open the stopwatch on a Mac</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="motor">Explore a motor in 3D</button>
-      <button aria-pressed="false" aria-controls="answer" data-example="rainbow">Explain a rainbow step by step</button>
+    <p class="examples-guide">Try a sample in your browser without signing in or using your microphone.</p>
+    <div class="example-picker">
+      <select id="choose-example" aria-label="Example request" aria-controls="answer"></select>
+      <button type="button" data-shift="-1" aria-label="Previous example" aria-controls="answer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13 4-6 6 6 6"/></svg></button>
+      <button type="button" data-shift="1" aria-label="Next example" aria-controls="answer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg></button>
     </div>
-    <button class="more-examples inline" aria-expanded="false" aria-controls="example-list">Show more</button>
+    <div class="prompts" id="example-list" role="group" aria-label="Example requests">
+      <button aria-pressed="true" aria-controls="answer" data-example="cowork" data-short="Search two apps">Search two apps with Cowork</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="trip" data-short="Map Mumbai">Map two days in Mumbai</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="translate" data-short="Translate to Hindi">Ask for directions in Hindi</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="cycle" data-short="Water cycle quiz">Take the water cycle quiz</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="workspace" data-short="Focus timer">Arrange two apps and focus</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="weather" data-short="Forecast">Check the week’s forecast</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="reader" data-short="Find an icon">Find an icon with Cowork</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="reminder" data-short="Set a reminder">Schedule a review with a reminder</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="spending" data-short="Chart spending">Compare spending in rupees</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="clock" data-short="Stopwatch">Open the stopwatch on a Mac</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="motor" data-short="Motor in 3D">Explore a motor in 3D</button>
+      <button aria-pressed="false" aria-controls="answer" data-example="rainbow" data-short="Rainbow optics">Explain a rainbow step by step</button>
+    </div>
+    <button class="more-examples inline" aria-expanded="false" aria-controls="example-list">Show 7 more examples</button>
   </div>
   <figure id="answer">
     <div class="example-request">
@@ -237,14 +251,55 @@ func begin() {
 </section>
 <section id="how" aria-labelledby="how-title">
   <div class="wrap method">
-    <div><h2 id="how-title">What happens when you ask?</h2>
-    <p>Hold <kbd>Control</kbd> + <kbd>Option</kbd> to talk. Release to send. Hold again to interrupt.</p>
-    <a class="inline" href="https://github.com/ryanfer123/Mitra/blob/main/docs/sarvam.md">Read the voice and privacy guide</a></div>
-    <dl>
-      <div><dt>On your Mac</dt><dd>Mitra renders lessons and recognizes window labels on your Mac. For a multi-app request, you review the steps before Cowork runs them.</dd></div>
-      <div><dt>With your Sarvam key</dt><dd>Saaras turns speech into text. Sarvam 105B can plan a visual answer, Mayura translates phrases and Bulbul speaks. Provider charges may apply.</dd></div>
-      <div><dt>In Integrations</dt><dd>Set up Sarvam web search, connect a Voice Agent, dub a recording or prepare a brief for Indus Cowork.</dd></div>
-    </dl>
+    <div>
+      <h2 id="how-title">How Mitra works</h2>
+      <p>Hold <kbd>Control</kbd> + <kbd>Option</kbd> to speak. Release to send. Choose a request to see how Sarvam and your Mac work together.</p>
+      <div class="routes" role="group" aria-label="Follow a request">
+        <button data-route="phrase" aria-pressed="true" aria-controls="route-phrase">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h12M8 2v3M5 8q2 5 7 7M12 5Q10 14 2 17m11 4 4.5-11L22 21m-7-4h5"/></svg>
+          Translate a phrase
+        </button>
+        <button data-route="rainbow" aria-pressed="false" aria-controls="route-rainbow">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18v-2a10 10 0 0 1 20 0v2M6 18v-2a6 6 0 0 1 12 0v2m-8 0v-2a2 2 0 0 1 4 0v2"/></svg>
+          Explain a rainbow
+        </button>
+        <button data-route="cowork" aria-pressed="false" aria-controls="route-cowork">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M12 4v16M2 9h20"/></svg>
+          Search two apps
+        </button>
+      </div>
+    </div>
+    <div class="ticket" aria-live="polite" aria-atomic="true">
+      <article id="route-phrase">
+        <h3>“Translate ‘Where is the nearest station?’ into Hindi.”</h3>
+        <ol>
+          <li><strong>Saaras</strong> transcribes your spoken question in English.</li>
+          <li><strong>Mayura</strong> translates the question into Hindi. <span lang="hi">“निकटतम स्टेशन कहाँ है?”</span></li>
+          <li><strong>Bulbul</strong> reads it aloud while Mitra shows both languages on your Mac.</li>
+        </ol>
+        <a href="#languages">Practise the phrase</a>
+      </article>
+      <article id="route-rainbow" hidden>
+        <h3>“Explain visually how a rainbow forms inside a raindrop.”</h3>
+        <ol>
+          <li><strong>Saaras</strong> transcribes your question.</li>
+          <li><strong>Sarvam 105B</strong> explains how light bends and gives Mitra drawing instructions.</li>
+          <li><strong>Your Mac</strong> draws each ray so you can follow the light through the drop.</li>
+        </ol>
+        <a href="?example=rainbow#examples">See the diagram</a>
+      </article>
+      <article id="route-cowork" hidden>
+        <h3>“Look up monsoon in Brave and Dictionary, side by side.”</h3>
+        <ol>
+          <li><strong>Saaras</strong> turns your request into text.</li>
+          <li><strong>Sarvam</strong> checks the plan against the apps and search terms you named.</li>
+          <li><strong>You approve</strong> before Cowork types and arranges the windows on your Mac.</li>
+        </ol>
+        <a href="?example=cowork#examples">Try the preview</a>
+      </article>
+      <img src="local-train.webp" alt="" width="1130" height="228">
+    </div>
+    <div class="method-note">Live voice on Mac uses your Sarvam key. Usage may incur charges. <a class="inline" href="https://github.com/ryanfer123/Mitra/blob/main/docs/sarvam.md">Voice and privacy guide</a></div>
   </div>
 </section>
 <div id="practice-slot"></div>
@@ -252,7 +307,7 @@ func begin() {
   <div class="listening wrap">
     <div>
       <h2 id="languages-title">Ask for directions in Hindi</h2>
-      <p>Play the two recordings from the Mumbai film. Hide the Hindi phrase to practise saying it, then listen again.</p>
+      <p>Listen to the question and its translation from the Mumbai film. Hide the Hindi phrase to practise saying it, then listen again.</p>
       <details class="speech-info">
         <summary>How does Mitra translate speech?</summary>
         <p>On your Mac, hold Control and Option and say “Translate ‘Where is the nearest station?’ into Hindi.” Saaras transcribes your question, Mayura translates it and Bulbul reads the answer aloud.</p>
@@ -378,10 +433,11 @@ func begin() {
 <details><summary>What can I ask Mitra?</summary><p>Try “Open Calculator” or “Explain rainbows in Tamil.” To change a model, draw a water molecule, circle the oxygen with the pencil and say “Make this blue.”</p></details>
 <details><summary>Can I use it offline?</summary><p>Try the browser examples without an account. The Mac app requires a configured Sarvam key, and speech, model responses and Cowork checks need an internet connection.</p></details>
 <details><summary>What does Sarvam power?</summary><p>Saaras transcribes speech, Mayura translates short phrases and Bulbul reads replies. Sarvam 105B can explain a topic, suggest what to draw and check a Cowork sequence against your request. Prism helps choose a diagram or comparison. <a class="inline" href="https://github.com/ryanfer123/Mitra#what-sarvam-does">See how Mitra uses Sarvam</a></p></details>
+<details><summary>What can I connect in Integrations?</summary><p>Open Settings → Integrations to set up Sarvam web search, connect a Voice Agent, dub a recording or prepare a brief for Indus Cowork.</p></details>
 <details><summary>Can I customize the dashboard?</summary><p>In Settings → Dashboard, drag the preview to position Mitra and choose three shortcuts. The fourth button, Cowork, lets you speak a task.</p></details>
 <details><summary>Can Mitra control my Mac?</summary><p>With Accessibility access, Mitra can <a class="inline" href="?example=cowork#examples">type in supported search fields</a>, select standard menu commands and <a class="inline" href="?example=workspace#examples">arrange compatible windows</a>. Review a sequence before it runs. Set approvals in Settings → Cowork. <a class="inline" href="https://github.com/ryanfer123/Mitra#mac-controls">See supported controls</a></p></details>
 <details><summary>How do I close an app?</summary><p>Say “Close Calculator” and confirm the app name. Mitra checks that the app quits. If a save prompt appears, you decide what to keep.</p></details>
-<details><summary>Do I need a Sarvam account?</summary><p>Yes. Add your own Sarvam API key in Settings → Accounts. Usage may incur charges. Voice Agents also requires a deployment in your workspace.</p></details>
+<details><summary>Do I need a Sarvam account?</summary><p>Yes. Add your own Sarvam API key in Settings → Accounts. Usage may incur charges. To use Voice Agents, you also need a deployment in your workspace.</p></details>
 <details><summary>Can Mitra see my screen?</summary><p>Cowork uses Accessibility to find controls. Mitra can also recognize text and common icons in the approved window if you enable it and allow Screen Recording. This lookup sends no images or recognized text to Sarvam. Capture Text is separate. If you include captured text in an online question, your provider receives it.</p></details>
 
   </div>
@@ -397,7 +453,7 @@ func begin() {
 <form method="dialog"><button class="close" aria-label="Close">×</button></form>
 <h2 id="download-title">Mitra for Mac</h2>
 <p>Version 0.6.5 for Apple silicon Macs with macOS 26 or later.</p>
-<p>Drag Mitra into Applications and open it. Connect your Sarvam key in Settings → Accounts. This build is ad hoc signed and lacks Apple notarization.</p>
+<p>Drag Mitra into Applications and open it. Connect your Sarvam key in Settings → Accounts.</p>
 <p class="note">This build is ad hoc signed. Apple hasn’t notarized it, so macOS may block it.</p>
 <a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.6.5/Mitra-0.6.5-macOS-arm64.dmg">Download DMG</a>
 <p class="note resources"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.6.5">Release notes and checksum</a><a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
