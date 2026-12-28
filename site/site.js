@@ -1,7 +1,9 @@
 const $ = selector => document.querySelector(selector);
 const all = selector => document.querySelectorAll(selector);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const video = $('video');
+const video = $('#demo video');
+const film = $('#film');
+const short = $('#film video');
 const voice = $('#voice');
 const speechSamples = Array.from(all('[data-sample]'), el => $('#audio-' + el.dataset.sample));
 const cover = $('.cover');
@@ -14,10 +16,10 @@ const format = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padSta
 
 // One voice at a time. Leave the movie at its current position when interrupted.
 function silenceExcept(active) {
-  for (const media of [video, voice, ...speechSamples]) {
+  for (const media of [video, short, voice, ...speechSamples]) {
     if (media === active || media.paused) continue;
     media.pause();
-    if (media !== video) media.currentTime = 0;
+    if (media !== video && media !== short) media.currentTime = 0;
   }
 }
 
@@ -587,27 +589,30 @@ dialog.addEventListener('click', e => {
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
 });
 
-const hero = $('.hero');
-const planet = $('.planet');
-const observer = new IntersectionObserver(entries => {
-  for (const entry of entries) hero.classList.toggle('away', !entry.isIntersecting);
-});
-observer.observe(hero);
 
-hero.addEventListener('pointermove', e => {
+for (const button of all('[data-film]')) {
+  button.addEventListener('click', () => {
+    silenceExcept(short);
+    film.showModal();
+    if (short.ended) short.currentTime = 0;
+    short.play().catch(() => short.focus());
+  });
+}
+short.addEventListener('play', () => silenceExcept(short));
+film.addEventListener('close', () => short.pause());
+film.querySelector('a[href="#languages"]').addEventListener('click', () => film.close());
+film.addEventListener('click', event => {
+  if (event.target !== film) return;
+  const {left, right, top, bottom} = film.getBoundingClientRect();
+  if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) film.close();
+});
+const sample = $('.orbits');
+const planet = $('.planet');
+sample.addEventListener('pointermove', e => {
   if (reduced.matches || e.pointerType !== 'mouse') return;
   const x = e.clientX / innerWidth - .5;
   planet.style.setProperty('--px', x * 24 + 'px');
-  planet.style.setProperty('--py', (e.clientY / innerHeight - .5) * 20 + 'px');
   planet.style.setProperty('--tilt', x * 4 + 'deg');
 });
-hero.addEventListener('pointerleave', () => planet.removeAttribute('style'));
-window.addEventListener('scroll', () => {
-  if (!reduced.matches && !hero.classList.contains('away')) {
-    hero.style.setProperty('--drift', Math.min(12, scrollY * .025) + 'px');
-  }
-}, {passive:true});
-reduced.addEventListener('change', () => {
-  hero.style.removeProperty('--drift');
-  planet.removeAttribute('style');
-});
+sample.addEventListener('pointerleave', () => planet.removeAttribute('style'));
+reduced.addEventListener('change', () => planet.removeAttribute('style'));

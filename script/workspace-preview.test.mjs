@@ -177,3 +177,30 @@ test("the local icon example switches tabs and resets without offering a fixture
   assert.equal(find(".reader-result").textContent, "Library is selected");
   assert.equal(find("#reader-select").textContent, "Select Home");
 });
+
+test("the Mumbai film opens on request and stops when moving to the Hindi recording", async t => {
+  const {window: win} = new JSDOM(asset("index.html"), {
+    url:"https://mitra-mac.vercel.app/", runScripts:"outside-only", pretendToBeVisual:true
+  });
+  t.after(() => win.close());
+  win.matchMedia = () => ({matches:true, addEventListener() {}});
+  win.IntersectionObserver = class { observe() {} };
+  const dialog = win.document.querySelector("#film");
+  const short = dialog.querySelector("video");
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new win.Event("close")); };
+  let playing = false;
+  short.play = async () => { playing = true; };
+  short.pause = () => { playing = false; };
+  win.eval(asset("site.js"));
+  assert.equal(playing, false);
+  for (const play of win.document.querySelectorAll("[data-film]")) {
+    play.click();
+    assert.equal(dialog.open, true);
+    assert.equal(playing, true);
+    dialog.querySelector('a[href="#languages"]').click();
+    assert.equal(dialog.open, false);
+    assert.equal(playing, false);
+  }
+  assert.ok(dialog.querySelector('track[src="mumbai.vtt"]'));
+});
