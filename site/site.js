@@ -5,7 +5,7 @@ const video = $('#demo video');
 const film = $('#film');
 const feature = $('#film video');
 const voice = $('#voice');
-const speechSamples = Array.from(all('[data-sample]'), el => $('#audio-' + el.dataset.sample));
+const speechSamples = all('audio:not(#voice)');
 const cover = $('.cover');
 function showCover(show) {
   cover.hidden = !show;
@@ -62,6 +62,19 @@ bindSample(voice, $('#listen'), question, (playing, t) => {
   const line = !playing ? prompt : t < 2.5 ? 'Saturn’s rings look solid from here…' :
     t < 5.7 ? 'but they’re made of countless pieces of ice.' : 'Some are as small as grains of sand.';
   if (question.textContent !== line) question.textContent = line;
+});
+
+// One recording keeps the reply within the same user gesture on mobile.
+const exchange = $('#exchange');
+const scene = $('.postcard-scene');
+const phraseLabel = $('.phrase-label');
+const phraseError = $('.phrase-error');
+exchange.addEventListener('play', () => { phraseError.textContent = ''; });
+bindSample(exchange, $('.hear-phrase'), phraseError, (playing, t) => {
+  const speaker = !playing ? '' : t < 2 ? 'English' : 'Hindi';
+  if (scene.dataset.speaker === speaker) return;
+  scene.dataset.speaker = speaker;
+  phraseLabel.textContent = speaker ? 'Playing ' + speaker : 'Hear the translation';
 });
 
 for (const button of all('[data-sample]')) {
@@ -270,7 +283,8 @@ copyRequest.addEventListener('click', () => copyText(currentRequest, copyRequest
 }));
 function expandRequests(expand) {
   moreExamples.setAttribute('aria-expanded', String(expand));
-  moreExamples.textContent = expand ? 'Show less' : 'Show more';
+  const remaining = requests.slice(5).filter(button => button.getAttribute('aria-pressed') !== 'true').length;
+  moreExamples.textContent = expand ? 'Show fewer examples' : 'Show ' + remaining + ' more examples';
   requests.slice(5).forEach(button => button.hidden = !expand && button.getAttribute('aria-pressed') !== 'true');
 }
 moreExamples.addEventListener('click', () => {
@@ -282,7 +296,13 @@ chooser.addEventListener('change', () => {
   const match = requests.find(button => button.dataset.example === chooser.value);
   match?.click();
 });
-for (const button of requests) chooser.add(new Option(button.textContent, button.dataset.example));
+for (const button of all('[data-shift]')) {
+  button.addEventListener('click', () => {
+    const index = (chooser.selectedIndex + Number(button.dataset.shift) + requests.length) % requests.length;
+    requests[index].click();
+  });
+}
+for (const button of requests) chooser.add(new Option(button.dataset.short, button.dataset.example));
 const explainSpending = $('.spending-language');
 explainSpending.addEventListener('click', () => {
   const open = $('#spending-hindi').hidden;
@@ -482,6 +502,9 @@ bindChoice('example', id => {
   for (const shot of all('[data-shot]')) shot.hidden = shot.dataset.shot !== id;
   $('#example-note').textContent = examples[id][1];
 });
+bindChoice('route', id => {
+  for (const article of all('.ticket article')) article.hidden = article.id !== 'route-' + id;
+});
 bindChoice('tool', id => {
   for (const preview of all('[data-tool-shot]')) preview.hidden = preview.dataset.toolShot !== id;
 });
@@ -679,7 +702,7 @@ if (!reduced.matches && 'IntersectionObserver' in window) {
       if (!reduced.matches && !target.matches(':focus-within')) target.classList.add('arrived');
     }
   });
-  for (const part of all('#answer, .tour .screen, .method dl, .conversation, .orbits .sample, #tool-preview, .keyboard')) {
+  for (const part of all('#answer, .tour .screen, .ticket, .conversation, .orbits .sample, #tool-preview, .keyboard')) {
     entrances.observe(part);
   }
 }

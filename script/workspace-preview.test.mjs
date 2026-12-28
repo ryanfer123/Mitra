@@ -242,3 +242,71 @@ test("shortcut previews show the correct keys and instructions without capturing
   all("[data-keys]")[2].click();
   check(2, ["esc"], /clear/);
 });
+
+function previewPage(t, query = "") {
+  const {window: win} = new JSDOM(asset("index.html"), {
+    url: "https://mitra-mac.vercel.app/" + query, runScripts: "outside-only", pretendToBeVisual: true
+  });
+  t.after(() => win.close());
+  win.matchMedia = () => ({matches:true, addEventListener() {}});
+  win.eval(asset("site.js"));
+  return {win, find: selector => win.document.querySelector(selector)};
+}
+
+test("the recorded exchange follows the speaker and stops when the film opens", async t => {
+  const {win, find} = previewPage(t);
+  const recording = find("#exchange");
+  let paused = true;
+  Object.defineProperty(recording, "paused", {get: () => paused});
+  recording.play = async () => { paused = false; recording.dispatchEvent(new win.Event("play")); };
+  recording.pause = () => { paused = true; recording.dispatchEvent(new win.Event("pause")); };
+  const button = find(".hear-phrase");
+  assert.equal(recording.preload, "none");
+  button.click();
+  assert.equal(find(".postcard-scene").dataset.speaker, "English");
+  recording.currentTime = 2.1;
+  recording.dispatchEvent(new win.Event("timeupdate"));
+  assert.equal(find(".postcard-scene").dataset.speaker, "Hindi");
+  find("#film").showModal = () => {};
+  find("#film video").play = async () => {};
+  find(".film-start").click();
+  assert.equal(paused, true);
+  assert.equal(recording.currentTime, 0);
+  assert.equal(button.getAttribute("aria-pressed"), "false");
+  recording.play = async () => { throw new Error("unavailable"); };
+  button.click();
+  await Promise.resolve();
+  assert.match(find(".phrase-error").textContent, /retry/);
+});
+
+test("the explainer restores shared requests and keeps a single matching result", t => {
+  const {win, find} = previewPage(t, "?route=rainbow&example=trip#how");
+  assert.equal(find(".ticket article:not([hidden])").id, "route-rainbow");
+  for (const id of ["cowork", "phrase", "rainbow"]) {
+    find('[data-route="' + id + '"]').click();
+    const active = find('.routes button[aria-pressed="true"]');
+    const result = find(".ticket article:not([hidden])");
+    assert.equal(active.dataset.route, id);
+    assert.equal(result.id, active.getAttribute("aria-controls"));
+    assert.equal(win.document.querySelectorAll(".ticket article:not([hidden])").length, 1);
+    const link = result.querySelector("a");
+    assert.ok(find(link.hash));
+    if (id !== "phrase") assert.ok(find('[data-example="' + new URL(link.href).searchParams.get("example") + '"]'));
+    assert.equal(new URL(win.location.href).searchParams.get("example"), "trip");
+  }
+  win.history.replaceState({}, "", "?route=unknown");
+  win.dispatchEvent(new win.PopStateEvent("popstate"));
+  assert.equal(find(".ticket article:not([hidden])").id, "route-phrase");
+});
+
+test("example arrows wrap and keep the menu, preview and shared URL in sync", t => {
+  const {win, find} = previewPage(t);
+  const menu = find("#choose-example");
+  for (const [step, id] of [[-1, "rainbow"], [1, "cowork"], [1, "trip"], [-1, "cowork"]]) {
+    find('[data-shift="' + step + '"]').click();
+    assert.equal(menu.value, id);
+    assert.equal(find("[data-shot]:not([hidden])").dataset.shot, id);
+    assert.equal(new URL(win.location.href).searchParams.get("example") ?? "cowork", id);
+    assert.match(find(".more-examples").textContent, id === "rainbow" ? /6 more/ : /7 more/);
+  }
+});
