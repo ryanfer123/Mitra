@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fff7e5">
-<meta name="description" content="Use your voice to search across Mac apps, arrange windows and ask questions in Indian languages. Preview Cowork and hear Mitra speak Hindi in your browser.">
+<meta name="description" content="Talk to your Mac in Indian languages. Hear Mitra translate a question, explore visual answers and see how Mitra uses Sarvam agents, dubbing and Cowork.">
 <title>Mitra for Mac • A voice assistant built with Sarvam AI</title>
 <meta property="og:title" content="Mitra for Mac">
 <meta property="og:description" content="Search across Mac apps, plan a trip and switch languages by voice. Try the Cowork preview.">
@@ -33,7 +33,7 @@
   <header class="wrap">
     <a class="brand" href="#overview"><img width="46" height="46" src="mark.svg" alt="">Mitra</a>
     <nav aria-label="Main" id="links">
-      <a href="#examples">Try it</a><a href="#demo">Mac demo</a><a href="#how">How it works</a><a href="#languages">Voice samples</a><a href="#faq">FAQ</a>
+      <a href="#examples">Try it</a><a href="#demo">Mac demo</a><a href="#how">How it works</a><a href="#integrations">Integrations</a><a href="#languages">Voice samples</a><a href="#faq">FAQ</a>
     </nav>
     <button class="get" data-download><svg aria-hidden="true"><use href="#apple"/></svg>Download</button>
     <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="links"><span></span><span></span></button>
@@ -46,7 +46,7 @@
         <button class="pill film-start" data-film><svg aria-hidden="true"><use href="#play"/></svg>Watch the film <span>2:04</span></button>
         <a class="try-link" href="#examples">Try a request <span aria-hidden="true">↓</span></a>
       </div>
-      <div class="made">Built with <strong>Sarvam AI</strong> for Apple silicon Macs</div>
+      <div class="made">Built with <a class="inline" href="#how"><strong>Sarvam AI</strong></a> for Apple silicon Macs</div>
     </div>
     <div class="postcard-scene">
       <button type="button" class="postcard" data-film aria-label="Play Two days in Mumbai, a 2-minute film about Mitra and Sarvam">
@@ -69,7 +69,7 @@
 <section class="examples wrap" id="examples" aria-labelledby="examples-title">
   <div class="examples-text">
     <h2 id="examples-title">Try a request</h2>
-    <p class="examples-guide">Try a sample in your browser without signing in or using your microphone.</p>
+    <p class="examples-guide">Explore 12 examples in your browser without signing in or using your microphone.</p>
     <div class="example-picker">
       <select id="choose-example" aria-label="Example request" aria-controls="answer"></select>
       <button type="button" data-shift="-1" aria-label="Previous example" aria-controls="answer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13 4-6 6 6 6"/></svg></button>
@@ -252,7 +252,7 @@ func begin() {
 <section id="how" aria-labelledby="how-title">
   <div class="wrap method">
     <div>
-      <h2 id="how-title">How Mitra works</h2>
+      <h2 id="how-title">Powered by Sarvam</h2>
       <p>Hold <kbd>Control</kbd> + <kbd>Option</kbd> to speak. Release to send. Choose a request to see how Sarvam and your Mac work together.</p>
       <div class="routes" role="group" aria-label="Follow a request">
         <button data-route="phrase" aria-pressed="true" aria-controls="route-phrase">
@@ -267,6 +267,10 @@ func begin() {
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M12 4v16M2 9h20"/></svg>
           Search two apps
         </button>
+        <button data-route="language" aria-pressed="false" aria-controls="route-language">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 18H8l-5 3V4h18v11M7 9h9M7 13h5"/><circle cx="17" cy="16" r="3.5"/><path d="m20 19 3 3"/></svg>
+          Identify a language
+        </button>
       </div>
     </div>
     <div class="ticket" aria-live="polite" aria-atomic="true">
@@ -280,9 +284,9 @@ func begin() {
         <a href="#languages">Practise the phrase</a>
       </article>
       <article id="route-rainbow" hidden>
-        <h3>“Explain visually how a rainbow forms inside a raindrop.”</h3>
+        <h3>“How does a rainbow form?”</h3>
         <ol>
-          <li><strong>Saaras</strong> transcribes your question.</li>
+          <li><strong>Prism</strong> can suggest a diagram for a question about light.</li>
           <li><strong>Sarvam 105B</strong> explains how light bends and gives Mitra drawing instructions.</li>
           <li><strong>Your Mac</strong> draws each ray so you can follow the light through the drop.</li>
         </ol>
@@ -292,14 +296,73 @@ func begin() {
         <h3>“Look up monsoon in Brave and Dictionary, side by side.”</h3>
         <ol>
           <li><strong>Saaras</strong> turns your request into text.</li>
-          <li><strong>Sarvam</strong> checks the plan against the apps and search terms you named.</li>
+          <li><strong>Sarvam 105B</strong> checks the plan against the apps and search terms you named.</li>
           <li><strong>You approve</strong> before Cowork types and arranges the windows on your Mac.</li>
         </ol>
         <a href="?example=cowork#examples">Try the preview</a>
       </article>
+      <article id="route-language" hidden>
+        <h3>“What language is this? <span lang="mr">तुम्ही कसे आहात?</span>”</h3>
+        <ol>
+          <li><strong>You paste</strong> a message into Mitra.</li>
+          <li><strong>Sarvam Language Identification</strong> recognises Marathi written in Devanagari.</li>
+          <li><strong>Mitra</strong> lets you hide the answer and practise recognising the script.</li>
+        </ol>
+        <button class="scene-link" data-film="31.58">Watch the example</button>
+      </article>
       <img src="local-train.webp" alt="" width="1130" height="228">
     </div>
     <div class="method-note">Live voice on Mac uses your Sarvam key. Usage may incur charges. <a class="inline" href="https://github.com/ryanfer123/Mitra/blob/main/docs/sarvam.md">Voice and privacy guide</a></div>
+  </div>
+</section>
+<section id="integrations" aria-labelledby="integration-title">
+  <div class="wrap connections">
+    <div class="integration-heading">
+      <h2 id="integration-title">Sarvam integrations</h2>
+      <p><strong>New in Mitra 0.6.5</strong> · Choose a stop to preview a tool in Settings → Integrations.</p>
+    </div>
+    <div class="line-map" role="group" aria-label="Explore Sarvam integrations">
+      <button type="button" data-service="search" aria-pressed="true" aria-controls="stop-search">Managed Agents</button>
+      <button type="button" data-service="voice" aria-pressed="false" aria-controls="stop-voice">Voice Agents</button>
+      <button type="button" data-service="studio" aria-pressed="false" aria-controls="stop-studio">Content Studio</button>
+      <button type="button" data-service="indus" aria-pressed="false" aria-controls="stop-indus">Indus Cowork</button>
+      <img class="carriage" alt="" src="local-train.webp" width="1130" height="228">
+    </div>
+    <div class="stops" aria-live="polite">
+      <article id="stop-search">
+        <div>
+          <h3>When does the museum open?</h3>
+          <p>Mitra can ask a Sarvam agent to search the web and return links to the sources. You can check the museum’s own page before you set off.</p>
+          <button type="button" class="pill" data-film="80.166" aria-label="Watch Managed Agents in the film at 1:20"><svg aria-hidden="true"><use href="#play"/></svg>Watch in film <span>1:20</span></button>
+        </div>
+        <img loading="lazy" alt="Illustrated Managed Agents preview from Two days in Mumbai" src="scene-search.jpg" width="960" height="540">
+      </article>
+      <article id="stop-voice" hidden>
+        <div>
+          <h3>Talk to your travel agent.</h3>
+          <p>Choose a Voice Agent you’ve deployed in your Sarvam workspace. Talk to it for up to 90 seconds on your Mac, without placing a phone call.</p>
+          <button type="button" class="pill" data-film="88.166" aria-label="Watch Voice Agents in the film at 1:28"><svg aria-hidden="true"><use href="#play"/></svg>Watch in film <span>1:28</span></button>
+        </div>
+        <img loading="lazy" alt="Illustrated Voice Agents preview from Two days in Mumbai" src="scene-voice.jpg" width="960" height="540">
+      </article>
+      <article id="stop-studio" hidden>
+        <div>
+          <h3>Send Mum a travel diary in Hindi.</h3>
+          <p>Turn a short recording into an editable transcript with Saaras. Create a voiceover from a script with Bulbul, or use Sarvam Dubbing to dub a single speaker’s recording.</p>
+          <button type="button" class="pill" data-film="95.166" aria-label="Watch Content Studio in the film at 1:35"><svg aria-hidden="true"><use href="#play"/></svg>Watch in film <span>1:35</span></button>
+        </div>
+        <img loading="lazy" alt="Illustrated Content Studio preview from Two days in Mumbai" src="scene-studio.jpg" width="960" height="540">
+      </article>
+      <article id="stop-indus" hidden>
+        <div>
+          <h3>Plan the next trip together.</h3>
+          <p>Sarvam 105B helps refine your brief. Edit it in Mitra, then copy it into Indus Cowork. You review and submit it in the browser.</p>
+          <button type="button" class="pill" data-film="107.166" aria-label="Watch Indus Cowork in the film at 1:47"><svg aria-hidden="true"><use href="#play"/></svg>Watch in film <span>1:47</span></button>
+        </div>
+        <img loading="lazy" alt="Illustrated Indus Cowork preview from Two days in Mumbai" src="scene-indus.jpg" width="960" height="540">
+      </article>
+    </div>
+    <p class="note">These scenes are illustrated previews. Live tools depend on your Sarvam account and workspace. Usage may incur charges. <a class="inline" href="https://github.com/ryanfer123/Mitra/blob/main/docs/sarvam.md#integrations">Setup guide</a></p>
   </div>
 </section>
 <div id="practice-slot"></div>
@@ -467,10 +530,10 @@ func begin() {
   <div class="film-chapters" role="group" aria-label="Jump to a film chapter">
     <button data-seek="0" aria-current="time"><small>0:00</small>Mumbai</button>
     <button data-seek="20.75"><small>0:21</small>Sarvam voice</button>
-    <button data-seek="36.5"><small>0:37</small>Offline lessons</button>
-    <button data-seek="53.2"><small>0:53</small>Visual answers</button>
-    <button data-seek="75.45"><small>1:15</small>Cowork</button>
-    <button data-seek="106.15"><small>1:46</small>Cloud access</button>
+    <button data-seek="37.416"><small>0:37</small>Lessons</button>
+    <button data-seek="49.166"><small>0:49</small>Visual answers</button>
+    <button data-seek="64.166"><small>1:04</small>Cowork</button>
+    <button data-seek="80.166"><small>1:20</small>Integrations</button>
   </div>
   <div class="film-foot">
     <span>Illustrated demo with recorded speech</span>

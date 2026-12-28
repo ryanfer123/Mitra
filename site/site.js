@@ -260,7 +260,7 @@ const examples = {
   reminder: ['Schedule a design review tomorrow at 3 pm and remind me 15 minutes before.', 'Sample schedule. Review both items in Mitra before adding them to Calendar and Reminders.'],
   spending: ['Chart monthly spending in rupees: Groceries 4800, Travel 2200, Meals out 1600', 'Sample chart. Replace the amounts with your own in Mitra.'],
   clock: ['Use my Mac to open Clock and show the stopwatch.', 'Browser preview. On Mac, the blue pointer marks the control Mitra selects when its position is available.'],
-  cycle: ['Show the water cycle', 'Offline Mac lesson. Choose a stage, then test yourself in English or Hindi.'],
+  cycle: ['Show the water cycle', 'Sample Mac lesson. Choose a stage, then test yourself in English or Hindi.'],
   rainbow: ['Explain visually how a rainbow forms. Show how light bends and reflects inside a raindrop.', 'Mac screenshot. Light separates into colours as it enters a raindrop.'],
   translate: ['Translate “Where is the nearest station?” into Hindi.', 'Mac screenshot. Mitra pairs the original question with its Hindi translation.'],
   motor: ['Draw a 3D electric motor', 'Mac screenshot. Ask a follow-up about how the rotor turns the shaft.'],
@@ -505,6 +505,9 @@ bindChoice('example', id => {
 bindChoice('route', id => {
   for (const article of all('.ticket article')) article.hidden = article.id !== 'route-' + id;
 });
+bindChoice('service', id => {
+  for (const panel of all('.stops article')) panel.hidden = panel.id !== 'stop-' + id;
+});
 bindChoice('tool', id => {
   for (const preview of all('[data-tool-shot]')) preview.hidden = preview.dataset.toolShot !== id;
 });
@@ -617,7 +620,10 @@ for (const button of all('[data-film]')) {
   button.addEventListener('click', () => {
     silenceExcept(feature);
     film.showModal();
-    if (feature.ended) feature.currentTime = 0;
+    if (button.dataset.film || feature.ended) {
+      feature.currentTime = Number(button.dataset.film);
+      syncFilmChapter();
+    }
     feature.play().catch(() => feature.focus());
   });
 }

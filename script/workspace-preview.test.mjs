@@ -310,3 +310,36 @@ test("example arrows wrap and keep the menu, preview and shared URL in sync", t 
     assert.match(find(".more-examples").textContent, id === "rainbow" ? /6 more/ : /7 more/);
   }
 });
+
+test("integration stops restore from links and cue the right scenes without autoplay", t => {
+  const {win, find} = previewPage(t, "?service=studio&route=language#integrations");
+  const film = find("#film");
+  const video = find("#film video");
+  let plays = 0;
+  film.showModal = () => { film.open = true; };
+  video.play = async () => { plays++; };
+  assert.equal(find(".stops article:not([hidden])").id, "stop-studio");
+  assert.equal(find("#route-language").hidden, false);
+  for (const [id, time] of [["search",80.166], ["voice",88.166], ["studio",95.166], ["indus",107.166]]) {
+    const before = plays;
+    find('[data-service="' + id + '"]').click();
+    const active = find('.line-map [aria-pressed="true"]');
+    const visible = find(".stops article:not([hidden])");
+    assert.equal(visible.id, "stop-" + id);
+    assert.equal(active.getAttribute("aria-controls"), visible.id);
+    assert.equal(win.document.querySelectorAll(".stops article:not([hidden])").length, 1);
+    assert.equal(plays, before);
+    assert.equal(new URL(win.location.href).searchParams.get("route"), "language");
+    visible.querySelector("[data-film]").click();
+    assert.equal(plays, before + 1);
+    assert.equal(video.currentTime, time);
+    assert.match(find('#film [aria-current="time"]').textContent, /Integrations/);
+    film.open = false;
+  }
+  find("#route-language button").click();
+  assert.equal(video.currentTime, 31.58);
+  assert.match(find('#film [aria-current="time"]').textContent, /Sarvam voice/);
+  win.history.replaceState({}, "", "?service=missing");
+  win.dispatchEvent(new win.PopStateEvent("popstate"));
+  assert.equal(find(".stops article:not([hidden])").id, "stop-search");
+});
