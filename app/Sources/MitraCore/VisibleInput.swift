@@ -43,15 +43,15 @@ public enum VisibleInput {
 }
 
 extension VisibleInput {
-  public enum SearchField: Sendable, Equatable { case empty, alreadyRequested, unavailable }
+  public enum SearchField: Sendable, Equatable { case empty, alreadyRequested, replaceNative, unavailable }
 
   /// A repeated native search can reuse an exact match. Ignore neither
   /// accents nor spacing. A web field always needs a fresh submission.
   public static func searchField(_ value: String?, query: String, web: Bool) -> SearchField {
     guard let value, !prefixes(query).isEmpty else { return .unavailable }
     if value.isEmpty { return .empty }
-    if !web && value.utf16.elementsEqual(query.utf16) { return .alreadyRequested }
-    return .unavailable
+    guard !web else { return .unavailable }
+    return value.utf16.elementsEqual(query.utf16) ? .alreadyRequested : .replaceNative
   }
 
   public enum Stop: String, Sendable {
@@ -61,7 +61,7 @@ extension VisibleInput {
   /// Read back each edit before issuing the next. Some web views publish the
   /// value and the UTF-16 cursor in separate Accessibility updates.
   @MainActor public static func write(
-    _ text: String, inserting: Bool, delay: Duration,
+    _ text: String, inserting: Bool, delay: Duration, replacingNativeSearch original: String = "",
     valid: () -> Bool, value: () -> String?, caret: () -> CFRange?,
     edit: (String) -> Bool
   ) async -> Stop? {
@@ -70,9 +70,11 @@ extension VisibleInput {
     let chunks = prefixes(text).filter { prefix in
       !inserting || prefix.utf16.count == text.utf16.count || prefix.last?.isWhitespace != true
     }
-    guard !chunks.isEmpty else { return .text }
+    guard !chunks.isEmpty, !inserting || original.isEmpty else { return .text }
+    // Replace the old query with the first prefix in one field-specific edit.
+    // A separate delete could leave a blank field if focus moves or typing fails.
     var previous: String?
-    var expected = ""
+    var expected = original
     // The last iteration is a read-only confirmation of the complete text.
     for index in 0...chunks.count {
       for attempt in 0...9 {

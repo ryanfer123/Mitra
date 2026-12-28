@@ -11,6 +11,7 @@ import MitraCore
   }
 
   static func type(_ text:String, into field:AXUIElement, root:AXUIElement, safariPID:pid_t? = nil,
+                   replacingNativeSearch original:String = "",
                    onStop: (VisibleInput.Stop) -> Void = { _ in }, valid:()->Bool) async -> Bool {
     let prefixes = VisibleInput.prefixes(text)
     guard !prefixes.isEmpty, let start = MacControls.frame(field) else { return false }
@@ -21,6 +22,11 @@ import MitraCore
             MacControls.attr(field,"AXProtectedContent") as? Bool != true,
             MacControls.attr(field,"AXEnabled") as? Bool != false,
             MacControls.attr(field,"AXHidden") as? Bool != true else { return false }
+      if !original.isEmpty {
+        guard safariPID == nil, MacControls.attr(field,"AXRole") as? String == "AXTextField",
+              MacControls.attr(field,"AXSubrole") as? String == "AXSearchField",
+              MacControls.attr(field,"AXEnabled") as? Bool == true else { return false }
+      }
       return true
     }
     func focused() -> Bool {
@@ -28,7 +34,8 @@ import MitraCore
       return MacControls.attr(field,"AXFocused") as? Bool == true
     }
     func value() -> String? { MacControls.attr(field,"AXValue") as? String }
-    guard ready(), value() == "" else { return false }
+    func unchanged() -> Bool { value()?.utf16.elementsEqual(original.utf16) == true }
+    guard ready(), unchanged() else { return false }
     if !focused() {
       AXUIElementSetAttributeValue(field,"AXFocused" as CFString,kCFBooleanTrue)
       for _ in 0..<8 where !focused() {
@@ -36,7 +43,7 @@ import MitraCore
         try? await Task.sleep(for:.milliseconds(35))
       }
     }
-    guard ready(), focused(), value() == "" else { onStop(.target); return false }
+    guard ready(), focused(), unchanged() else { onStop(.target); return false }
     func caret() -> CFRange? {
       guard let raw = MacControls.attr(field,kAXSelectedTextRangeAttribute),
             CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
@@ -47,7 +54,7 @@ import MitraCore
     MitraPointer.shared.didPress()
     let delay = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 5 : 60
     let failure = await VisibleInput.write(text,inserting:safariPID != nil,delay:.milliseconds(delay),
-      valid:{ ready() && focused() },value:value,caret:caret) { payload in
+      replacingNativeSearch:original, valid:{ ready() && focused() },value:value,caret:caret) { payload in
         if let pid = safariPID {
           // WebKit can accept an AX write without changing the HTML input.
           // Send only printable text to this Safari process. Recheck focus on

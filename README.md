@@ -2,13 +2,13 @@
 
 Ask a question by voice or text on your Mac. Mitra can show a map, explain a 3D model or work across apps from the notch.
 
-[**Download Mitra 0.6.2**](https://github.com/ryanfer123/Mitra/releases/download/v0.6.2/Mitra-0.6.2-macOS-arm64.dmg) &nbsp; [Watch the demo](https://mitra-mac.vercel.app/#demo) &nbsp; [Try it in your browser](https://mitra-mac.vercel.app/?example=cowork#examples) &nbsp; [Release notes](docs/releases/0.6.2.md)
+[**Download Mitra 0.6.3**](https://github.com/ryanfer123/Mitra/releases/download/v0.6.3/Mitra-0.6.3-macOS-arm64.dmg) &nbsp; [Watch the demo](https://mitra-mac.vercel.app/#demo) &nbsp; [Try it in your browser](https://mitra-mac.vercel.app/?example=cowork#examples) &nbsp; [Release notes](docs/releases/0.6.3.md)
 
 <img src="docs/images/mitra-home.png" width="680" alt="Mitra with a question field, microphone, folder scan, text capture, clipboard and Cowork">
 
 ## Try Mitra
 
-1. On **Apple silicon with macOS 26 or later**, drag Mitra into Applications and open it. The app is ad hoc signed and lacks Apple notarization. [SHA-256 checksum](https://github.com/ryanfer123/Mitra/releases/download/v0.6.2/Mitra-0.6.2-macOS-arm64.dmg.sha256). [Check Apple’s guidance](https://support.apple.com/en-us/102445) if macOS blocks it.
+1. On **Apple silicon with macOS 26 or later**, drag Mitra into Applications and open it. The app is ad hoc signed and lacks Apple notarization. [SHA-256 checksum](https://github.com/ryanfer123/Mitra/releases/download/v0.6.3/Mitra-0.6.3-macOS-arm64.dmg.sha256). [Check Apple’s guidance](https://support.apple.com/en-us/102445) if macOS blocks it.
 2. Press **Option + Space** and type “Show the water cycle in Hindi.” Choose **Test yourself** to try the quiz offline without an account.
 3. To ask by voice, hold **Control + Option**, speak and release. Hold again to interrupt.
 
@@ -16,7 +16,7 @@ Ask a question by voice or text on your Mac. Mitra can show a map, explain a 3D 
 
 ## Mac controls
 
-Enable Accessibility for the installed copy of Mitra. With Brave installed and Dictionary’s search field empty, try this in Cowork.
+Enable Accessibility for the installed copy of Mitra. With Brave installed, try this in Cowork.
 
 > Open Brave and search for monsoon in Mumbai, then open Dictionary and search for monsoon, then put them side by side.
 

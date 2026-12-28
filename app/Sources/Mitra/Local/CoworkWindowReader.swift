@@ -58,7 +58,7 @@ import ScreenCaptureKit
       let lookup = Task<CGRect?,Never> { @MainActor in
         defer { recognitionInFlight = false }
         return try? await CoworkWindowText.find(request,image:image,window:frame,
-                                               candidates:candidates,icons:NavigationIcon.shared)
+                                               candidates:candidates,icons:request.customTab ? nil : NavigationIcon.shared)
       }
       defer { lookup.cancel() }
       let pending = await results(of:[lookup],within:.seconds(3))

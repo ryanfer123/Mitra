@@ -3,19 +3,7 @@ import AppKit
 /// Match shapes only inside eligible, unlabeled Accessibility targets.
 /// Keep both the reference library and captured pixels local to this process.
 public struct NavigationIcon: Sendable {
-  private static let symbols = [
-    "Home":["house","house.fill"], "Search":["magnifyingglass"],
-    "Favorites":["heart","heart.fill","star","star.fill"],
-    "Library":["books.vertical","books.vertical.fill"],
-    "Bookmarks":["bookmark","bookmark.fill"], "Recents":["clock","clock.fill"],
-    "History":["clock.arrow.circlepath"], "Inbox":["tray","tray.fill"],
-    "Downloads":["arrow.down.circle","arrow.down.circle.fill"],
-    "Photos":["photo","photo.fill"], "Songs":["music.note"],
-    // Competing shapes can reject a candidate but never authorize actions.
-    "":["trash","trash.fill","square.and.arrow.up","gearshape","plus","xmark","checkmark",
-        "minus.circle","plus.circle","ellipsis.circle","magnifyingglass.circle","person","bell",
-        "power","power.circle","stop.circle","xmark.circle","lock","pause.circle","record.circle"]
-  ]
+  private static let symbols = NavigationVocabulary.symbols
   private let references: [(String, Mask)]
   @MainActor public static let shared = NavigationIcon()
 
@@ -42,10 +30,16 @@ public struct NavigationIcon: Sendable {
 
   /// Convert global, top-left AX points to a single-window image in pixels.
   public func locate(_ request:NamedControl, image:CGImage, window:CGRect, candidates:[CGRect]) -> CGRect? {
+    let hits = matches(request,image:image,window:window,candidates:candidates)
+    return hits.count == 1 ? hits.first : nil
+  }
+
+  // Keep "no icon" distinct from "two icons" when combining with text.
+  func matches(_ request:NamedControl, image:CGImage, window:CGRect, candidates:[CGRect]) -> [CGRect] {
     let name = request.label == "Favourites" ? "Favorites" : request.label
-    guard Self.symbols[name] != nil, !window.isEmpty, (1...20).contains(candidates.count) else { return nil }
+    guard Self.symbols[name] != nil, !window.isEmpty, (1...20).contains(candidates.count) else { return [] }
     let sx = CGFloat(image.width)/window.width, sy = CGFloat(image.height)/window.height
-    var found: CGRect?
+    var found: [CGRect] = []
     for rect in candidates {
       guard !Task.isCancelled, window.contains(rect), rect.width >= 12, rect.height >= 12 else { continue }
       let crop = CGRect(x:(rect.minX-window.minX)*sx,y:(rect.minY-window.minY)*sy,
@@ -58,8 +52,8 @@ public struct NavigationIcon: Sendable {
         else { other = max(other, similarity) }
       }
       guard score >= 0.74, score - other >= 0.12 else { continue }
-      guard found == nil else { return nil }
-      found = rect
+      found.append(rect)
+      if found.count > 1 { break }
     }
     return found
   }
@@ -67,8 +61,27 @@ public struct NavigationIcon: Sendable {
   /// Normalize the foreground of an icon, preserving aspect ratio. Flat
   /// surfaces, excessive detail and weak contrast provide no evidence.
   private struct Mask: Sendable {
-    let pixels: Set<Int>
-    let center: Set<Int>
+    // One bit per normalized pixel. Each row fits in one word, so comparing
+    // every reference needs no temporary sets.
+    private typealias Rows = InlineArray<32, UInt32>
+    private let pixels: Rows
+    private let count: Int
+    private let centerCount: Int
+
+    // Downloads and Recents share an outer ring. Score the interior separately.
+    private static let center: Rows = {
+      var rows = Rows(repeating: 0)
+      for y in 0..<32 {
+        for x in 0..<32 {
+          let dx = 2*x-31, dy = 2*y-31
+          if dx*dx + dy*dy < 22*22 { rows[y] |= 1 << x }
+        }
+      }
+      return rows
+    }()
+
+    private static let centerArea = (0..<32).reduce(0) { $0 + center[$1].nonzeroBitCount }
+
     init?(_ image:CGImage) {
       let w = image.width, h = image.height
       guard (10...1024).contains(w), (10...512).contains(h) else { return nil }
@@ -97,31 +110,44 @@ public struct NavigationIcon: Sendable {
       let width = maxX-minX+1, height = maxY-minY+1
       guard width >= 8, height >= 8, width <= height*2, height <= width*2 else { return nil }
       let side = max(width,height)
-      var ink = Set<Int>()
+      var ink = Rows(repeating: 0)
+      var total = 0, interior = 0
       for y in 0..<32 {
         for x in 0..<32 {
           let px = minX + ((2*x+1)*side)/64 - (side-width)/2
           let py = minY + ((2*y+1)*side)/64 - (side-height)/2
           if px >= minX, py >= minY, px <= maxX, py <= maxY, abs(Int(gray[py*w+px])-baseline) >= threshold {
-            ink.insert(y*32+x)
+            ink[y] |= 1 << x
           }
         }
+        total += ink[y].nonzeroBitCount
+        interior += (ink[y] & Self.center[y]).nonzeroBitCount
       }
-      guard (70...925).contains(ink.count) else { return nil }
+      guard (70...925).contains(total) else { return nil }
       pixels = ink
-      // Buttons like download and recents share an outer ring. Give the
-      // interior mark a separate vote so the ring alone cannot win.
-      center = ink.filter { i in
-        let x = 2*(i%32)-31, y = 2*(i/32)-31
-        return x*x + y*y < 22*22
-      }
+      count = total
+      centerCount = interior
     }
 
     func similarity(_ other:Self) -> Double {
-      let full = 2 * Double(pixels.intersection(other.pixels).count) / Double(pixels.count+other.pixels.count)
-      let n = center.count + other.center.count
+      var overlap = 0, interior = 0
+      for y in 0..<32 {
+        let common = pixels[y] & other.pixels[y]
+        overlap += common.nonzeroBitCount
+        interior += (common & Self.center[y]).nonzeroBitCount
+      }
+      let full = 2 * Double(overlap) / Double(count + other.count)
+      let n = centerCount + other.centerCount
       guard n >= 30 else { return full }
-      let detail = 2 * Double(center.intersection(other.center).count) / Double(n)
+      // Filled circular icons share almost all their ink. Compare the
+      // negative space (e.g. hands vs arrow) when the center is mostly solid.
+      let gaps = 2 * Self.centerArea - n
+      if n > Self.centerArea, gaps >= 30 {
+        let commonGaps = Self.centerArea - n + interior
+        let cutout = 2 * Double(commonGaps) / Double(gaps)
+        return 0.55 * full + 0.45 * cutout
+      }
+      let detail = 2 * Double(interior) / Double(n)
       return 0.65 * full + 0.35 * detail
     }
   }

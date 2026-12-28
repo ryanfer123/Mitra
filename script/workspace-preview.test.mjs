@@ -160,8 +160,14 @@ test("the local icon example switches tabs and resets without offering a fixture
   assert.equal(find(".copy-request").hidden, true);
   find("#reader-select").click();
   assert.equal(find(".reader-result").textContent, "Home is selected");
-  assert.match(find("#example-prompt").textContent, /select Library/);
+  assert.match(find("#example-prompt").textContent, /folder icon/);
   assert.equal(find("[data-section=home]").getAttribute("aria-pressed"), "true");
+  find("#reader-select").click();
+  assert.equal(find(".reader-result").textContent, "Files is selected");
+  assert.match(find("#example-prompt").textContent, /Reading Queue tab on the right/);
+  find("#reader-select").click();
+  assert.equal(find(".reader-result").textContent, "Reading Queue is selected");
+  assert.equal(win.document.querySelectorAll(".reader-tabs [aria-pressed=true]").length, 1);
   find("[data-section=library]").click();
   assert.equal(find(".reader-result").textContent, "Library is selected");
   find("[data-section=home]").click();

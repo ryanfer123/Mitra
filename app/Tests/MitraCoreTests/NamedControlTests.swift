@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MitraCore
 
@@ -101,5 +102,77 @@ import Testing
       #expect(!tab.permits(role:"AXRadioButton",subrole:subrole,inToolbar:true,inTabs:true,pressableSegment:true))
       #expect(!search.permits(role:"AXButton",subrole:subrole,inToolbar:true,inTabs:false,directSearchButton:true))
     }
+  }
+}
+
+extension NamedControlTests {
+  @Test(arguments:["Open Sample Reader and select the Reading Queue tab",
+    "Show me the Reading Queue tab in Sample Reader",
+    "In Sample Reader, switch to the Reading Queue tab",
+    "Launch Sample Reader and go to Reading Queue tab"])
+  func appSpecificTab(_ command:String) throws {
+    let request = try #require(NamedControl(command))
+    #expect(DesktopRequest(command) == .selectControl(request))
+    #expect(request.app == "Sample Reader" && request.label == "Reading Queue")
+    #expect(request.customTab)
+    #expect(request.matches(title:"reading queue",description:nil))
+    #expect(!request.matches(title:"Reading Queue",description:"Delete"))
+    for role in ["AXRadioButton","AXTab","AXButton","AXMenuItem"] {
+      for realGroup in [false,true] {
+        for state in [false,true] {
+          let canPress = request.permits(role:role,subrole:nil,inToolbar:false,inTabs:true,
+                                       pressableSegment:state,inTabGroup:realGroup)
+          #expect(canPress == (realGroup && state && ["AXRadioButton","AXTab"].contains(role)))
+        }
+      }
+      #expect(!request.permits(role:role,subrole:nil,inToolbar:true,inTabs:false,pressableSegment:true))
+    }
+  }
+
+  @Test(arguments:["Reading Queue","Reading Queue button","Send tab","Close tab","Delete Project tab",
+    "Library then quit tab","Save tab","Next tab","Billing tab","Buy now tab","LogIn tab",
+    "Permissions tab","My account tab","Library and select Home tab","Cancel tab","Open URL tab"])
+  func noCommandExpansion(_ words:String) {
+    #expect(NamedControl("Open Sample Reader and click " + words) == nil)
+  }
+
+  @Test func navigationContext() throws {
+    let request = try #require(NamedControl("Open Music and click the magnifying glass icon"))
+    #expect(request.label == "Search")
+    #expect(request.evidence(title:"",description:"",linkedLabel:"Search",help:"") == .named)
+    #expect(request.evidence(title:"",description:"",linkedLabel:"",help:"Show Search") == .named)
+    #expect(request.evidence(title:"",description:"",linkedLabel:"",help:"") == .unnamed)
+    #expect(request.evidence(title:"",description:"Delete",linkedLabel:"",help:"Search") == .conflict)
+    #expect(request.evidence(title:"Search",description:"",linkedLabel:"Share",help:"") == .conflict)
+    #expect(request.evidence(title:"",description:"",linkedLabel:"",help:"Clear Search") == .conflict)
+    #expect(NamedControl("In Studio, select the Phase 2 tab")?.label == "Phase 2")
+    #expect(NamedControl("Open Studio and select the संगीत tab")?.label == "संगीत")
+  }
+
+  @Test func reviewedPair() throws {
+    let command = "Open Sample Reader and select the Reading Queue tab, then open Activity Monitor and select Memory, then tile both"
+    let sequence = try #require(WorkspaceSequence(command))
+    #expect(DesktopRequest(command) == .sequence(sequence))
+    #expect(sequence.steps.map(\.app) == ["Sample Reader","Activity Monitor"])
+    #expect(sequence.tile)
+    guard case .select(let first) = sequence.steps[0].action else { Issue.record("Lost tab action"); return }
+    #expect(first.customTab && first.label == "Reading Queue")
+  }
+}
+
+extension NamedControlTests {
+  @Test func preservesPositionAndTabAcrossApps() throws {
+    let text = "Open Sample Reader and switch to the Reading Queue tab on the right, then open Music and go to Playlists, then tile both"
+    let pair = try #require(WorkspaceSequence(text))
+    #expect(DesktopRequest(text) == .sequence(pair))
+    #expect(pair.tile)
+    #expect(pair.steps.count == 2)
+    guard case .select(let tab) = pair.steps.first?.action else { Issue.record("Missing tab"); return }
+    #expect(tab.side == .right && tab.label == "Reading Queue")
+    #expect(pair.completion(for:["Sample Reader","Music"]).contains("Reading Queue on the right"))
+    let vertical = try #require(NamedControl("In Studio, go to the Timeline tab at the bottom"))
+    let bounds = CGRect(x:-100,y:-600,width:650,height:560)
+    #expect(vertical.includes(CGRect(x:0,y:-180,width:60,height:48),in:bounds))
+    #expect(!vertical.includes(CGRect(x:0,y:-540,width:60,height:48),in:bounds))
   }
 }

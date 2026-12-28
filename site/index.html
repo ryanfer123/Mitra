@@ -154,7 +154,9 @@
         <div class="reader-tabs" role="group" aria-label="Sample Reader sections">
           <button type="button" data-section="home" aria-pressed="false" aria-label="Home"><svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg></button>
           <button type="button" data-section="library" aria-pressed="true">Library</button>
-          <span class="selection-pointer"><svg viewBox="0 0 28 28"><path d="M2 2 L10 25 L14 14 L25 10 Z" fill="currentColor" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg><span>Mitra</span></span>
+          <button type="button" data-section="files" aria-pressed="false" aria-label="Files"><svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 7V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Zm0 2h20"/></svg></button>
+          <button type="button" data-section="queue" aria-pressed="false">Reading Queue</button>
+          <span class="selection-pointer" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M2 2 L10 25 L14 14 L25 10 Z" fill="currentColor" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg><span>Mitra</span></span>
         </div>
         <p class="reader-result" role="status">Library is selected</p>
         <button type="button" class="pill" id="reader-select">Select Home</button>
@@ -355,11 +357,11 @@ func begin() {
 <dialog id="access" aria-labelledby="download-title">
 <form method="dialog"><button class="close" aria-label="Close">×</button></form>
 <h2 id="download-title">Mitra for Mac</h2>
-<p>Version 0.6.2 for Apple silicon Macs with macOS 26 or later.</p>
+<p>Version 0.6.3 for Apple silicon Macs with macOS 26 or later.</p>
 <p>Drag Mitra into Applications and open it. Practise the shortcuts, then choose a lesson or a Mac tool. For voice conversations, add your Sarvam key in Settings → Accounts.</p>
 <p class="note">This build is ad hoc signed. Apple hasn’t notarized it, so macOS may block it.</p>
-<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.6.2/Mitra-0.6.2-macOS-arm64.dmg">Download DMG</a>
-<p class="note resources"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.6.2">Release notes and checksum</a><a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
+<a class="pill" href="https://github.com/ryanfer123/Mitra/releases/download/v0.6.3/Mitra-0.6.3-macOS-arm64.dmg">Download DMG</a>
+<p class="note resources"><a class="inline" href="https://github.com/ryanfer123/Mitra/releases/tag/v0.6.3">Release notes and checksum</a><a class="inline" href="https://github.com/ryanfer123/Mitra">Source code</a></p>
 </dialog>
 </body>
 </html>

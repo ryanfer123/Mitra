@@ -19,8 +19,11 @@ import Testing
     #expect(VisibleInput.searchField("",query:"rain",web:false) == .empty)
     #expect(VisibleInput.searchField("rain",query:"rain",web:false) == .alreadyRequested)
     #expect(VisibleInput.searchField("rain",query:"rain",web:true) == .unavailable)
-    for value in [nil, "rainfall", "Rain", "rain ", " rain", "different", "raïn"] {
-      #expect(VisibleInput.searchField(value,query:"rain",web:false) == .unavailable)
+    #expect(VisibleInput.searchField(nil,query:"rain",web:false) == .unavailable)
+    #expect(VisibleInput.searchField("old",query:"",web:false) == .unavailable)
+    for value in ["rainfall", "Rain", "rain ", " rain", "different", "raïn", " ", "मुंबई"] {
+      #expect(VisibleInput.searchField(value,query:"rain",web:false) == .replaceNative)
+      #expect(VisibleInput.searchField(value,query:"rain",web:true) == .unavailable)
     }
   }
 
@@ -51,6 +54,28 @@ import Testing
 }
 
 @MainActor @Suite struct FieldUpdateTests {
+  @Test(arguments:["monsoon", "virtual memory", "v", "👨‍👧", "किताब", " "])
+  func replaceOldSearch(_ original:String) async {
+    var field = original
+    var edits = [String]()
+    let result = await VisibleInput.write("virtual",inserting:false,delay:.zero,replacingNativeSearch:original,
+      valid:{true},value:{field},caret:{nil},edit:{ field = $0; edits.append($0); return true })
+    #expect(result == nil)
+    #expect(field == "virtual")
+    #expect(edits == VisibleInput.prefixes("virtual"))
+  }
+
+  @Test func neverEraseUnexpectedText() async {
+    for (old,current,inserting) in [("old","user edit",false), ("","draft",false),
+                                   ("café","cafe\u{301}",false), ("old","old",true)] {
+      var wrote = false
+      let result = await VisibleInput.write("new",inserting:inserting,delay:.zero,replacingNativeSearch:old,
+        valid:{true},value:{current},caret:{nil},edit:{ _ in wrote = true; return true })
+      #expect(result == .text)
+      #expect(!wrote)
+    }
+  }
+
   @Test(arguments:["rainfall in Pune", "👩🏽‍🔬 मुंबई", "C++ & café"])
   func delayedCursor(_ query:String) async {
     var field = "", cursor = 0, lag = false

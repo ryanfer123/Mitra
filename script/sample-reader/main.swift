@@ -22,10 +22,10 @@ final class PaintedTab: NSButton {
   override func accessibilityTitle() -> String? { return "" }
   override func accessibilityLabel() -> String? { return "" }
   override func draw(_ dirtyRect:NSRect) {
-    if ink == "Home" {
+    if ink == "Home" || ink == "Files" {
       NSColor.white.setFill()
       bounds.fill()
-      let icon = NSImage(systemSymbolName:"house",accessibilityDescription:nil)!
+      let icon = NSImage(systemSymbolName:ink == "Home" ? "house" : "folder",accessibilityDescription:nil)!
         .withSymbolConfiguration(.init(pointSize:36,weight:.regular))!
       let box = NSRect(x:(bounds.width-icon.size.width)/2,y:(bounds.height-icon.size.height)/2,
                        width:icon.size.width,height:icon.size.height)
@@ -41,7 +41,7 @@ final class PaintedTab: NSButton {
 }
 
 @MainActor final class Fixture: NSObject, NSApplicationDelegate {
-  let window = NSWindow(contentRect:NSRect(x:0,y:0,width:620,height:330),styleMask:[.titled,.closable,.miniaturizable],backing:.buffered,defer:false)
+  let window = NSWindow(contentRect:NSRect(x:0,y:0,width:840,height:330),styleMask:[.titled,.closable,.miniaturizable],backing:.buffered,defer:false)
   let result = NSTextField(labelWithString:"First section")
   var buttons = [PaintedTab]()
   func applicationDidFinishLaunching(_ note:Notification) {
@@ -49,9 +49,9 @@ final class PaintedTab: NSButton {
     window.title = "Sample Reader"
     window.isReleasedWhenClosed = false
     window.backgroundColor = .white
-    let group = TabRow(frame:NSRect(x:50,y:190,width:520,height:108))
-    for (i,label) in ["Home","Library"].enumerated() {
-      let button = PaintedTab(frame:NSRect(x:i * 310,y:14,width:210,height:74))
+    let group = TabRow(frame:NSRect(x:40,y:190,width:760,height:108))
+    for (i,label) in ["Home","Library","Files","Reading Queue"].enumerated() {
+      let button = PaintedTab(frame:NSRect(x:[0,160,370,520][i],y:14,width:[133,180,120,240][i],height:74))
       button.setButtonType(.pushOnPushOff)
       button.title = ""
       button.ink = label
@@ -61,24 +61,33 @@ final class PaintedTab: NSButton {
       buttons.append(button)
     }
     window.contentView!.addSubview(group)
-    result.frame = NSRect(x:80,y:89,width:460,height:47)
+    result.frame = NSRect(x:80,y:89,width:680,height:47)
     result.textColor = .black
     result.alignment = .center
     result.font = .systemFont(ofSize:28)
     window.contentView!.addSubview(result)
     selectTab(buttons[0])
+    #if !VERIFY_READER
     window.center()
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps:true)
+    #endif
   }
   @objc func selectTab(_ sender:PaintedTab) {
     for button in buttons {button.state = button == sender ? .on : .off;button.needsDisplay = true}
-    result.stringValue = sender == buttons[1] ? "Second section" : "First section"
+    if let index = buttons.firstIndex(of:sender) {
+      result.stringValue = ["First section","Second section","Third section","Fourth section"][index]
+    }
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication) -> Bool { true }
 }
 let app = NSApplication.shared
+#if VERIFY_READER
+app.setActivationPolicy(.prohibited)
+try await verifyReader()
+#else
 app.setActivationPolicy(.regular)
 let delegate = Fixture()
 app.delegate = delegate
 app.run()
+#endif

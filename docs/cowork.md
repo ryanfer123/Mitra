@@ -4,7 +4,7 @@
 
 Mac controls are experimental. Review actions in the notch. The blue Mitra pointer moves to the app, window or control that macOS identifies. Your mouse stays free. **Reduce Motion** turns off the glide. If an app supplies no position, Mitra skips the marker.
 
-- **Search.** Enable Accessibility for the installed copy of Mitra. Web queries go to DuckDuckGo. When multiple Search buttons are visible, Sarvam can compare their positions relative to the field. This check uses only distances and layout relationships. If Mitra cannot identify a button, it can press Return in the verified search field. Native apps need one visible search field. Mitra reuses an exact match and stops if the field contains a different query. Some apps require **Return** after the text appears.
+- **Search.** Enable Accessibility for the installed copy of Mitra. Web queries go to DuckDuckGo. When multiple Search buttons are visible, Sarvam can compare their positions relative to the field. This check uses only distances and layout relationships. If Mitra cannot identify a button, it can press Return in the verified search field. Native apps need one visible search field. Mitra reuses an exact match. For a new search, it replaces the previous query in that field. It stops if the field changes while it prepares to type. Some apps require **Return** after the text appears.
 - **Window layouts and menus.** Typed requests run locally using macOS Accessibility. Mitra checks hidden apps while it looks for windows and moves them.
 - **Quit.** Confirm the exact app name before Mitra asks it to quit. If a save prompt appears, choose what to do in the app.
 - **Navigation.** Try “Open Activity Monitor and select Memory.” Mitra looks for a single matching tab or toolbar control in a supported native window. [Recognized names and control types](../app/Sources/MitraCore/NamedControl.swift) are limited.
@@ -20,7 +20,7 @@ Click **Cowork**, say what you want, then click **Stop**. You can also type the 
 | Try saying | What to expect |
 | --- | --- |
 | “Open hotels in Mumbai for me on Brave.” | Watch Mitra type the query into DuckDuckGo and submit it. |
-| “Open Dictionary and search for orbit.” | Mitra types into the empty search field. Dictionary shows the matches as you type. |
+| “Open Dictionary and search for orbit.” | Mitra types into the search field. Dictionary shows the matches as you type. |
 | “Close Calculator.” | Confirm the exact app in the notch. Mitra requests a normal quit and checks whether the app exited. It leaves save prompts to you. |
 | “Open Calculator and Clock side by side.” | Mitra checks both apps before opening the windows. Some apps have a minimum width. |
 | “Open Calendar and schedule a design review on January 5 at 3 pm in Studio B. Remind me 25 minutes before.” | Review one Calendar event and one reminder together. Choose Cancel to test without saving. |
@@ -30,7 +30,7 @@ Click **Cowork**, say what you want, then click **Stop**. You can also type the 
 
 ### Search two apps in one request
 
-With Brave installed and the Dictionary search field empty, press **Option + Space** and try the following request.
+With Brave installed, press **Option + Space** and try the following request.
 
 > Open Brave and search for monsoon in Mumbai, then open Dictionary and search for monsoon, then put them side by side.
 
@@ -46,7 +46,7 @@ A request can include two to four different apps. To arrange the windows side by
 
 Review the apps, search term, layout and timer in the notch. Mitra checks all the app names first. The timer starts only after both windows are in place. A missing app, an unavailable control or a failed search stops the remaining steps.
 
-You can also ask for a named tab and reuse a search term. For example, “Open Activity Monitor and select Memory, then open Brave and search for virtual memory, then look up the same term in Dictionary.” The second search reuses the words you supplied. It doesn't copy text from the results. Leave the native search field empty before you start.
+You can also ask for a named tab and reuse a search term. For example, “Open Activity Monitor and select Memory, then open Brave and search for virtual memory, then look up the same term in Dictionary.” The second search reuses the words you supplied. It doesn't copy text from the results.
 
 ### Arrange two apps
 
@@ -70,17 +70,25 @@ To try a correction, cancel the design review preview and say “Actually move i
 
 In **Settings → Cowork**, turn on **Recognize text and icons**. This is optional and starts off. It requires both Accessibility and Screen Recording. Changing this setting stops a running Mac task.
 
-When an approved native tab or search button lacks a label, Mitra can check the focused window for the exact text or a supported icon, then verify the position again before pressing the control. It recognizes common Mac symbols for Home, Search, Favorites, Library, Bookmarks, Recents, History, Inbox, Downloads, Photos and Songs. Custom artwork may not match. It skips excluded apps and secure input. Ambiguous matches stop the lookup. Recognition stays on the Mac. The images and recognized text are never stored or sent to the model. Only a matching Accessibility control can be pressed. Browser searches still require a verified page and field.
+Mitra looks for a matching Accessibility control in the approved app. If its name is missing, Mitra can check the focused window for text or an icon and verify the position again before pressing. It stops on conflicting matches, secure input or excluded apps. Images and recognized text stay on the Mac. Browser searches still require a verified page and field.
+
+Cowork also checks linked labels and navigation tooltips. Try “Open Music and click the magnifying glass icon.” The local matcher covers 35 navigation categories, including Files, Documents, Mail, Playlists and Network. Custom artwork can still be missed.
+
+For a name specific to an app, say the word “tab” as in “Open Sample Reader and select the Reading Queue tab.” The app must expose a selectable tab inside a native tab group. A button or a heading with the same text does not qualify. To narrow a match, try “Open Sample Reader and select the Reading Queue tab on the right.” The control must fit entirely in that half of the window. The same rule works for left, top and bottom.
 
 #### Check the feature with a sample window
 
-Run `bash script/sample-reader/build.sh` from the repository root. Open `build/fixtures/Sample Reader.app`. The two tabs expose their position and selection state to Accessibility, with no names. Their visible targets are a house symbol and the word “Library”.
+Run `bash script/sample-reader/verify.sh` to exercise recognition on generated controls without reading the screen or changing permissions. This checks the target and selected state inside the fixture. It skips the system window picker and cross-process Accessibility.
+
+For a manual test, run `bash script/sample-reader/build.sh` from the repository root. Open `build/fixtures/Sample Reader.app`. The four tabs expose their position and selection state to Accessibility, with no names. Two display icons and two display text.
 
 1. With recognition off, ask “Open Sample Reader and select Library.” The first section should stay selected.
 2. Turn recognition on and repeat the request. Check that the second section opens.
 3. Ask “Open Sample Reader and select Home.” Check that the first section returns.
-4. Ask for Downloads, which is absent. The selection should stay unchanged.
-5. Restore your previous recognition setting and close Sample Reader.
+4. Ask “Open Sample Reader and select Files.” The folder icon should open the third section.
+5. Ask “Open Sample Reader and select the Reading Queue tab.” Check that the fourth section opens.
+6. Ask for Downloads, which is absent. The selection should stay unchanged.
+7. Restore your previous recognition setting and close Sample Reader.
 
 ### App compatibility
 

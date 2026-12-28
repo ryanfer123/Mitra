@@ -25,9 +25,9 @@ import Testing
     return try #require(canvas.cgImage(forProposedRect:nil,context:nil,hints:nil))
   }
 
-  @Test(arguments:["Home":"house","Search":"magnifyingglass","Library":"books.vertical","Bookmarks":"bookmark",
-                  "Recents":"clock","History":"clock.arrow.circlepath","Inbox":"tray","Downloads":"arrow.down.circle",
-                  "Favorites":"heart","Photos":"photo","Songs":"music.note"])
+  @Test(arguments: NavigationVocabulary.symbols.filter { !$0.key.isEmpty }.flatMap { label, symbols in
+    symbols.map { (label,$0) }
+  })
   func positions(label:String, symbol:String) throws {
     let request = try #require(NamedControl("Open Sample Reader and select " + label))
     let matcher = NavigationIcon.shared
@@ -82,10 +82,11 @@ import Testing
   }
 
   @Test func refusesSimilarAndSensitiveControls() throws {
-    for label in ["Recents","Downloads","History","Search","Home","Library","Inbox","Favorites"] {
-      let request = try #require(NamedControl("Open Sample Reader and select " + label))
-      for symbol in ["trash","trash.fill","ellipsis.circle","plus.circle","minus.circle","power","square.and.arrow.up","xmark.circle","lock","stop.circle"] {
-        let image = try rendered([symbol])
+    let rejected = try #require(NavigationVocabulary.symbols[""])
+    for symbol in rejected {
+      let image = try rendered([symbol])
+      for label in NavigationVocabulary.symbols.keys where !label.isEmpty {
+        let request = try #require(NamedControl("Open Sample Reader and select " + label))
         #expect(NavigationIcon.shared.locate(request,image:image,window:window,candidates:[left]) == nil, "Unexpected \(symbol) as \(label)")
       }
     }
@@ -97,5 +98,86 @@ import Testing
       let image = try rendered([symbol])
       #expect(NavigationIcon.shared.locate(search,image:image,window:window,candidates:[left,right]) == nil)
     }
+  }
+}
+
+extension NavigationIconTests {
+  @Test func unfamiliarTabInAWindowWithRepeatedHeading() async throws {
+    let target = try #require(NamedControl("Open Sample Reader and select the Reading Queue tab"))
+    let bounds = CGRect(x:-650,y:100,width:610,height:300)
+    let control = CGRect(x:-601,y:130,width:268,height:80)
+    let canvas = NSImage(size:bounds.size)
+    canvas.lockFocus()
+    NSColor.white.setFill()
+    CGRect(origin:.zero,size:bounds.size).fill()
+    let attributes:[NSAttributedString.Key:Any] = [.font:NSFont.systemFont(ofSize:26),.foregroundColor:NSColor.black]
+    for y in [213,58] {
+      ("Reading Queue" as NSString).draw(at:NSPoint(x:70,y:y),withAttributes:attributes)
+    }
+    canvas.unlockFocus()
+    let image = try #require(canvas.cgImage(forProposedRect:nil,context:nil,hints:nil))
+    let result = try await CoworkWindowText.find(target,image:image,window:bounds,candidates:[control],icons:.shared)
+    #expect(control.contains(try #require(result)))
+    let repeated = control.offsetBy(dx:0,dy:155)
+    #expect(try await CoworkWindowText.find(target,image:image,window:bounds,
+      candidates:[control,repeated],icons:.shared) == nil)
+    #expect(try await CoworkWindowText.find(target,image:image,window:bounds,
+      candidates:[control,control.offsetBy(dx:2,dy:0)],icons:.shared) == nil)
+  }
+}
+
+extension NavigationIconTests {
+  @Test func duplicateIconsDoNotBecomeAnOCRMatch() async throws {
+    let target = try #require(NamedControl("Open Sample Reader and select Home"))
+    let bounds = CGRect(x:0,y:0,width:460,height:120)
+    let icons = try rendered(["house","house"])
+    let canvas = NSImage(size:bounds.size)
+    canvas.lockFocus()
+    NSColor.white.setFill()
+    bounds.fill()
+    NSImage(cgImage:icons,size:window.size).draw(at:.zero,from:.zero,operation:.sourceOver,fraction:1)
+    ("Home" as NSString).draw(at:NSPoint(x:285,y:44),withAttributes:[
+      .font:NSFont.systemFont(ofSize:26),.foregroundColor:NSColor.black])
+    canvas.unlockFocus()
+    let image = try #require(canvas.cgImage(forProposedRect:nil,context:nil,hints:nil))
+    let controls = [left.offsetBy(dx:250,dy:-180), right.offsetBy(dx:250,dy:-180),
+                    CGRect(x:260,y:20,width:180,height:80)]
+    let glyphs = NavigationIcon.shared.matches(target,image:image,window:bounds,candidates:controls)
+    #expect(glyphs.count == 2)
+    #expect(try await CoworkWindowText.find(target,image:image,window:bounds,candidates:controls) != nil)
+    #expect(try await CoworkWindowText.find(target,image:image,window:bounds,candidates:controls,icons:.shared) == nil)
+  }
+}
+
+extension NavigationIconTests {
+  @Test func aSideCanNarrowButNeverReplaceAName() async throws {
+    let target = try #require(NamedControl("Open Sample Reader and select Home on the right"))
+    #expect(target.destination == "Home on the right")
+    let both = try rendered(["house","house"])
+    #expect(try await CoworkWindowText.find(target,image:both,window:window,
+      candidates:[right,left],icons:.shared) == right)
+    let wrongSide = try rendered(["house","trash"])
+    #expect(try await CoworkWindowText.find(target,image:wrongSide,window:window,
+      candidates:[left,right],icons:.shared) == nil)
+    #expect(try await CoworkWindowText.find(target,image:both,window:window,
+      candidates:[left],icons:.shared) == nil)
+    #expect(!target.includes(left.offsetBy(dx:60,dy:0),in:window))
+    #expect(NamedControl("Open Sample Reader and click on the right") == nil)
+  }
+
+  @Test func conflictingTextWithinOneControl() async throws {
+    let target = try #require(NamedControl("Open Sample Reader and select Library"))
+    let bounds = CGRect(x:0,y:0,width:400,height:140)
+    let canvas = NSImage(size:bounds.size)
+    canvas.lockFocus()
+    NSColor.white.setFill()
+    bounds.fill()
+    let attrs:[NSAttributedString.Key:Any] = [.font:NSFont.systemFont(ofSize:24),.foregroundColor:NSColor.black]
+    ("Delete" as NSString).draw(at:CGPoint(x:157,y:76),withAttributes:attrs)
+    ("Library" as NSString).draw(at:CGPoint(x:155,y:37),withAttributes:attrs)
+    canvas.unlockFocus()
+    let image = try #require(canvas.cgImage(forProposedRect:nil,context:nil,hints:nil))
+    #expect(try await CoworkWindowText.find(target,image:image,window:bounds,
+      candidates:[CGRect(x:125,y:27,width:155,height:96)],icons:.shared) == nil)
   }
 }

@@ -108,9 +108,9 @@ import SwiftUI
             bundle != Bundle.main.bundleIdentifier,
             AppCatalog.permits(bundle,excluding:settings.blockedIDs) else { return finish("Check the app name and hidden apps in Settings.") }
       let title = url.deletingPathExtension().lastPathComponent
-      display("Select “\(request.label)” in \(title)?",button:"Open and select") { [weak self] in
+      display("Select “\(request.destination)” in \(title)?",button:"Open and select") { [weak self] in
         guard let self else { return }
-        let id = self.display("Finding “\(request.label)” in \(title)…")
+        let id = self.display("Finding “\(request.destination)” in \(title)…")
         self.job = Task { [weak self] in
           guard let self, generation == id, !Task.isCancelled else { return }
           let message = await NamedControlTarget.select(request,in:url,settings:settings,hidden:{settings.blockedIDs})
@@ -215,7 +215,7 @@ import SwiftUI
       let action: String
       switch target.action {
       case .open: action = "Open app"
-      case .select(let control): action = "Select “" + control.label + "”"
+      case .select(let control): action = "Select “" + control.destination + "”"
       case .search(let text): action = (target.web ? "Search DuckDuckGo for “" : "Search for “") + text + "”"
       }
       return MacTaskView.StepRow(app:target.title, action:action,
@@ -295,7 +295,7 @@ import SwiftUI
             let result = await AppControl.open(target.url,hidden:{settings.blockedIDs})
             error = result.status == .done ? nil : result.text ?? "Couldn’t open the app."
           case .select(let control):
-            update("Selecting “" + control.label + "”…")
+            update("Selecting “" + control.destination + "”…")
             error = await NamedControlTarget.select(control,in:target.url,settings:settings,hidden:{settings.blockedIDs})
           }
           guard generation == id, !Task.isCancelled else { return }

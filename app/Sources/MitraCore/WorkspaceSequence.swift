@@ -35,6 +35,12 @@ public struct WorkspaceSequence: Equatable, Sendable {
       .replacingOccurrences(of:#"(?i)(?:[,.;] ?(?:and then |then |and )?| (?:and then|then|and) )(?=(?:please )?(?:search|look up|find) )"#,
                             with:"\n", options:.regularExpression)
     for part in pieces.components(separatedBy:"\n") {
+      // Keep "open Reader and switch to the Queue tab" together, without
+      // confusing "switch to Music" with a tab in the preceding app.
+      if let last = clauses.last, let tab = NamedControl(last + " and " + part), tab.tabOnly {
+        clauses[clauses.count - 1] += " and " + part
+        continue
+      }
       // "Open Maps, then look up the same term in Dictionary" names two
       // apps. Keep "open Maps and search for hotels in Mumbai" together.
       let reference = part.wholeMatch(of: /(?i)(?:please )?(?:search(?: for)?|look up|find) (.+) (?:in|on|with) .+/)
@@ -55,8 +61,8 @@ public struct WorkspaceSequence: Equatable, Sendable {
   /// A malformed chain must never become the query for a single app.
   public static func isCompound(_ text: String) -> Bool {
     let line = AppRequest.command(Cowork.task(text))
-    guard line.contains(/(?i)^(?:open|launch|use|switch to|search|look up|find|show me|show the)\s/),
-          line.contains(/(?i)\b(?:search|look up|find|click|select|tab in)\b/) else { return false }
+    guard line.contains(/(?i)^(?:open|launch|use|switch to|search|look up|find|show me|show the|in)\s/),
+          line.contains(/(?i)\b(?:search|look up|find|click|select|go to|tab in)\b/) else { return false }
     return clauses(line).count > 1 || line.contains(/(?i)\b(?:search|look up|find)\b.+\bthen\b/)
   }
 
@@ -147,7 +153,7 @@ public struct WorkspaceSequence: Equatable, Sendable {
       switch step.action {
       case .open: row["action"] = "open"
       case .search(let text): row["action"] = "search"; row["query"] = text
-      case .select(let target): row["action"] = "select"; row["control"] = target.label
+      case .select(let target): row["action"] = "select"; row["control"] = target.destination
       }
       return row
     }
@@ -197,7 +203,7 @@ public struct WorkspaceSequence: Equatable, Sendable {
     var lines = zip(steps,names).map { step, name in
       switch step.action {
       case .open: "Opened \(name)."
-      case .select(let control): "Selected \(control.label) in \(name)."
+      case .select(let control): "Selected \(control.destination) in \(name)."
       case .search: "Entered a search in \(name)."
       }
     }

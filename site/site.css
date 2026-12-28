@@ -586,16 +586,24 @@ dialog .pill {width:100%;font-size:18px}
   .cowork-demo .selection-pointer {display:none}
 }
 
-.reader-demo {text-align:center}
-.reader-tabs {position:relative;display:grid;grid-template-columns:1fr 1fr;margin:1.35em 0 2em;
+.reader-demo {text-align:center;container-type:inline-size}
+.reader-tabs {position:relative;display:grid;grid-template-columns:18fr 29fr 18fr 35fr;font-size:15px;line-height:1.2;margin:1.35em 0 2em;
   background:#eef1f6;border-radius:12px;color:#374663}
-.reader-tabs>button {display:grid;place-items:center;min-height:50px;border-radius:12px;font-weight:550}
+.reader-tabs>button {display:grid;place-items:center;min-height:52px;border-radius:12px;font-weight:550}
 .reader-tabs>button[aria-pressed=true] {background:#223e86;color:white}
-.reader-tabs .selection-pointer {left:calc(75% + 5px);top:69%;right:auto}
-.reader-demo.at-home .selection-pointer {left:calc(25% + 5px)}
+.reader-tabs .selection-pointer {left:32%;top:72%;right:auto;pointer-events:none}
+.reader-demo[data-current=home] .selection-pointer {left:9%}
+.reader-demo[data-current=files] .selection-pointer {left:56%}
+.reader-demo[data-current=queue] .selection-pointer {left:79%}
+@container (max-width:290px) {
+  .reader-tabs {grid-template-columns:1fr 1fr;row-gap:8px;font-size:14px}
+  .reader-demo .reader-tabs .selection-pointer {left:69%;top:35%}
+  .reader-demo:is([data-current=home],[data-current=files]) .selection-pointer {left:22%}
+  .reader-demo:is([data-current=files],[data-current=queue]) .selection-pointer {top:85%}
+}
 .reader-result {margin:0 0 1em}
-.reader-demo .pill {min-width:10em}
+.reader-demo .pill {width:100%;max-width:240px;font-size:15px}
 @media (prefers-reduced-motion:no-preference) {
-  .reader-tabs .selection-pointer {transition:left .32s var(--ease)}
+  .reader-tabs .selection-pointer {transition:left .32s var(--ease),top .32s var(--ease)}
   .reader-tabs>button {transition:color .14s .22s,background-color .14s .22s}
 }

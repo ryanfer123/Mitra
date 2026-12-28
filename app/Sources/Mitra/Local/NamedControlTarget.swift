@@ -56,7 +56,7 @@ import MitraCore
           }
           checkedWindow = true
           visual = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,settings:settings,valid:ready)
-          guard let visual else { return "Couldn’t verify the \(request.label) control. Try again." }
+          guard let visual else { return "Couldn’t verify “\(request.destination)”. Try again." }
           found = locate(request,window:window,pid:app.processIdentifier,visual:visual)
         }
         if let target = found {
@@ -71,7 +71,7 @@ import MitraCore
                 let final = currentWindow(), CFEqual(window,final), ready() else { return stopped }
           if match.selected == true { return nil }
           guard AXUIElementPerformAction(match.item,kAXPressAction as CFString) == .success else {
-            return "Couldn’t select \(request.label)."
+            return "Couldn’t select “\(request.destination)”."
           }
           MitraPointer.shared.didPress()
           guard match.selected != nil else { return nil }
@@ -93,7 +93,7 @@ import MitraCore
       try? await Task.sleep(for:.milliseconds(120))
     }
     TurnTiming().cowork(0, action:"control_" + reason, since:started)
-    return "Couldn’t find a single available \(request.label) control."
+    return "Couldn’t identify a single “\(request.destination)” control."
   }
 
   /// Expand the app's own collapsed Search toolbar item once. The caller
@@ -142,14 +142,38 @@ import MitraCore
     return items
   }
 
-  // A timeout reading a name is not evidence that it is absent.
-  private static func blank(_ item: AXUIElement, _ key: String) -> Bool {
+  // Empty means absent. A failed read must not trigger screen recognition.
+  private static func text(_ item: AXUIElement, _ key: String) -> String? {
     var raw: CFTypeRef?
     switch AXUIElementCopyAttributeValue(item,key as CFString,&raw) {
-    case .noValue, .attributeUnsupported: return true
-    case .success: return (raw as? String)?.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty == true
-    default: return false
+    case .noValue, .attributeUnsupported: return ""
+    case .success: return (raw as? String)?.trimmingCharacters(in:.whitespacesAndNewlines)
+    default: return nil
     }
+  }
+
+  private static func linkedLabel(_ item:AXUIElement, pid:pid_t) -> String? {
+    var raw: CFTypeRef?
+    switch AXUIElementCopyAttributeValue(item,kAXTitleUIElementAttribute as CFString,&raw) {
+    case .noValue, .attributeUnsupported: return ""
+    case .success:
+      guard let raw, CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
+      let label = raw as! AXUIElement
+      var owner: pid_t = 0
+      guard AXUIElementGetPid(label,&owner) == .success, owner == pid,
+            MacControls.attr(label,"AXRole") as? String == "AXStaticText",
+            MacControls.attr(label,"AXProtectedContent") as? Bool != true,
+            let value = text(label,"AXValue"), let title = text(label,"AXTitle"),
+            value.isEmpty || title.isEmpty || value == title else { return nil }
+      return value.isEmpty ? title : value
+    default: return nil
+    }
+  }
+
+  private static func pressable(_ item: AXUIElement) -> Bool {
+    var actions: CFArray?
+    return AXUIElementCopyActionNames(item,&actions) == .success &&
+      (actions as? [String])?.contains(kAXPressAction as String) == true
   }
 
   private static func locate(_ request: NamedControl, window: AXUIElement, pid: pid_t,
@@ -161,50 +185,61 @@ import MitraCore
     // of continually updating tables, charts, documents and sidebar contents.
     let bars = roots.filter { MacControls.attr($0,"AXRole") as? String == "AXToolbar" }
     guard bars.count <= 1 else { return nil }
-    let navigation = bars.isEmpty ? roots : bars + roots.filter {
+    // Explicit tabs may live inside a split view below the toolbar.
+    let navigation = bars.isEmpty || request.tabOnly || request.side != nil ? roots : bars + roots.filter {
       ["AXRadioGroup","AXTabGroup"].contains(MacControls.attr($0,"AXRole") as? String ?? "")
     }
-    var queue = navigation.map { ($0,false,false,0) }
+    var queue = navigation.map { ($0,false,false,0,false) }
     diagnose(bars.isEmpty ? "no_toolbar" : "missing")
     var index = 0
     var result: Target?
     let limit = ContinuousClock.now + .milliseconds(500)
     while index < queue.count {
       guard !Task.isCancelled, ContinuousClock.now < limit else { diagnose("timeout"); return nil }
-      let (item,bar,tabs,toolbarDepth) = queue[index]
+      let (item,bar,tabs,toolbarDepth,tabChild) = queue[index]
       index += 1
       guard MacControls.attr(item,"AXHidden") as? Bool != true else { continue }
       let role = MacControls.attr(item,"AXRole") as? String ?? ""
       if ["AXButton","AXTab","AXRadioButton"].contains(role) {
-        let subrole = MacControls.attr(item,"AXSubrole") as? String
-        let title = MacControls.attr(item,"AXTitle") as? String
-        let description = MacControls.attr(item,"AXDescription") as? String
-        if !request.matches(title:title,description:description) {
-          guard bar || tabs, (title ?? "").isEmpty, (description ?? "").isEmpty,
-                blank(item,"AXTitle"), blank(item,"AXDescription"), let rect = MacControls.frame(item),
-                MacControls.attr(item,"AXEnabled") as? Bool == true,
-                MacControls.attr(item,"AXProtectedContent") as? Bool != true,
-                request.permits(role:role,subrole:subrole,inToolbar:bar,inTabs:tabs),
+        // A custom name is valid only for a direct child of a real tab group.
+        // A radio group in the selected tab's content is not a navigation bar.
+        guard bar || tabs, !request.customTab || tabChild,
+              MacControls.attr(item,"AXProtectedContent") as? Bool != true,
+              let subrole = text(item,"AXSubrole"), let title = text(item,"AXTitle"),
+              let description = text(item,"AXDescription") else { continue }
+        if !title.isEmpty || !description.isEmpty {
+          guard request.matches(title:title,description:description) else { continue }
+        }
+        guard let linked = linkedLabel(item,pid:pid) else { continue }
+        var help = ""
+        if title.isEmpty && description.isEmpty && linked.isEmpty {
+          guard let tooltip = text(item,"AXHelp") else { continue }
+          help = tooltip
+        }
+        let evidence = request.evidence(title:title,description:description,linkedLabel:linked,help:help)
+        guard evidence != .conflict else { continue }
+        let selected = role == "AXButton" && subrole != "AXTabButton" ? nil : selection(item)
+        let strict = request.side != nil || request.customTab || (title.isEmpty && description.isEmpty)
+        if strict && role == "AXButton" && !["AXSearchButton","AXTabButton"].contains(subrole) { continue }
+        let enabled = MacControls.attr(item,"AXEnabled") as? Bool
+        guard enabled != false, !strict || enabled == true else { diagnose("disabled"); continue }
+        let standard = request.permits(role:role,subrole:subrole,inToolbar:bar,inTabs:tabs)
+        if strict || !standard {
+          guard pressable(item), request.permits(role:role,subrole:subrole,inToolbar:bar,inTabs:tabs,
+            pressableSegment:selected != nil,directSearchButton:toolbarDepth > 0,inTabGroup:tabChild) else { continue }
+        }
+        if request.side != nil {
+          guard let frame = MacControls.frame(item), request.includes(frame,in:bounds) else { continue }
+        }
+        if evidence == .unnamed {
+          guard let rect = MacControls.frame(item),
                 CoworkWindowText.identifies(visual ?? rect,control:rect,window:bounds,
                   title:title,description:description,role:role,subrole:subrole) else { continue }
-          var actions: CFArray?
-          guard AXUIElementCopyActionNames(item,&actions) == .success,
-                (actions as? [String])?.contains(kAXPressAction as String) == true else { continue }
           guard visual != nil else { unlabeled(rect); continue }
-        }
-        guard MacControls.attr(item,"AXEnabled") as? Bool != false else { diagnose("disabled"); continue }
-        guard MacControls.attr(item,"AXProtectedContent") as? Bool != true else { diagnose("protected"); continue }
-        let selected = role == "AXButton" && subrole != "AXTabButton" ? nil : selection(item)
-        if !request.permits(role:role,subrole:subrole,inToolbar:bar,inTabs:tabs) {
-          var actions: CFArray?
-          guard bar, AXUIElementCopyActionNames(item,&actions) == .success,
-                (actions as? [String])?.contains(kAXPressAction as String) == true else {
-            diagnose("no_press"); continue
-          }
-          guard request.permits(role:role,subrole:subrole,inToolbar:bar,inTabs:tabs,
-                                pressableSegment:selected != nil,directSearchButton:toolbarDepth > 0) else {
-            diagnose("unsupported"); continue
-          }
+        } else if visual != nil {
+          // A newly named candidate invalidates the visual snapshot.
+          diagnose("changed")
+          return nil
         }
         diagnose("ambiguous")
         var owner: pid_t = 0
@@ -213,6 +248,9 @@ import MitraCore
         // AXPress action but no frame. Never guess screen coordinates.
         diagnose("geometry")
         let rect = MacControls.frame(item)
+        if strict {
+          guard let rect, !rect.isEmpty, bounds.contains(rect), request.includes(rect,in:bounds) else { return nil }
+        }
         if let rect, !bounds.intersects(rect) { return nil }
         guard rect != nil || selected != nil else { return nil }
         result = Target(item:item,frame:rect,selected:selected)
@@ -220,6 +258,7 @@ import MitraCore
       }
       if ["AXTable","AXOutline","AXWebArea","AXScrollArea","AXSheet","AXMenu","AXMenuBar","AXMenuButton",
           "AXTextField","AXTextArea","AXStaticText","AXList","AXLink","AXImage","AXPopUpButton"].contains(role) { continue }
+      if request.customTab && !["AXGroup","AXSplitGroup","AXLayoutArea","AXTabGroup","AXToolbar"].contains(role) { continue }
       let toolbar = bar || role == "AXToolbar"
       let grouped = tabs || role == "AXRadioGroup" || role == "AXTabGroup"
       guard toolbar || grouped || ["AXGroup","AXSplitGroup","AXLayoutArea"].contains(role) else { continue }
@@ -227,7 +266,7 @@ import MitraCore
       // Match the actual toolbar child list, even when an accessibility
       // proxy reports a different parent. Allow only one plain wrapper.
       let depth = role == "AXToolbar" ? 1 : (toolbarDepth == 1 && role == "AXGroup" && items.count == 1 ? 2 : 0)
-      queue.append(contentsOf:items.map { ($0,toolbar,grouped,depth) })
+      queue.append(contentsOf:items.map { ($0,toolbar,grouped,depth,role == "AXTabGroup") })
     }
     return result
   }

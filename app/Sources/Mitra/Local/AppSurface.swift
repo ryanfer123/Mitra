@@ -303,15 +303,19 @@ import MitraCore
     func valid() -> Bool {
       guard sameWindow() else { return false }
       if let page { return VisibleInput.trusted(pageURL(page,window:window)) }
-      return MacControls.attr(field,"AXSubrole") as? String == "AXSearchField"
+      return MacControls.attr(field,"AXRole") as? String == "AXTextField"
+        && MacControls.attr(field,"AXSubrole") as? String == "AXSearchField"
+        && MacControls.attr(window,"AXModal") as? Bool != true
+        && (MacControls.attr(window,"AXSheets") as? [AXUIElement] ?? []).isEmpty
     }
     guard valid() else { return stopped }
     func searchState() -> VisibleInput.SearchField {
       VisibleInput.searchField(MacControls.attr(field,"AXValue") as? String,query:query,web:web)
     }
-    switch searchState() {
-    case .empty: break
-    case .unavailable: return "Clear the search field and try again."
+    let original = MacControls.attr(field,"AXValue") as? String
+    switch VisibleInput.searchField(original,query:query,web:web) {
+    case .empty, .replaceNative: break
+    case .unavailable: return "Couldn’t verify the search field."
     case .alreadyRequested:
       progress("Checking the existing search…")
       await MitraPointer.shared.show(rect)
@@ -334,11 +338,16 @@ import MitraCore
       await MitraPointer.shared.show(currentRect)
       guard valid(), MacControls.frame(field) == currentRect else { return stopped }
     }
+    guard let original else { return stopped }
+    if !original.isEmpty {
+      guard !web, let current = locate(window,roleWanted:"native"), CFEqual(current,field),
+            valid() else { return stopped }
+    }
     progress("Typing in " + (app.localizedName ?? "the app") + "…")
     var reason: VisibleInput.Stop = .target
     guard await LiveInput.type(query,into:field,root:root,
                                safariPID:web && bundle == "com.apple.Safari" ? app.processIdentifier : nil,
-                               onStop:{ reason = $0 },valid:valid) else {
+                               replacingNativeSearch:original, onStop:{ reason = $0 },valid:valid) else {
       timing.cowork(0,action:(web ? "web_input_" : "native_input_") + reason.rawValue,since:started)
       switch reason {
       case .timeout: return "Couldn’t confirm the text. Check the search field."

@@ -439,24 +439,29 @@ playCowork.addEventListener('click', () => {
 const reader = $('.reader-demo');
 const readerButton = $('#reader-select');
 const sections = Array.from(reader.querySelectorAll('[data-section]'));
-function showReader(home) {
+const readerActions = {
+  home: ['Home', examples.reader[0], 'files'],
+  files: ['Files', 'Open Sample Reader and click the folder icon.', 'queue'],
+  queue: ['Reading Queue', 'Open Sample Reader and select the Reading Queue tab on the right.', 'library'],
+  library: ['Library', 'Open Sample Reader and select Library.', 'home']
+};
+function showReader(section) {
+  const [label, , next] = readerActions[section];
   for (const button of sections) {
-    button.setAttribute('aria-pressed', String(home === (button.dataset.section === 'home')));
+    button.setAttribute('aria-pressed', String(button.dataset.section === section));
   }
-  reader.classList.toggle('at-home', home);
-  reader.querySelector('.reader-result').textContent = home ? 'Home is selected' : 'Library is selected';
-  readerButton.textContent = home ? 'Select Library' : 'Select Home';
-}
-function chooseSection(home) {
-  showReader(home);
-  setRequest(home ? 'Open Sample Reader and select Library.' : examples.reader[0]);
+  reader.dataset.current = section;
+  reader.querySelector('.reader-result').textContent = label + ' is selected';
+  readerButton.textContent = 'Select ' + readerActions[next][0];
+  readerButton.dataset.next = next;
+  setRequest(readerActions[next][1]);
 }
 for (const button of sections) {
-  button.addEventListener('click', () => chooseSection(button.dataset.section === 'home'));
+  button.addEventListener('click', () => showReader(button.dataset.section));
 }
-readerButton.addEventListener('click', () => chooseSection(!reader.classList.contains('at-home')));
+readerButton.addEventListener('click', () => showReader(readerButton.dataset.next));
 bindChoice('example', id => {
-  showReader(false);
+  if (id === 'reader') showReader('library');
   copyRequest.hidden = id === 'reader';
   stopFocusDemo();
   restoreCowork();
