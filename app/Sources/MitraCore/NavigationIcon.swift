@@ -33,14 +33,14 @@ public struct NavigationIcon: Sendable {
     var magnifiers:[(String,Mask)] = []
     var dark:[Mask] = []
     for glyph in ["🔎","🔍"] {
-      for size:CGFloat in [13,16,17,18,20,26,32] {
-        for shade:CGFloat in [1,0.24] {
-          let canvas = NSImage(size:NSSize(width:64,height:64),flipped:false) { rect in
-            NSColor(white:shade,alpha:1).setFill()
-            rect.fill()
-            (glyph as NSString).draw(at:NSPoint(x:10,y:10),withAttributes:[.font:NSFont.systemFont(ofSize:size)])
-            return true
-          }
+      for size:CGFloat in [13,14,15,16,17,18,20,26,32] {
+        for shade:CGFloat in [1,0.12,0.19,0.25,0.34] {
+          let canvas = NSImage(size:NSSize(width:64,height:64))
+          canvas.lockFocus()
+          NSColor(white:shade,alpha:1).setFill()
+          CGRect(origin:.zero,size:canvas.size).fill()
+          (glyph as NSString).draw(at:NSPoint(x:10,y:10),withAttributes:[.font:NSFont.systemFont(ofSize:size)])
+          canvas.unlockFocus()
           if let image = canvas.cgImage(forProposedRect:nil,context:nil,hints:nil), let mask = Mask(image,twoTone:shade < 1) {
             if shade < 1 { dark.append(mask) } else { magnifiers.append(("Search",mask)) }
           }
@@ -71,7 +71,7 @@ public struct NavigationIcon: Sendable {
       // AppKit surrounds toolbar buttons with a high-contrast rounded rim.
       // Examine only the interior for a centered search glyph. Keep the full
       // control as the OCR conflict boundary and the Accessibility target.
-      let inset = floor(min(crop.width,crop.height) * 0.17)
+      let inset = floor(min(crop.width,crop.height) * 0.235)
       let center = name == "Search" && crop.width <= crop.height * 1.6
         ? image.cropping(to:crop.insetBy(dx:inset,dy:inset)) : nil
       // Compare every candidate label against the same foreground. Mixing
@@ -85,7 +85,7 @@ public struct NavigationIcon: Sendable {
         else { other = max(other, similarity) }
       }
       // A dark toolbar can hide the black handle of a magnifying glass at
-      // the standard threshold. Require both tones and a distinct shape.
+      // the standard threshold. On near-black surfaces only the handle rim is visible.
       if let contrast {
         for reference in darkSearch {
           score = max(score,contrast.similarity(reference))
@@ -142,11 +142,11 @@ public struct NavigationIcon: Sendable {
       }
       let threshold:Int
       if twoTone {
-        guard (30...105).contains(baseline) else { return nil }
-        let shadow = gray.filter { Int($0) <= baseline - 28 }.count
-        let light = gray.filter { Int($0) >= baseline + 65 }.count
-        guard shadow >= 6, light >= 30, shadow * 24 >= light, shadow <= light else { return nil }
+        guard (24...112).contains(baseline) else { return nil }
         threshold = 28
+        let shadow = gray.filter { Int($0) <= baseline - threshold }.count
+        let light = gray.filter { Int($0) >= baseline + 65 }.count
+        guard light >= 30, shadow <= light, baseline <= 40 || (shadow >= 6 && shadow * 24 >= light) else { return nil }
       } else {
         threshold = max(45,gray.reduce(0) { max($0,abs(Int($1)-baseline)) } / 2)
       }

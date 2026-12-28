@@ -200,17 +200,18 @@ extension NavigationIconTests {
 }
 
 extension NavigationIconTests {
-  @Test(arguments:["🔎","🔍","⚪","🗑️","🔒","🔘","📤","⚙️","❌"])
-  func darkRoundedToolbar(_ glyph:String) async throws {
+  @Test(arguments:["🔎","🔍","⚪","🗑️","🔒","🔘","📤","⚙️","❌","⚫","🔵","⭕","🎤"], [0.12,0.27,0.34])
+  func darkRoundedToolbar(_ glyph:String, shade:CGFloat) async throws {
     let target = try #require(NamedControl("Open Field Lab and click Search"))
     let bounds = CGRect(x:0,y:0,width:580,height:280)
-    let button = CGRect(x:529,y:8,width:43,height:36)
+    // AppKit includes one extra point around the visual rim in its AX frame.
+    let button = CGRect(x:528,y:7,width:45,height:38)
     let canvas = NSImage(size:bounds.size)
     canvas.lockFocus()
     NSColor(white:0.16,alpha:1).setFill()
     bounds.fill()
     let border = NSBezierPath(roundedRect:CGRect(x:529,y:236,width:43,height:36),xRadius:18,yRadius:18)
-    NSColor(white:0.27,alpha:1).setFill()
+    NSColor(white:shade,alpha:1).setFill()
     border.fill()
     NSColor(white:0.45,alpha:1).setStroke()
     border.lineWidth = 0.7
