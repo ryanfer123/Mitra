@@ -14,7 +14,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://mitra-mac.vercel.app/">
 <link rel="icon" href="mark.svg">
-<link rel="preload" as="image" href="skyline.webp">
+<link rel="preload" as="image" href="scene/gate.webp">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="practice.css">
 <link rel="stylesheet" href="postcard.css">
@@ -44,13 +44,32 @@
       <p>Mitra turns your voice into visual answers and actions. Plan a weekend in Mumbai, hear a Hindi translation or search across two apps.</p>
       <div class="actions">
         <button class="pill film-start" data-film><svg aria-hidden="true"><use href="#play"/></svg>Watch the film <span>2:04</span></button>
-        <a class="try-link" href="#examples">Try a request <span aria-hidden="true">↓</span></a>
+        <a class="try-link" href="#examples">Try a request</a>
       </div>
       <div class="made">Built with <a class="inline" href="#how"><strong>Sarvam AI</strong></a> for Apple silicon Macs</div>
     </div>
     <div class="postcard-scene">
       <button type="button" class="postcard" data-film aria-label="Play Two days in Mumbai, a 2-minute film about Mitra and Sarvam">
-        <img src="skyline.webp" width="1300" height="1100" alt="" fetchpriority="high">
+        <span class="disc">
+          <img class="layer sun" src="scene/sun.webp" width="495" height="495" alt="">
+          <img class="layer cloud cloud-a" src="scene/cloud.webp" width="234" height="112" alt="">
+          <img class="layer cloud cloud-b" src="scene/cloud.webp" width="234" height="112" alt="">
+          <img class="layer cloud cloud-c" src="scene/cloud.webp" width="234" height="112" alt="">
+          <img class="layer city-far" src="scene/city0.webp" width="1136" height="290" alt="">
+          <img class="layer city-near" src="scene/city1.webp" width="1136" height="240" alt="">
+          <span class="wave-strip sea"></span>
+          <img class="layer bird bird-a" src="scene/bird.webp" width="58" height="26" alt="">
+          <img class="layer bird bird-b" src="scene/bird.webp" width="58" height="26" alt="">
+          <img class="layer bird bird-c" src="scene/bird.webp" width="58" height="26" alt="">
+          <img class="layer gate" src="scene/gate.webp" width="508" height="448" alt="" fetchpriority="high">
+          <span class="wave-strip wave-1"></span>
+          <span class="wave-strip wave-2"></span>
+          <span class="wave-strip wave-3"></span>
+          <span class="wave-strip wave-4"></span>
+        </span>
+        <img class="layer palm palm-left" src="scene/palm-left.webp" width="321" height="519" alt="">
+        <img class="layer palm palm-right" src="scene/palm-right.webp" width="175" height="292" alt="">
+        <img class="layer bridge" src="scene/bridge.webp" width="1220" height="115" alt="">
         <span class="railway"><img src="local-train.webp" width="1130" height="228" alt=""></span>
         <img class="station-question" src="question.webp" width="814" height="222" alt="Where’s the nearest station?">
         <img class="station-reply" src="hindi.webp" width="680" height="226" lang="hi" alt="निकटतम स्टेशन कहाँ है?">
@@ -249,11 +268,11 @@ func begin() {
   <div class="chapters" role="group" aria-label="Jump to a chapter"></div>
   <p class="note" id="production">Staged Mac walkthrough. Review the search and both apps before Mitra opens them, arranges the windows and starts a timer.</p>
 </section>
-<section id="how" aria-labelledby="how-title">
-  <div class="wrap method">
+<section id="how" class="story" aria-labelledby="how-title">
+  <div class="pin"><div class="wrap method">
     <div>
       <h2 id="how-title">Powered by Sarvam</h2>
-      <p>Hold <kbd>Control</kbd> + <kbd>Option</kbd> to speak. Release to send. Choose a request to see how Sarvam and your Mac work together.</p>
+      <p>Hold <kbd>Control</kbd> + <kbd>Option</kbd> to speak. Release to send. Follow a request to see how Sarvam and your Mac work together.</p>
       <div class="routes" role="group" aria-label="Follow a request">
         <button data-route="phrase" aria-pressed="true" aria-controls="route-phrase">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h12M8 2v3M5 8q2 5 7 7M12 5Q10 14 2 17m11 4 4.5-11L22 21m-7-4h5"/></svg>
@@ -313,13 +332,13 @@ func begin() {
       <img src="local-train.webp" alt="" width="1130" height="228">
     </div>
     <div class="method-note">Live voice on Mac uses your Sarvam key. Usage may incur charges. <a class="inline" href="https://github.com/ryanfer123/Mitra/blob/main/docs/sarvam.md">Voice and privacy guide</a></div>
-  </div>
+  </div></div>
 </section>
-<section id="integrations" aria-labelledby="integration-title">
-  <div class="wrap connections">
+<section id="integrations" class="story" aria-labelledby="integration-title">
+  <div class="pin"><div class="wrap connections">
     <div class="integration-heading">
       <h2 id="integration-title">Sarvam integrations</h2>
-      <p><strong>New in Mitra 0.6.5</strong> · Choose a stop to preview a tool in Settings → Integrations.</p>
+      <p><strong>New in Mitra 0.6.5</strong> · Ride the line to preview each tool in Settings → Integrations.</p>
     </div>
     <div class="line-map" role="group" aria-label="Explore Sarvam integrations">
       <button type="button" data-service="search" aria-pressed="true" aria-controls="stop-search">Managed Agents</button>
@@ -328,42 +347,38 @@ func begin() {
       <button type="button" data-service="indus" aria-pressed="false" aria-controls="stop-indus">Indus Cowork</button>
       <img class="carriage" alt="" src="local-train.webp" width="1130" height="228">
     </div>
+    <div class="journey">
     <div class="stops" aria-live="polite">
       <article id="stop-search">
-        <div>
-          <h3>When does the museum open?</h3>
-          <p>Mitra can ask a Sarvam agent to search the web and return links to the sources. You can check the museum’s own page before you set off.</p>
-          <button type="button" class="pill" data-film="80.166" aria-label="Watch Managed Agents in the film at 1:20"><svg aria-hidden="true"><use href="#play"/></svg>Watch in film <span>1:20</span></button>
-        </div>
-        <img loading="lazy" alt="Illustrated Managed Agents preview from Two days in Mumbai" src="scene-search.jpg" width="960" height="540">
+        <h3>When does the museum open?</h3>
+        <p>Mitra can ask a Sarvam agent to search the web and return links to the sources. You can check the museum’s own page before you set off.</p>
+        <button type="button" class="pill" data-film="80.166" aria-label="Watch Managed Agents in the film at 1:20"><svg aria-hidden="true"><use href="#play"/></svg>Watch in film <span>1:20</span></button>
       </article>
       <article id="stop-voice" hidden>
-        <div>
-          <h3>Talk to your travel agent.</h3>
-          <p>Choose a Voice Agent you’ve deployed in your Sarvam workspace. Talk to it for up to 90 seconds on your Mac, without placing a phone call.</p>
-          <button type="button" class="pill" data-film="88.166" aria-label="Watch Voice Agents in the film at 1:28"><svg aria-hidden="true"><use href="#play"/></svg>Watch in film <span>1:28</span></button>
-        </div>
-        <img loading="lazy" alt="Illustrated Voice Agents preview from Two days in Mumbai" src="scene-voice.jpg" width="960" height="540">
+        <h3>Talk to your travel agent.</h3>
+        <p>Choose a Voice Agent you’ve deployed in your Sarvam workspace. Talk to it for up to 90 seconds on your Mac, without placing a phone call.</p>
+        <button type="button" class="pill" data-film="88.166" aria-label="Watch Voice Agents in the film at 1:28"><svg aria-hidden="true"><use href="#play"/></svg>Watch in film <span>1:28</span></button>
       </article>
       <article id="stop-studio" hidden>
-        <div>
-          <h3>Send Mum a travel diary in Hindi.</h3>
-          <p>Turn a short recording into an editable transcript with Saaras. Create a voiceover from a script with Bulbul, or use Sarvam Dubbing to dub a single speaker’s recording.</p>
-          <button type="button" class="pill" data-film="95.166" aria-label="Watch Content Studio in the film at 1:35"><svg aria-hidden="true"><use href="#play"/></svg>Watch in film <span>1:35</span></button>
-        </div>
-        <img loading="lazy" alt="Illustrated Content Studio preview from Two days in Mumbai" src="scene-studio.jpg" width="960" height="540">
+        <h3>Send Mum a travel diary in Hindi.</h3>
+        <p>Turn a short recording into an editable transcript with Saaras. Create a voiceover from a script with Bulbul, or use Sarvam Dubbing to dub a single speaker’s recording.</p>
+        <button type="button" class="pill" data-film="95.166" aria-label="Watch Content Studio in the film at 1:35"><svg aria-hidden="true"><use href="#play"/></svg>Watch in film <span>1:35</span></button>
       </article>
       <article id="stop-indus" hidden>
-        <div>
-          <h3>Plan the next trip together.</h3>
-          <p>Sarvam 105B helps refine your brief. Edit it in Mitra, then copy it into Indus Cowork. You review and submit it in the browser.</p>
-          <button type="button" class="pill" data-film="107.166" aria-label="Watch Indus Cowork in the film at 1:47"><svg aria-hidden="true"><use href="#play"/></svg>Watch in film <span>1:47</span></button>
-        </div>
-        <img loading="lazy" alt="Illustrated Indus Cowork preview from Two days in Mumbai" src="scene-indus.jpg" width="960" height="540">
+        <h3>Plan the next trip together.</h3>
+        <p>Sarvam 105B helps refine your brief. Edit it in Mitra, then copy it into Indus Cowork. You review and submit it in the browser.</p>
+        <button type="button" class="pill" data-film="107.166" aria-label="Watch Indus Cowork in the film at 1:47"><svg aria-hidden="true"><use href="#play"/></svg>Watch in film <span>1:47</span></button>
       </article>
     </div>
+    <div class="train-window"><div class="scenery">
+      <img loading="lazy" alt="Illustrated Managed Agents preview from Two days in Mumbai" src="scene-search.jpg" width="960" height="540">
+      <img loading="lazy" alt="Illustrated Voice Agents preview from Two days in Mumbai" src="scene-voice.jpg" width="960" height="540">
+      <img loading="lazy" alt="Illustrated Content Studio preview from Two days in Mumbai" src="scene-studio.jpg" width="960" height="540">
+      <img loading="lazy" alt="Illustrated Indus Cowork preview from Two days in Mumbai" src="scene-indus.jpg" width="960" height="540">
+    </div></div>
+    </div>
     <p class="note">These scenes are illustrated previews. Live tools depend on your Sarvam account and workspace. Usage may incur charges. <a class="inline" href="https://github.com/ryanfer123/Mitra/blob/main/docs/sarvam.md#integrations">Setup guide</a></p>
-  </div>
+  </div></div>
 </section>
 <div id="practice-slot"></div>
 <section id="languages" aria-labelledby="languages-title">

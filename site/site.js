@@ -130,7 +130,7 @@ function saveChoice(key, value, initial) {
   else url.searchParams.set(key, value);
   if (location.href !== url.href) history.replaceState(history.state, '', url);
 }
-function bindChoice(key, render) {
+function bindChoice(key, render, travel) {
   const buttons = Array.from(all('[data-' + key + ']'));
   const initial = buttons[0].dataset[key];
   function show(button) {
@@ -141,6 +141,7 @@ function bindChoice(key, render) {
     button.addEventListener('click', () => {
       show(button);
       saveChoice(key, button.dataset[key], initial);
+      travel?.(buttons.indexOf(button));
     });
   }
   function restore() {
@@ -149,6 +150,7 @@ function bindChoice(key, render) {
   }
   restore();
   window.addEventListener('popstate', restore);
+  return {buttons, show};
 }
 
 // Recorded Open-Meteo data and seven matching header captures from Mitra.
@@ -502,12 +504,165 @@ bindChoice('example', id => {
   for (const shot of all('[data-shot]')) shot.hidden = shot.dataset.shot !== id;
   $('#example-note').textContent = examples[id][1];
 });
-bindChoice('route', id => {
+// Scroll-led stories. The section grows and its scene stays pinned while the reader
+// rides from stop to stop. The buttons still work, and jump to their stop.
+function tellStory(section, key, render, move) {
+  let on = false, frame, pos, goal, locked, previous;
+  const live = section.querySelector('[aria-live]');
+  const {buttons, show} = bindChoice(key, render, index => { if (on) ride(index); });
+  const last = buttons.length - 1;
+  const shared = buttons.findIndex(button => button.getAttribute('aria-pressed') === 'true');
+  const clamp = n => Math.min(1, Math.max(0, n));
+  const chosen = () => buttons.findIndex(button => button.getAttribute('aria-pressed') === 'true');
+  function track() {
+    const box = section.getBoundingClientRect();
+    return {top: box.top + scrollY, length: box.height - innerHeight};
+  }
+  function ride(index, behavior) {
+    const {top, length} = track();
+    locked = index;
+    // Land after the last step has appeared and before the train departs.
+    const target = Math.round(top + length * (index + .58) / buttons.length);
+    if (Math.abs(scrollY - target) < 2) locked = undefined;
+    scrollTo({top: target, behavior});
+  }
+  function step(now) {
+    // Ease by elapsed time, so the ride feels the same at 60 and 120 Hz.
+    const elapsed = Math.min(100, now - (previous ?? now - 16));
+    previous = now;
+    frame = undefined;
+    pos += (goal - pos) * (1 - Math.exp(-elapsed / 75));
+    if (Math.abs(goal - pos) < .002) pos = goal;
+    move(pos, buttons.length, goal);
+    if (pos !== goal) frame = requestAnimationFrame(step);
+    else previous = undefined;
+  }
+  function update() {
+    if (!on) return;
+    const {top, length} = track();
+    goal = clamp((scrollY - top) / length) * buttons.length;
+    pos ??= goal;
+    const index = Math.min(last, Math.floor(goal + .16));
+    if (locked === undefined && index !== chosen()) show(buttons[index]);
+    frame ??= requestAnimationFrame(step);
+  }
+  function fit() {
+    section.classList.add('scrolls');
+    const scene = section.querySelector('.pin > .wrap');
+    const fits = !reduced.matches && scene.offsetHeight <= innerHeight - 8;
+    section.classList.toggle('scrolls', fits);
+    if (fits === on) return;
+    on = fits;
+    if (on) live.removeAttribute('aria-live');
+    else {
+      live.setAttribute('aria-live', 'polite');
+      cancelAnimationFrame(frame);
+      frame = pos = previous = undefined;
+      move();
+    }
+  }
+  const unlock = () => { if (locked !== undefined) { locked = undefined; update(); } };
+  addEventListener('scroll', update, {passive: true});
+  addEventListener('scrollend', unlock);
+  for (const name of ['wheel', 'touchstart', 'keydown']) addEventListener(name, unlock, {passive: true});
+  let width = innerWidth, height = innerHeight;
+  addEventListener('resize', () => {
+    // A phone's address bar changes the height slightly while scrolling.
+    if (innerWidth !== width || Math.abs(innerHeight - height) > 120) {
+      ({innerWidth: width, innerHeight: height} = window);
+      fit();
+    }
+    update();
+  });
+  reduced.addEventListener('change', () => { fit(); update(); });
+  function begin() {
+    fit();
+    // A shared link such as ?service=voice#integrations opens at its stop.
+    if (on && shared > 0 && location.hash === '#' + section.id) {
+      show(buttons[shared]);
+      ride(shared, 'instant');
+    }
+    update();
+  }
+  fit();
+  if (document.readyState === 'complete') begin();
+  else addEventListener('load', begin);
+}
+const smooth = t => t * t * (3 - 2 * t);
+const ticket = $('.ticket');
+tellStory($('#how'), 'route', id => {
   for (const article of all('.ticket article')) article.hidden = article.id !== 'route-' + id;
+}, (pos, count, goal) => {
+  if (pos === undefined) {
+    delete ticket.dataset.lit;
+    return;
+  }
+  // The panel turns over just before each whole number, so count its beat from there.
+  const beat = Math.min(1, ((goal + .16) % 1) / .84);
+  const ended = goal + .16 >= count;
+  const lit = String(ended || beat > .52 ? 3 : beat > .26 ? 2 : 1);
+  if (ticket.dataset.lit !== lit) ticket.dataset.lit = lit;
+  $('#how').style.setProperty('--beat', ended ? 1 : beat);
+  $('#how').style.setProperty('--ride', pos / count);
 });
-bindChoice('service', id => {
+const line = $('.connections');
+tellStory($('#integrations'), 'service', id => {
   for (const panel of all('.stops article')) panel.hidden = panel.id !== 'stop-' + id;
+  all('.scenery img').forEach((image, i) => {
+    image.setAttribute('aria-hidden', String($('.line-map').children[i].dataset.service !== id));
+  });
+}, pos => {
+  if (pos === undefined) return line.style.removeProperty('--pos');
+  // Wait at each stop, then pull away over the last third of the stretch.
+  const stop = Math.min(3, Math.floor(pos));
+  const leaving = stop === 3 ? 0 : smooth(Math.max(0, (pos - stop - .66) / .34));
+  line.style.setProperty('--pos', stop + leaving);
 });
+
+// Fetch all four scenes before the train reaches the window, not one stop at a time.
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry], observer) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    for (const image of all('.scenery img')) image.loading = 'eager';
+  }, {rootMargin: '150% 0px'}).observe($('#integrations'));
+}
+
+// Depth in the paper scene. Layers lean towards the pointer, and the train
+// pulls out as the reader leaves the hero.
+const postcard = $('.postcard');
+let lean = {x: 0, y: 0, go: 0}, aim = {x: 0, y: 0, go: 0}, leaning;
+function drawLean() {
+  leaning = undefined;
+  let moving = false;
+  for (const [key, name] of [['x', '--mx'], ['y', '--my'], ['go', '--go']]) {
+    lean[key] += (aim[key] - lean[key]) * .11;
+    if (Math.abs(aim[key] - lean[key]) < .001) lean[key] = aim[key];
+    else moving = true;
+    postcard.style.setProperty(name, lean[key].toFixed(4));
+  }
+  if (moving) leaning = requestAnimationFrame(drawLean);
+}
+function setLean(next) {
+  if (reduced.matches) next = {x: 0, y: 0, go: 0};
+  Object.assign(aim, next);
+  leaning ??= requestAnimationFrame(drawLean);
+}
+$('.hero').addEventListener('pointermove', event => {
+  if (event.pointerType === 'mouse') setLean({x: event.clientX / innerWidth * 2 - 1, y: event.clientY / innerHeight * 2 - 1});
+});
+$('.hero').addEventListener('pointerleave', () => setLean({x: 0, y: 0}));
+addEventListener('scroll', () => {
+  const box = postcard.getBoundingClientRect();
+  if (box.bottom < 0) return;
+  // Start once the scene begins to leave through the top of the screen.
+  const go = Math.min(1, Math.max(0, (60 - box.top) / (box.height * .72)));
+  setLean({go: go * go});
+}, {passive: true});
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry]) => scene.classList.toggle('resting', !entry.isIntersecting)).observe(postcard);
+}
+
 bindChoice('tool', id => {
   for (const preview of all('[data-tool-shot]')) preview.hidden = preview.dataset.toolShot !== id;
 });

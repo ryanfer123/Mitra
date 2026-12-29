@@ -32,6 +32,10 @@ for (const [zone, names] of Object.entries(zones)) {
   } catch {}
 }
 
+// Phase icons. The dial turns dark from 6 pm to 6 am, local time.
+const sun = 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm-1-6h2v3h-2Zm0 19h2v3h-2ZM1 11h3v2H1Zm19 0h3v2h-3ZM3.5 4.9l1.4-1.4L7 5.6 5.6 7ZM17 18.4l1.4-1.4 2.1 2.1-1.4 1.4ZM3.5 19.1 5.6 17 7 18.4l-2.1 2.1ZM17 5.6l2.1-2.1 1.4 1.4L18.4 7Z';
+const moon = 'M20.5 14.6A9 9 0 0 1 9.4 3.5a9 9 0 1 0 11.1 11.1Z';
+
 const slot = document.getElementById('practice-slot');
 if (slot && defaults.every(name => places.has(name))) setupClock(slot);
 
@@ -41,6 +45,7 @@ function setupClock(container) {
       <div class="clock-intro">
         <h2 id="practice-title">Compare time zones</h2>
         <p>Try “Compare times in Mumbai, London and New York.” Change the cities and move the slider to plan a call.</p>
+        <p class="note clock-key"><span>Light dial: day, 6 am to 6 pm</span><span>Dark dial: night</span></p>
         <p class="note">This clock runs locally in your browser.</p>
       </div>
       <div>
@@ -73,13 +78,16 @@ function setupClock(container) {
       </svg>
       <div class="clock-city" aria-hidden="true"></div>
       <time></time>
-      <div class="clock-date"></div>`;
+      <div class="clock-day">
+        <svg class="phase" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor"/></svg>
+        <span class="clock-phase"></span><span class="clock-date"></span>
+      </div>`;
     const select = row.querySelector('select');
     for (const name of names) select.add(new Option(name, name));
     select.addEventListener('change', () => { updatePlaces(); save(); });
     container.querySelector('.clock-places').append(row);
     return {row, select, city: row.querySelector('.clock-city'), time: row.querySelector('time'),
-      date: row.querySelector('.clock-date'), hours: row.querySelector('.hours'), minutes: row.querySelector('.minutes')};
+      date: row.querySelector('.clock-date'), phase: row.querySelector('.clock-phase'), sky: row.querySelector('.phase path'), hours: row.querySelector('.hours'), minutes: row.querySelector('.minutes')};
   });
   let base, timer, pinned;
   const origin = container.querySelector('.clock-origin');
@@ -116,10 +124,13 @@ function setupClock(container) {
       item.time.dateTime = date.toISOString();
       item.date.textContent = format.date.format(date);
       const [h, m] = item.time.textContent.split(':').map(Number);
-      item.row.classList.toggle('night', h < 6 || h >= 18);
+      const night = h < 6 || h >= 18;
+      item.row.classList.toggle('night', night);
+      item.phase.textContent = night ? 'Night' : 'Day';
+      item.sky.setAttribute('d', night ? moon : sun);
       item.hours.setAttribute('transform', `rotate(${h * 30 + m / 2} 50 50)`);
       item.minutes.setAttribute('transform', `rotate(${m * 6} 50 50)`);
-      summary.push(name, item.time.textContent, item.date.textContent);
+      summary.push(name, item.time.textContent, item.phase.textContent, item.date.textContent);
     }
     slider.setAttribute('aria-valuetext', summary.join(', '));
     reset.disabled = !offset && !pinned;
