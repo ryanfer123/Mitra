@@ -655,6 +655,8 @@ addEventListener('scroll', () => {
 }, {passive: true});
 if ('IntersectionObserver' in window) {
   new IntersectionObserver(([entry]) => scene.classList.toggle('resting', !entry.isIntersecting)).observe(postcard);
+  const monsoon = $('.monsoon');
+  new IntersectionObserver(([entry]) => monsoon.classList.toggle('raining', entry.isIntersecting)).observe(monsoon);
 }
 
 bindChoice('tool', id => {
@@ -790,7 +792,7 @@ if (!reduced.matches && 'IntersectionObserver' in window) {
       if (!reduced.matches && !target.matches(':focus-within')) target.classList.add('arrived');
     }
   });
-  for (const part of all('.commute, #answer, .ticket, .conversation, .orbits .sample, #tool-preview, .keyboard')) {
+  for (const part of all('.two-ways, #answer, .ticket, .conversation, .orbits .sample, #tool-preview, .keyboard')) {
     entrances.observe(part);
   }
 }

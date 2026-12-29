@@ -442,31 +442,45 @@ nav a::after{display:none}
 nav a{text-underline-offset:.4em;text-decoration-thickness:1.5px}
 @media(hover:hover){nav a:hover{text-decoration:underline;color:#a02c2e}}
 
-/* The problem as two train routes. The detour changes twice; Mitra runs direct. */
-.problem{display:grid;grid-template-columns:42% 50%;justify-content:space-between;align-items:center;padding-block:clamp(54px,6vw,108px) clamp(20px,2.4vw,44px)}
-.problem h2{max-width:7.5em}
-.problem p{color:var(--muted);font-size:clamp(17px,1.32vw,22px);line-height:1.45;margin-top:1em;max-width:32em;text-wrap:pretty}
-.problem p:last-child{color:var(--ink);font-weight:600}
-.commute{position:relative;border-radius:1.5em;padding:clamp(22px,2.6vw,44px) clamp(12px,1.8vw,32px);background:linear-gradient(#fff3daf5,#fff3daf5),url(grain.png)}
-.commute h3{margin:0;padding-inline-start:.4em;font:740 clamp(21px,1.75vw,29px)/1.1 Spartan,Figtree,sans-serif;letter-spacing:-.03em}
-.commute ol{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);position:relative}
-.commute ol::before{content:'';position:absolute;inset-block-start:6px;inset-inline:calc(50%/var(--stops));height:5px;border-radius:1em;background:var(--ink)}
-.commute li{position:relative;display:grid;justify-items:center;align-content:start;gap:.7em;padding-inline:.3em;text-align:center;text-wrap:balance;font-size:clamp(15px,1.2vw,19px);font-weight:600;line-height:1.25}
-.commute li::before{content:'';box-sizing:border-box;width:17px;height:17px;border:4px solid var(--ink);border-radius:50%;background:var(--paper)}
-.commute small{font-size:.85em;font-weight:500;color:var(--muted);margin-top:-.5em}
-.commute .detour{--stops:4;margin-block:1.3em clamp(30px,3.2vw,52px);color:var(--muted)}
-.commute .detour::before{border-radius:0;background:repeating-linear-gradient(90deg,#8a8b93 0 9px,#0000 9px 16px)}
-.commute .detour li::before{border-color:#74778a}
-.commute .direct{--stops:2}
-.commute .direct li{font-size:clamp(17px,1.42vw,23px);font-weight:680}
-.direct li:last-child::before{background:#ff716c}
-.commuter{display:block;width:26%;height:auto;margin:1em 0 -1px 62%;filter:drop-shadow(0 4px 3px #14214026)}
+/* The problem, told in the rain. The question stays the same on both sides. */
+.monsoon{position:relative;isolation:isolate;overflow:clip;background:linear-gradient(#5fa9b0,#9fd2d0 78%);padding-block:clamp(64px,7vw,124px) clamp(70px,8vw,140px)}
+.monsoon::before,.monsoon::after{content:'';position:absolute;inset:0;z-index:-1;background:url(grain.png);opacity:.06}
+.monsoon::after{inset:auto 0 0;z-index:-2;height:clamp(110px,14vw,230px);background:url(scene/city1.webp) 50% 100%/auto 100% repeat-x;opacity:.42}
+.rainfall{position:absolute;inset:-680px -20% -30%;rotate:11deg;z-index:-1;background:url(rain.webp);pointer-events:none}
+.storm{position:absolute;z-index:-1;height:auto;pointer-events:none}
+.storm-left{width:clamp(150px,21vw,350px);inset:-1.6vw auto auto -4vw}
+.storm-right{width:clamp(130px,17vw,290px);inset:3vw -3.6vw auto auto;transform:scaleX(-1)}
+.monsoon h2{text-align:center;font-size:clamp(43px,5.6vw,94px)}
+.monsoon h2 span{white-space:nowrap}
+.why-text{max-width:39em;margin:1.1em auto 0;text-align:center;text-wrap:pretty;font-size:clamp(17px,1.4vw,23px);font-weight:520;line-height:1.45}
+.two-ways{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;max-width:1080px;margin:clamp(34px,4vw,68px) auto 0}
+.two-ways h3{margin:0;font:740 clamp(23px,2vw,32px)/1.1 Spartan,Figtree,sans-serif;letter-spacing:-.03em}
+.scrap{rotate:-3.5deg;margin-inline-end:-1.4em;padding:1.7em 2.4em 1.5em 1.7em;color:#3f4860;
+ background:repeating-linear-gradient(#0000 0 31px,#a9c3dc38 31px 32px),#fffdf7;clip-path:polygon(0 1.2%,18% 0,41% 1%,66% .1%,100% 1.4%,99% 38%,100% 71%,98.8% 99%,72% 100%,49% 98.8%,22% 100%,.8% 98.6%,0 60%)}
+.scrap ol{list-style:none;margin:1.1em 0 0;padding:0;display:grid;gap:.85em;font-size:clamp(17px,1.3vw,20px);line-height:1.35}
+.scrap small{display:block;font-size:14px;font-weight:600;color:#626a80}
+.scrap li:nth-child(3){color:#626a80}
+.scrap strong{color:#b0302f;font-size:1.45em;line-height:1.2}
+.scrap em{font-style:normal;font-size:.85em}
+.friend{position:relative;z-index:1;display:grid;justify-items:start}
+.friend h3{margin-inline-start:2.1em}
+.asked{justify-self:end;margin:.5em 0 -.65em;z-index:1;rotate:2deg;padding:.42em .85em .48em;border-radius:1em 1em .25em 1em;background:#ffd05c;font-size:clamp(23px,2.5vw,38px);font-weight:700;line-height:1.35;box-shadow:0 7px 16px -6px #14214080}
+.told{width:100%;padding:clamp(12px,1.3vw,20px);border-radius:1.6em;background:#1a1f28;color:#f8faff;box-shadow:0 26px 44px -18px #142140b3}
+.told>img{display:block;width:100%;height:auto;border-radius:1em}
+.told p{margin:.75em .3em .5em;font-size:clamp(19px,1.75vw,27px);font-weight:560;line-height:1.45;text-wrap:pretty}
+.told small{display:flex;align-items:center;gap:.5em;margin:0 .4em .3em;font-size:15px;font-weight:550;color:#bdceef}
 @media(prefers-reduced-motion:no-preference){
- .arrived .commuter{animation:commute 1.5s .25s var(--ease) backwards}
- @keyframes commute{from{translate:-192% 0}}
+ .raining .rainfall{animation:rainfall 1.5s linear infinite}
+ .arrived .scrap{animation:drop-in .7s var(--ease) backwards}
+ .arrived .asked{animation:speak-up .5s .4s var(--ease) backwards}
+ .arrived .told{animation:drop-in .75s .6s var(--ease) backwards}
+ @keyframes rainfall{to{transform:translateY(480px)}}
+ @keyframes drop-in{from{opacity:0;translate:0 34px}}
+ @keyframes speak-up{from{opacity:0;scale:.8}}
 }
+@media(min-width:851px){.friend h3{margin-inline-start:1.9em}.asked{margin-block-start:-1.02em}}
 @media(max-width:850px){
- .problem{grid-template-columns:minmax(0,1fr);gap:1.8em;padding-block:3em 1em}
- .problem h2,.problem p{max-width:none}
+ .two-ways{grid-template-columns:minmax(0,1fr);max-width:560px}
+ .scrap{rotate:-1.6deg;margin:0 1.2em -1.1em 0;padding:1.5em 1.4em 2.6em}
+ .friend h3{margin:1.9em 0 0 .3em}
 }
-@media(max-width:460px){.detour li{font-size:14px}}
