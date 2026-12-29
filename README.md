@@ -8,60 +8,125 @@
 
 # Mitra for Mac
 
-Ask Mitra to plan a weekend in Mumbai, say “Where is the nearest station?” in Hindi or search two apps side by side. Speak or type from the notch on your Mac. Mitra can answer aloud, draw a diagram or show you a plan to approve.
+**Mitra is a voice assistant that lives in your Mac’s notch, built on Sarvam AI.** Ask in English, Hindi or another Indian language. Mitra answers aloud and draws what it’s explaining. It can also work in your other Mac apps, and by default it shows you the steps before it starts.
 
-[Hear the Hindi translation](https://mitra-mac.vercel.app/#languages)
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/trip.png" alt="A Mumbai day plan with photos of the Gateway of India and Marine Drive"></td>
+    <td width="33%"><img src="docs/images/translation.png" alt="Where is the nearest station? translated into Hindi"></td>
+    <td width="33%"><img src="docs/images/motor.png" alt="A 3D cutaway of an electric motor with labelled parts"></td>
+  </tr>
+  <tr>
+    <td align="center">“Plan a weekend in Mumbai”</td>
+    <td align="center">“Translate ‘Where is the nearest station?’ into Hindi”<br><a href="https://mitra-mac.vercel.app/#languages">Hear it</a></td>
+    <td align="center">“Show me an electric motor in 3D”</td>
+  </tr>
+</table>
 
-## What Sarvam does
+**No Mac or Sarvam key?** The [website examples](https://mitra-mac.vercel.app/#examples) run in your browser with recordings and sample data.
 
-| Try a request | What happens |
-| --- | --- |
-| [Translate a question](https://mitra-mac.vercel.app/?route=phrase#how) | **Saaras** transcribes your voice, **Mayura** translates the phrase and **Bulbul** reads it aloud. |
-| [Identify a language](https://mitra-mac.vercel.app/?route=language#how) | **Language Identification** recognises “तुम्ही कसे आहात?” as Marathi written in Devanagari. |
-| [Explain a rainbow](https://mitra-mac.vercel.app/?route=rainbow#how) | **Prism** can suggest a diagram. **Sarvam 105B** explains the steps and supplies drawing instructions. Your Mac draws the result. |
-| [Search two apps](https://mitra-mac.vercel.app/?route=cowork#how) | **Sarvam 105B** checks the plan against your request. You review the actions before Cowork types on your Mac. |
+## Get started
 
-## Sarvam integrations
+You need a Mac with Apple silicon, macOS 26 or later and your own Sarvam API key. Sarvam usage may incur charges.
 
-[![Four stops on the Mumbai line. Managed Agents, Voice Agents, Content Studio and Indus Cowork.](docs/images/sarvam-line.jpg)](https://mitra-mac.vercel.app/#integrations)
-
-Open **Settings → Integrations** after connecting your Sarvam account. Choose a tool below to jump to its scene on the website. The browser demos use recordings and sample data. Live tools depend on your Sarvam account and workspace and may incur charges.
-
-- [**Managed Agents · 1:20**](https://mitra-mac.vercel.app/?service=search#integrations) — Check museum hours with a search-only agent and follow the links to the sources.
-- [**Voice Agents · 1:28**](https://mitra-mac.vercel.app/?service=voice#integrations) — Talk to an agent you’ve deployed in your workspace for up to 90 seconds on your Mac.
-- [**Content Studio · 1:35**](https://mitra-mac.vercel.app/?service=studio#integrations) — Transcribe a recording with Saaras, make a voiceover with Bulbul or dub a travel diary into Hindi.
-- [**Indus Cowork · 1:47**](https://mitra-mac.vercel.app/?service=indus#integrations) — Refine a trip brief with Sarvam 105B, then paste and submit it yourself in the Indus web workspace.
-
-## Try Mitra
+1. **Install.** [Download the DMG](https://github.com/ryanfer123/Mitra/releases/download/v0.6.6/Mitra-0.6.6-macOS-arm64.dmg), drag Mitra into Applications and open it. Mitra isn’t notarized by Apple, so macOS may block it the first time. [Apple explains how to open it](https://support.apple.com/en-us/102445).
+2. **Connect Sarvam.** Add your key under **Settings → Accounts**.
+3. **Ask something.** Press **Option + Space** and type “Show the water cycle in Hindi.” Choose **Test yourself** to try the quiz.
+4. **Use your voice.** Hold **Control + Option**, speak and release. Hold again to interrupt.
 
 <p align="center"><img src="docs/images/mitra-home.png" width="680" alt="The Mitra notch with a question field, microphone, folder scan, text capture, clipboard and Cowork"></p>
 
-1. On **Apple silicon with macOS 26 or later**, drag Mitra into Applications and open it. The app is ad hoc signed and lacks Apple notarization. [SHA-256 checksum](https://github.com/ryanfer123/Mitra/releases/download/v0.6.6/Mitra-0.6.6-macOS-arm64.dmg.sha256). [Check Apple’s guidance](https://support.apple.com/en-us/102445) if macOS blocks it.
-2. Connect your Sarvam key under **Settings → Accounts**. Press **Option + Space** and type “Show the water cycle in Hindi.” Choose **Test yourself** to try the quiz.
-3. To ask by voice, hold **Control + Option**, speak and release. Hold again to interrupt.
+[Illustrated guide](docs/guide.md) &nbsp;·&nbsp; [Choose a voice](docs/sarvam.md#choose-a-voice) &nbsp;·&nbsp; [Release notes](docs/releases/0.6.6.md) &nbsp;·&nbsp; [SHA-256 checksum](https://github.com/ryanfer123/Mitra/releases/download/v0.6.6/Mitra-0.6.6-macOS-arm64.dmg.sha256)
 
-[Release notes](docs/releases/0.6.6.md) &nbsp; [Choose a voice](docs/sarvam.md#choose-a-voice) &nbsp; [Explore the illustrated guide](docs/guide.md)
+## What Sarvam does
 
-## Mac controls
+| Sarvam model or API | Its job in Mitra | See it work |
+| --- | --- | --- |
+| **Saaras** | Transcribes your voice while you hold the keys | [Speak a request](https://mitra-mac.vercel.app/?route=phrase#how) |
+| **Sarvam 105B** | Answers, writes the drawing instructions and checks Cowork’s plans | [Search two apps](https://mitra-mac.vercel.app/?route=cowork#how) |
+| **Prism** | Can suggest when a diagram would help | [Explain a rainbow](https://mitra-mac.vercel.app/?route=rainbow#how) |
+| **Mayura** | Translates short phrases between English and ten Indian languages | [Translate a question](https://mitra-mac.vercel.app/?route=phrase#how) |
+| **Language Identification** | Recognizes “तुम्ही कसे आहात?” as Marathi in Devanagari | [Identify a language](https://mitra-mac.vercel.app/?route=language#how) |
+| **Bulbul** | Reads the answer aloud | [Hear a Hindi translation](https://mitra-mac.vercel.app/#languages) |
 
-Enable Accessibility for the installed copy of Mitra. If it stops working after an update, turn Mitra off and on again in **System Settings → Privacy & Security → Accessibility**. For the best results, also turn on **Recognize text and icons** in Settings → Cowork and allow Screen Recording, so Cowork can find buttons without labels.
+### Sarvam integrations
 
-With Brave installed, try this in Cowork.
+[![Four stops on the Mumbai line. Managed Agents, Voice Agents, Content Studio and Indus Cowork.](docs/images/sarvam-line.jpg)](https://mitra-mac.vercel.app/#integrations)
+
+Find these under **Settings → Integrations**. What you can use depends on your Sarvam account and workspace. Each link opens a browser demo, and the time shows where it appears in the film.
+
+- [**Managed Agents · 1:20**](https://mitra-mac.vercel.app/?service=search#integrations) — Check museum hours with a search-only agent and follow the links to the sources.
+- [**Voice Agents · 1:28**](https://mitra-mac.vercel.app/?service=voice#integrations) — Talk for up to 90 seconds to an agent you’ve deployed in your workspace.
+- [**Content Studio · 1:35**](https://mitra-mac.vercel.app/?service=studio#integrations) — Transcribe a recording, make a voiceover or dub a travel diary into Hindi.
+- [**Indus Cowork · 1:47**](https://mitra-mac.vercel.app/?service=indus#integrations) — Refine a trip brief with Sarvam 105B, then paste and submit it yourself in the Indus web workspace.
+
+[More about each integration](docs/sarvam.md#integrations)
+
+## Cowork: let Mitra use your apps
+
+With Brave installed, try this:
 
 > Open Brave and search for monsoon in Mumbai, then open Dictionary and search for monsoon, then put them side by side.
 
-Review the steps in the notch. Sarvam checks the plan. Mitra searches with Brave’s default engine and fills Dictionary’s search field. Say “Search the web for monsoon in Mumbai” to use your default browser. **Stop** cancels the remaining steps. Controls vary by app. [Check supported actions and approval settings](docs/cowork.md).
+1. Mitra shows the steps in the notch and waits for your approval.
+2. Sarvam 105B checks the plan against your request.
+3. Mitra opens the apps, types the searches and arranges the windows. **Stop** cancels the remaining steps.
 
-## Accounts and privacy
+Cowork is experimental, and results vary by app. It uses two macOS permissions:
 
-Add your own key under **Settings → Accounts** and select Sarvam under **General → Model**. Direct sessions can send audio, questions and tool results to Sarvam and may incur charges. Memory learning is on by default. [Review data sharing](docs/sarvam.md#direct-sarvam-and-privacy).
+- **Accessibility** is required. If Cowork stops working after an update, turn Mitra off and on again in **System Settings → Privacy & Security → Accessibility**.
+- **Screen Recording** is recommended. With **Recognize text and icons** on in **Settings → Cowork**, Mitra can find buttons that have no label.
 
-### Mitra Cloud
+[Supported actions and approval settings](docs/cowork.md)
 
-[Cloud access](docs/sarvam.md#mitra-cloud) is optional. The shared examples and preference sync are separate from Sarvam authentication. [Read the Sarvam integration guide](docs/sarvam.md#integrations).
+## How it works
+
+```mermaid
+flowchart LR
+  You(["Your voice or text"]) --> App["Mac app<br/>Swift"]
+  App <--> Helper["Assistant helper<br/>Node and TypeScript"]
+  Helper <--> Sarvam["Sarvam AI"]
+  App --> Panel["Visual cards<br/>TypeScript and Three.js"]
+  App <-->|"plan checks"| Sarvam
+  App -->|"approved steps"| Apps["Your Mac apps"]
+```
+
+- **Your Mac draws the visuals.** Sarvam sends drawing instructions, and Mitra turns them into cards, charts and 3D models you can explore.
+- **Speech overlaps with thinking.** Your voice streams to Saaras as you talk, and drawing can start before the spoken answer. In a [small benchmark](benchmarks/README.md#packaged-helper-and-desktop-checks) of six synthetic voice prompts on an earlier build, audio was ready to play in a median of 0.71 seconds. That excludes microphone and speaker delay.
+- **Cowork stays within limits.** It uses macOS Accessibility and stops if the app or search field changes unexpectedly.
+
+## Privacy
+
+- **On your Mac.** Your keys are stored in the macOS Keychain. Text recognition, calculations and graphics run locally.
+- **Sent to Sarvam.** Audio, questions, approved text, tool results and replies can be sent to answer you.
+- **Other services.** Weather comes from Open-Meteo, and sightseeing photos come from sources such as Wikipedia.
+- **Memory.** Learning from conversations is on by default. Turn it off under **Settings → Memory**.
+- **Mitra Cloud.** This optional account syncs your model and voice choices. It’s separate from your Sarvam key.
+
+[Read the full privacy details](docs/sarvam.md#direct-sarvam-and-privacy)
 
 ## Development
 
-Use Xcode with Swift 6.2 or later, Node 24 and npm. Quit any running copy, then run `./script/build_and_run.sh --verify` from the repository root. [Build, test and package Mitra](docs/development.md).
+You need Xcode with Swift 6.2 or later, Node 24 and npm. Quit any running copy of Mitra, then build and launch it:
 
-Built for the Open Initiative track of the Sarvam Year-End Hackathon. [MIT license](LICENSE)
+```sh
+git clone https://github.com/ryanfer123/Mitra.git
+cd Mitra
+./script/build_and_run.sh --verify
+```
+
+| Folder | Contents |
+| --- | --- |
+| [`app`](app/) | Mac app, Cowork and settings |
+| [`helper`](helper/) | Conversations, speech and tools |
+| [`panel`](panel/) | Cards, charts and 3D models |
+| [`cloud`](cloud/) | Optional Mitra Cloud server |
+| [`site`](site/) | Website and browser examples |
+
+[Test and package Mitra](docs/development.md)
+
+---
+
+Built for the Open Initiative track of the Sarvam Year-End Hackathon.
+
+Mitra builds on [Fiever](https://github.com/jaibhasin/fiever) by Jai Bhasin, used under the [MIT license](LICENSE).
