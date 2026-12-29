@@ -790,7 +790,7 @@ if (!reduced.matches && 'IntersectionObserver' in window) {
       if (!reduced.matches && !target.matches(':focus-within')) target.classList.add('arrived');
     }
   });
-  for (const part of all('#answer, .ticket, .conversation, .orbits .sample, #tool-preview, .keyboard')) {
+  for (const part of all('.commute, #answer, .ticket, .conversation, .orbits .sample, #tool-preview, .keyboard')) {
     entrances.observe(part);
   }
 }
