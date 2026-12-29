@@ -38,22 +38,27 @@ You need a Mac with Apple silicon, macOS 26 or later and your own Sarvam API key
 
 [Illustrated guide](docs/guide.md) &nbsp;·&nbsp; [Choose a voice](docs/sarvam.md#choose-a-voice) &nbsp;·&nbsp; [Release notes](docs/releases/0.6.6.md) &nbsp;·&nbsp; [SHA-256 checksum](https://github.com/ryanfer123/Mitra/releases/download/v0.6.6/Mitra-0.6.6-macOS-arm64.dmg.sha256)
 
-## What Sarvam does
+## How Mitra uses Sarvam
 
-| Sarvam model or API | Its job in Mitra | See it work |
+Mitra uses Sarvam from the moment you speak to the moment you hear a reply.
+
+| Sarvam product | How Mitra uses it | Try it |
 | --- | --- | --- |
-| **Saaras** | Transcribes your voice while you hold the keys | [Speak a request](https://mitra-mac.vercel.app/?route=phrase#how) |
-| **Sarvam 105B** | Answers, writes the drawing instructions and checks Cowork’s plans | [Search two apps](https://mitra-mac.vercel.app/?route=cowork#how) |
-| **Prism** | Can suggest when a diagram would help | [Explain a rainbow](https://mitra-mac.vercel.app/?route=rainbow#how) |
+| **Saaras** | Transcribes your voice as you hold the keys, and recordings in Content Studio | [Speak a request](https://mitra-mac.vercel.app/?route=phrase#how) |
+| **Sarvam 105B** | Writes answers and drawing instructions, and checks Cowork’s plans | [Search two apps](https://mitra-mac.vercel.app/?route=cowork#how) |
+| **Token Factory** | Serves the chat models, with Gemma 4 31B as an optional choice | **Settings → General → Model** |
+| **Sarvam Prism** | Can suggest when a diagram would help | [Explain a rainbow](https://mitra-mac.vercel.app/?route=rainbow#how) |
 | **Mayura** | Translates short phrases between English and ten Indian languages | [Translate a question](https://mitra-mac.vercel.app/?route=phrase#how) |
 | **Language Identification** | Recognizes “तुम्ही कसे आहात?” as Marathi in Devanagari | [Identify a language](https://mitra-mac.vercel.app/?route=language#how) |
-| **Bulbul** | Reads the answer aloud | [Hear a Hindi translation](https://mitra-mac.vercel.app/#languages) |
+| **Bulbul** | Reads answers aloud and creates voiceovers | [Hear a Hindi translation](https://mitra-mac.vercel.app/#languages) |
+| **Dictate** | Turns speech into a draft you review before inserting it in another app | [Set up dictation](docs/sarvam.md#dictate-into-another-app) |
+| **Document AI** | Extracts text from PDFs and images in English and 22 Indian languages | Ask “Read a document” |
 
 ### Sarvam integrations
 
 [![Four stops on the Mumbai line. Managed Agents, Voice Agents, Content Studio and Indus Cowork.](docs/images/sarvam-line.jpg)](https://mitra-mac.vercel.app/#integrations)
 
-Find these under **Settings → Integrations**. What you can use depends on your Sarvam account and workspace. Each link opens a browser demo, and the time shows where it appears in the film.
+Mitra also connects to four Sarvam workspace tools. Find them under **Settings → Integrations**. What you can use depends on your Sarvam account and workspace. Each link opens a browser demo, and the time shows where it appears in the film.
 
 - [**Managed Agents · 1:20**](https://mitra-mac.vercel.app/?service=search#integrations) — Check museum hours with a search-only agent and follow the links to the sources.
 - [**Voice Agents · 1:28**](https://mitra-mac.vercel.app/?service=voice#integrations) — Talk for up to 90 seconds to an agent you’ve deployed in your workspace.
