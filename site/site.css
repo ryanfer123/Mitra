@@ -17,7 +17,7 @@ svg {height:1.15em;width:1.15em;flex:none;vertical-align:middle}
 .skip:focus {top:1em}
 h1,h2 {font-weight:620;letter-spacing:-.048em;line-height:1.04;text-wrap:balance}
 h2 {font-size:clamp(44px,4.8vw,84px)}
-.pill,.brand,.intro a,footer a,.sound,.actions {display:inline-flex;align-items:center;justify-content:center;gap:.55em}
+.pill,.brand,footer a,.sound,.actions {display:inline-flex;align-items:center;justify-content:center;gap:.55em}
 .pill {border-radius:.78em;background:#15233f;color:white;font-size:clamp(16px,1.4vw,22px);font-weight:580;line-height:1.2;padding:0 1.35em;min-height:2.95em;white-space:nowrap}
 .pill svg {height:1.25em;width:1.25em}
 .brand {font-size:clamp(27px,2.6vw,42px);font-weight:710;letter-spacing:-.057em;gap:.25em}
@@ -44,8 +44,6 @@ h1 {font-size:min(4.8vw,73px);letter-spacing:-.047em;line-height:1.03}
 .pitch kbd {display:inline-block;font:inherit;font-size:.88em;font-weight:550;line-height:1.45;padding:0 .36em;border-radius:.32em;background:#ffffffbd;box-shadow:0 1px 2px #18233d40}
 .actions {gap:clamp(12px,1vw,22px)}
 .requirements {display:block;margin:1.1em 0 0;font-size:clamp(13px,1.1vw,18px);font-weight:450;color:#18233d}
-.watch {background:#ffffffc9;border:1px solid #21367333;box-shadow:none;color:var(--ink)}
-.watch svg {width:.93em}
 .sample {position:relative;text-align:center;animation:appear .32s var(--ease) both}
 .planet {width:100%;height:auto;display:block;transform:translate3d(var(--px,0),var(--py,0),0) rotate(var(--tilt,0deg));transition:transform 1s var(--ease);}
 
@@ -104,12 +102,12 @@ h1 {font-size:min(4.8vw,73px);letter-spacing:-.047em;line-height:1.03}
 #listen {width:91%;min-height:4.45em;padding:.6em 1.15em;border-radius:1.15em;
   background:#15233f;color:#fff;box-shadow:0 15px 34px #0a1f4526;
   font-size:clamp(15px,1.22vw,20px);animation:rise .72s .15s var(--ease) backwards}
-.sound-icon,.play,.close {display:grid;place-items:center;flex:none;border-radius:50%;transition:transform .25s var(--ease),background-color .2s}
+.sound-icon,.close {display:grid;place-items:center;flex:none;border-radius:50%;transition:transform .25s var(--ease),background-color .2s}
 .sound-icon {width:2.6em;height:2.6em;background:#ffffff17}
-.sound-icon svg,.play svg {margin-left:.1em}
+.sound-icon svg {margin-left:.1em}
 .question {flex:1;line-height:1.16;text-align:left;border-left:1px solid #fff8;padding:.18em 0 .18em 1em;text-wrap:balance}
 #listen[aria-pressed=true] .question {font-size:.89em}
-.time,.runtime,small {font-variant-numeric:tabular-nums}
+.time,small {font-variant-numeric:tabular-nums}
 .time {font-size:.9em;color:#fffd}
 .wave {width:31%;height:2.8em;display:flex;align-items:center;justify-content:space-between}
 .wave i {border-radius:9px;width:2%;min-height:3px;height:var(--size);background:#98dfff}
@@ -253,37 +251,9 @@ figcaption {margin-top:.85em;text-align:center;font-size:clamp(14px,1.17vw,18px)
   .capture {min-height:422px}
   .forecast:not([hidden]) {padding:9px;width:95%;font-size:12px}
 }
-/* Walkthrough */
-.tour {padding:clamp(42px,4.2vw,82px) 0}
-.intro {display:flex;align-items:baseline;gap:24px;justify-content:space-between;margin-bottom:clamp(20px,2.5vw,46px)}
-.intro a,footer a:not(.brand) {white-space:nowrap;font-size:clamp(15px,1.25vw,21px);font-weight:550}
-.screen {position:relative;aspect-ratio:16/9;isolation:isolate;border-radius:clamp(14px,2vw,38px);overflow:hidden;background:#19253c;box-shadow:0 8px 28px #132f6212}
-video,.cover,.cover>img {display:block;width:100%;height:100%;object-fit:cover}
-.cover {position:absolute;inset:0;container-type:inline-size;color:white}
-.runtime {z-index:1}
-.cover[hidden] {display:none}
-.cover>img {transition:transform .9s var(--ease)}
-.play {position:absolute;top:71%;left:50%;translate:-50% -50%;width:clamp(48px,6cqw,100px);aspect-ratio:1;background:#fffffff5;color:#10101b;box-shadow:0 .3cqw 1.5cqw #130e2450;font-size:2.4cqw}
-.play svg {min-width:20px;min-height:20px}
-.runtime {position:absolute;bottom:3%;right:2%;border-radius:.46em;background:#120e21ab;padding:.22em .58em;font-size:clamp(13px,1.35cqw,23px)}
-.chapters {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2%;margin:1.25em 0 1.5em}
-.chapters button {text-align:left;font-size:clamp(15px,1.4vw,23px);font-weight:530;position:relative;padding:.6em 0 .95em}
-.chapters small {display:block;margin-bottom:.25em;color:var(--muted);font-size:.78em}
-.chapters button::before,.chapters button::after {content:"";position:absolute;inset:auto 0 0;height:4px;background:#d9e0ef;border-radius:8px}
-.chapters button::after {transform-origin:left;transform:scaleX(var(--progress,0));transition:transform .25s linear;background:#334bba}
-.chapters [aria-current] {color:#304da9}
-.chapters [aria-current]::before {background:#a1c4fa}
-#production {text-align:center}
-@media (min-width:1024px) {
-  .tour {display:grid;grid-template-columns:minmax(0,3fr) minmax(230px,1fr);column-gap:4%}
-  .tour .intro {grid-column:1/-1}
-  .tour .screen {align-self:center}
-  .chapters {grid-template-columns:1fr;grid-template-rows:repeat(5,1fr);gap:0;margin:0}
-  .chapters button {display:flex;align-items:center;gap:1em;padding:.6em 0}
-  .chapters button::before,.chapters button::after {height:2px}
-  .chapters small {margin:0;font-variant-numeric:tabular-nums}
-  #production {grid-column:1/-1;text-align:left;margin-top:1.2em}
-}
+video {display:block;width:100%;height:100%;object-fit:cover}
+
+footer a:not(.brand) {white-space:nowrap;font-size:clamp(15px,1.25vw,21px);font-weight:550}
 
 /* A short, listen-and-repeat translation. */
 #languages {background:#14223d;color:#f8faff}
@@ -383,7 +353,6 @@ dialog p,dialog .pill {margin-top:1em}
 dialog .pill {width:100%;font-size:18px}
 .resources {display:flex;flex-wrap:wrap;gap:.5em 1em}
 .close {position:absolute;right:18px;top:18px;width:40px;height:40px;font-size:26px;background:#e8edf9}
-.screen:has(.cover[hidden]) video {animation:appear .28s var(--ease)}
 @keyframes select {from{transform:scale(.8)}60%{transform:scale(1.1)}}
 
 
@@ -394,18 +363,14 @@ dialog .pill {width:100%;font-size:18px}
 }
 @media (hover:hover) and (pointer:fine) {
   .pill:hover {transform:translateY(-2px);background:#293e74}
-  .watch:hover {background:#fffa}
   nav a:hover::after {transform:scaleX(1)}
-  .sound:hover .sound-icon,.cover:hover .play {transform:scale(1.09)}
-  .cover:hover>img {transform:scale(1.035)}
-  .chapters button:hover,.inline:hover {color:#344795}
+  .sound:hover .sound-icon {transform:scale(1.09)}
+  .inline:hover {color:#344795}
   .close:hover {background:#d5dff5}
 }
 @media (max-width:1050px) {
   .actions .pill {font-size:15px;padding-inline:1.08em}
   #listen {width:100%;font-size:14px;gap:.6em;padding-inline:1em}
-  .chapters {gap:2%}
-  .chapters small {display:block;margin-bottom:.3em}
   .learn {grid-template-columns:50% 50%}
   #faq {padding-inline-start:8%}
   #shortcuts {padding-inline-end:6%}
@@ -449,16 +414,7 @@ dialog .pill {width:100%;font-size:18px}
   #listen .wave {width:25%}
   #listen[aria-pressed=true] .wave {width:14%}
   .question {padding-left:.65em}
-  .intro {align-items:start;flex-direction:column;gap:14px}
-  .intro a {font-size:15px}
   h2 {font-size:clamp(33px,9.4vw,52px)}
-  .play {width:11cqw}
-  .chapters {margin:1em 0;grid-template-columns:1fr;gap:0}
-  .chapters button {padding:.95em .2em;font-size:16px}
-  .chapters small {display:inline-block;width:3em;margin-bottom:0}
-  .chapters button::before,.chapters button::after {height:2px}
-  #production {text-align:left;font-size:14px}
-  .tour {padding:40px 0}
 
   .learn {display:block;padding:52px 0 12px}
   #shortcuts {padding:0 0 46px}

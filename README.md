@@ -10,7 +10,7 @@
 
 Ask Mitra to plan a weekend in Mumbai, say “Where is the nearest station?” in Hindi or search two apps side by side. Speak or type from the notch on your Mac. Mitra can answer aloud, draw a diagram or show you a plan to approve.
 
-[Hear the Hindi translation](https://mitra-mac.vercel.app/#languages) · [Watch the 32-second cut](https://mitra-mac.vercel.app/mumbai.mp4) · [See the Mac walkthrough](https://mitra-mac.vercel.app/#demo)
+[Hear the Hindi translation](https://mitra-mac.vercel.app/#languages)
 
 ## What Sarvam does
 

@@ -117,33 +117,17 @@ test("Cowork types in order, stops on navigation and respects reduced motion", t
   assert.equal(panel.hidden, true);
 });
 
-test("the demo restores a paused chapter and shares deliberate jumps without losing the example", t => {
-  const {window: win} = new JSDOM(asset("index.html"), {
-    url: "https://mitra-mac.vercel.app/?example=clock&chapter=timer#demo",
-    runScripts: "outside-only", pretendToBeVisual: true
-  });
-  t.after(() => win.close());
-  win.matchMedia = () => ({matches:true, addEventListener() {}});
-  win.IntersectionObserver = class { observe() {} };
-  const find = selector => win.document.querySelector(selector);
-  const video = find("video");
-  let plays = 0;
-  video.play = async () => { plays++; };
-  video.scrollIntoView = () => {};
-  win.eval(asset("site.js"));
-  assert.equal(plays, 0);
-  assert.equal(video.currentTime, 26.2);
-  assert.equal(find(".cover").hidden, true);
-  assert.equal(find(".chapters [aria-current]").dataset.chapter, "timer");
-  find("[data-chapter=dictation]").click();
-  assert.equal(plays, 1);
-  assert.equal(video.currentTime, 40.8);
-  assert.equal(win.location.search, "?example=clock&chapter=dictation");
-  video.dispatchEvent(new win.Event("ended"));
-  assert.equal(find(".cover").hidden, false);
-  assert.equal(win.location.search, "?example=clock");
-  find(".watch").click();
-  assert.equal(video.currentTime, 0);
+test("the site offers one film and no older videos", () => {
+  const {window: win} = new JSDOM(asset("index.html"));
+  const {document} = win;
+  assert.equal(document.querySelectorAll("video").length, 1);
+  const files = [...document.querySelectorAll("[src],[href]")]
+    .map(item => item.getAttribute("src") ?? item.getAttribute("href")).filter(path => path.endsWith(".mp4"));
+  assert.deepEqual([...new Set(files)], ["journey.mp4"]);
+  for (const link of document.querySelectorAll('a[href^="#"]')) {
+    assert.ok(document.getElementById(link.getAttribute("href").slice(1)), link.getAttribute("href"));
+  }
+  win.close();
 });
 
 test("the local icon example switches tabs and resets without offering a fixture command", t => {
@@ -204,7 +188,6 @@ test("the Mumbai film opens on request and stops when moving to the Hindi record
   }
   assert.ok(dialog.querySelector('track[src="journey.vtt"]'));
   assert.ok(dialog.querySelector('source[src="journey.mp4"]'));
-  assert.ok(dialog.querySelector('a[href="mumbai.mp4"]'));
   const chapters = dialog.querySelectorAll("[data-seek]");
   assert.equal(chapters.length, 6);
   win.document.querySelector("[data-film]").click();

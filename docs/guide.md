@@ -1,6 +1,6 @@
 # Using Mitra
 
-[Install](#try-mitra) &nbsp; [Water cycle](#try-the-water-cycle) &nbsp; [Cards](#interactive-cards) &nbsp; [3D models](#explore-in-3d) &nbsp; [Files and text](#work-with-files-and-text-on-your-mac) &nbsp; [Video](#demo-video)
+[Install](#try-mitra) &nbsp; [Water cycle](#try-the-water-cycle) &nbsp; [Cards](#interactive-cards) &nbsp; [3D models](#explore-in-3d) &nbsp; [Files and text](#work-with-files-and-text-on-your-mac) &nbsp; [Film](#film)
 
 ## Try Mitra
 
@@ -148,12 +148,10 @@ Choose **Done** or close the launcher to clear the result. Recognition is local.
 
 **Follow up** can include excerpts from the two previous exchanges. **New chat** clears that context.
 
-## Demo video
+## Film
 
-[![Mitra design review preview](../site/poster.jpg)](../site/mitra.mp4)
+[![Two days in Mumbai, a paper film about Mitra](../site/film.jpg)](https://mitra-mac.vercel.app/journey.mp4)
 
-[Watch the 56-second preview](../site/mitra.mp4) or [read the captions](../site/captions.vtt).
-
-Prepare for a design review with a Brave search, Calculator, a side-by-side layout and a focus timer. Then review a calendar event and reminder together and dictate a note. The preview is staged. The timer starts after both windows are in place.
+[Watch Two days in Mumbai](https://mitra-mac.vercel.app/journey.mp4) (2:04) or [read the captions](../site/journey.vtt). The film is illustrated and uses recorded speech.
 
 [Back to Mitra](../README.md) &nbsp; [Cowork](cowork.md) &nbsp; [Sarvam and privacy](sarvam.md) &nbsp; [Development](development.md)

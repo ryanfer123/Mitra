@@ -32,7 +32,6 @@ header.wrap{padding:clamp(18px,2vw,36px) 0}
 .prompts [aria-pressed=true]{color:#9e3031;text-decoration:none;font-weight:700}
 .prompts button[aria-pressed=true]::after{border-color:currentColor}
 .copy-request{background:#ffe0dd;color:var(--ink);border-radius:28px}
-.cover.watch{border:0}
 .method,.orbits{display:grid;grid-template-columns:42% 50%;justify-content:space-between;padding-block:clamp(54px,6vw,108px);align-items:center}
 .method p{color:var(--ink)}
 .method p,.orbits p{max-width:24em;margin-bottom:1.3em}
@@ -93,7 +92,7 @@ body:has(dialog[open]){overflow:hidden}
 .prompts [aria-pressed=true],.tool-picker [aria-pressed=true]{background:#ffe4df;color:#802625;text-decoration:none}
 #faq details{padding-inline:.8em;border-radius:.9em;margin-block:.3em;background:#f3f0ea}
 #faq details[open]{background:#fce4dc}
-kbd,.screen,.play,.conversation [data-sample],.desktop #listen{box-shadow:none}
+kbd,.conversation [data-sample],.desktop #listen{box-shadow:none}
 .cowork-demo h3,.search-preview,.preview-result,.preview-submit,.desktop #listen{font-size:clamp(13px,3.1cqw,17px)}
 .search-preview{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:420px){.cowork-demo .window-pair h3{line-height:1.15;min-height:3em;display:grid;place-items:center;padding:4px}.desktop #listen{font-size:13px}}
@@ -429,14 +428,14 @@ kbd,.screen,.play,.conversation [data-sample],.desktop #listen{box-shadow:none}
 }
 
 /* One style for every text link, including buttons that read as links. */
-:is(.inline,.try-link,.recall,.intro a,footer a:not(.brand),.ticket article>a,.ticket article>.scene-link){
+:is(.inline,.try-link,.recall,footer a:not(.brand),.ticket article>a,.ticket article>.scene-link){
  color:inherit;font-weight:650;text-decoration:underline;text-decoration-thickness:1.5px;
  text-underline-offset:.24em;text-decoration-color:color-mix(in srgb,currentColor 50%,transparent);
  transition:color .15s,text-decoration-color .15s
 }
-:is(.inline,.try-link,.recall,.intro a,footer a:not(.brand),.ticket article>a,.ticket article>.scene-link):active{transform:none}
+:is(.inline,.try-link,.recall,footer a:not(.brand),.ticket article>a,.ticket article>.scene-link):active{transform:none}
 @media(hover:hover){
- :is(.inline,.try-link,.recall,.intro a,footer a:not(.brand),.ticket article>a,.ticket article>.scene-link):hover{color:var(--link-hover,#a02c2e);text-decoration-color:currentColor}
+ :is(.inline,.try-link,.recall,footer a:not(.brand),.ticket article>a,.ticket article>.scene-link):hover{color:var(--link-hover,#a02c2e);text-decoration-color:currentColor}
 }
 #languages,#film,.forecast{--link-hover:#ffcf73}
 nav a::after{display:none}

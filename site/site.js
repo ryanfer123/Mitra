@@ -1,25 +1,19 @@
 const $ = selector => document.querySelector(selector);
 const all = selector => document.querySelectorAll(selector);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const video = $('#demo video');
 const film = $('#film');
 const feature = $('#film video');
 const voice = $('#voice');
 const speechSamples = all('audio:not(#voice)');
-const cover = $('.cover');
-function showCover(show) {
-  cover.hidden = !show;
-  video.inert = show;
-}
 const dialog = $('#access');
 const format = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
 // One voice at a time. Leave the movie at its current position when interrupted.
 function silenceExcept(active) {
-  for (const media of [video, feature, voice, ...speechSamples]) {
+  for (const media of [feature, voice, ...speechSamples]) {
     if (media === active || media.paused) continue;
     media.pause();
-    if (media !== video && media !== feature) media.currentTime = 0;
+    if (media !== feature) media.currentTime = 0;
   }
 }
 
@@ -667,73 +661,6 @@ bindChoice('tool', id => {
   for (const preview of all('[data-tool-shot]')) preview.hidden = preview.dataset.toolShot !== id;
 });
 
-const chapters = [
-  [0, 'Design review', 'start'],
-  [17.95, 'Cowork', 'cowork'],
-  [26.2, 'Focus timer', 'timer'],
-  [31.9, 'Calendar', 'calendar'],
-  [40.8, 'Dictation', 'dictation']
-];
-const jumps = chapters.map(([seconds, title, id]) => {
-  const button = document.createElement('button');
-  const stamp = document.createElement('small');
-  stamp.textContent = format(Math.round(seconds));
-  button.dataset.start = seconds;
-  button.dataset.chapter = id;
-  button.append(stamp, ' ' + title);
-  $('.chapters').append(button);
-  return button;
-});
-function updateProgress() {
-  const time = video.ended ? 0 : video.currentTime;
-  jumps.forEach((button, i) => {
-    const start = chapters[i][0];
-    const end = chapters[i + 1]?.[0] ?? (video.duration || Infinity);
-    if (start <= time && time < end) button.setAttribute('aria-current','time');
-    else button.removeAttribute('aria-current');
-    button.style.setProperty('--progress', Math.min(1, Math.max(0, (time - start) / (end - start))));
-  });
-}
-video.addEventListener('timeupdate', updateProgress);
-video.addEventListener('play', () => {
-  silenceExcept(video);
-  showCover(false);
-});
-video.addEventListener('ended', () => {
-  const focused = document.activeElement === video;
-  saveChoice('chapter', '', '');
-  showCover(true);
-  if (focused) cover.focus({preventScroll:true});
-  updateProgress();
-});
-for (const button of all('[data-start]')) {
-  button.addEventListener('click', () => {
-    silenceExcept(video);
-    showCover(false);
-    const url = new URL(location.href);
-    url.hash = 'demo';
-    if (button.dataset.chapter) url.searchParams.set('chapter', button.dataset.chapter);
-    else url.searchParams.delete('chapter');
-    history.replaceState(history.state, '', url);
-    video.scrollIntoView({block:'center'});
-    if (!button.closest('.chapters')) video.focus({preventScroll:true});
-    video.currentTime = Number(button.dataset.start);
-    video.play().catch(() => video.focus({preventScroll:true}));
-  });
-}
-// A shared chapter opens paused. Only an explicit play action should make sound.
-function restoreChapter() {
-  const id = new URLSearchParams(location.search).get('chapter');
-  const chapter = jumps.find(button => button.dataset.chapter === id);
-  if (!chapter || location.hash !== '#demo') return;
-  showCover(false);
-  video.preload = 'metadata';
-  video.currentTime = Number(chapter.dataset.start);
-}
-restoreChapter();
-window.addEventListener('popstate', restoreChapter);
-updateProgress();
-
 const menu = $('.menu');
 const nav = $('#links');
 function showMenu(open) {
@@ -863,7 +790,7 @@ if (!reduced.matches && 'IntersectionObserver' in window) {
       if (!reduced.matches && !target.matches(':focus-within')) target.classList.add('arrived');
     }
   });
-  for (const part of all('#answer, .tour .screen, .ticket, .conversation, .orbits .sample, #tool-preview, .keyboard')) {
+  for (const part of all('#answer, .ticket, .conversation, .orbits .sample, #tool-preview, .keyboard')) {
     entrances.observe(part);
   }
 }
