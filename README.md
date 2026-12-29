@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://mitra-mac.vercel.app/journey.mp4"><b>Watch the film · 2:04</b></a> &nbsp; · &nbsp;
   <a href="https://mitra-mac.vercel.app/#examples"><b>Try 12 examples</b></a> &nbsp; · &nbsp;
-  <a href="https://github.com/ryanfer123/Mitra/releases/download/v0.6.5/Mitra-0.6.5-macOS-arm64.dmg"><b>Download Mitra 0.6.5</b></a>
+  <a href="https://github.com/ryanfer123/Mitra/releases/download/v0.6.6/Mitra-0.6.6-macOS-arm64.dmg"><b>Download Mitra 0.6.6</b></a>
 </p>
 
 # Mitra for Mac
@@ -25,7 +25,7 @@ Ask Mitra to plan a weekend in Mumbai, say “Where is the nearest station?” i
 
 [![Four stops on the Mumbai line. Managed Agents, Voice Agents, Content Studio and Indus Cowork.](docs/images/sarvam-line.jpg)](https://mitra-mac.vercel.app/#integrations)
 
-**New in 0.6.5.** Open **Settings → Integrations** after connecting your Sarvam account. Choose a tool below to jump to its scene on the website. The browser demos use recordings and sample data. Live tools depend on your Sarvam account and workspace and may incur charges.
+Open **Settings → Integrations** after connecting your Sarvam account. Choose a tool below to jump to its scene on the website. The browser demos use recordings and sample data. Live tools depend on your Sarvam account and workspace and may incur charges.
 
 - [**Managed Agents · 1:20**](https://mitra-mac.vercel.app/?service=search#integrations) — Check museum hours with a search-only agent and follow the links to the sources.
 - [**Voice Agents · 1:28**](https://mitra-mac.vercel.app/?service=voice#integrations) — Talk to an agent you’ve deployed in your workspace for up to 90 seconds on your Mac.
@@ -36,15 +36,17 @@ Ask Mitra to plan a weekend in Mumbai, say “Where is the nearest station?” i
 
 <p align="center"><img src="docs/images/mitra-home.png" width="680" alt="The Mitra notch with a question field, microphone, folder scan, text capture, clipboard and Cowork"></p>
 
-1. On **Apple silicon with macOS 26 or later**, drag Mitra into Applications and open it. The app is ad hoc signed and lacks Apple notarization. [SHA-256 checksum](https://github.com/ryanfer123/Mitra/releases/download/v0.6.5/Mitra-0.6.5-macOS-arm64.dmg.sha256). [Check Apple’s guidance](https://support.apple.com/en-us/102445) if macOS blocks it.
+1. On **Apple silicon with macOS 26 or later**, drag Mitra into Applications and open it. The app is ad hoc signed and lacks Apple notarization. [SHA-256 checksum](https://github.com/ryanfer123/Mitra/releases/download/v0.6.6/Mitra-0.6.6-macOS-arm64.dmg.sha256). [Check Apple’s guidance](https://support.apple.com/en-us/102445) if macOS blocks it.
 2. Connect your Sarvam key under **Settings → Accounts**. Press **Option + Space** and type “Show the water cycle in Hindi.” Choose **Test yourself** to try the quiz.
 3. To ask by voice, hold **Control + Option**, speak and release. Hold again to interrupt.
 
-[Release notes](docs/releases/0.6.5.md) &nbsp; [Choose a voice](docs/sarvam.md#choose-a-voice) &nbsp; [Explore the illustrated guide](docs/guide.md)
+[Release notes](docs/releases/0.6.6.md) &nbsp; [Choose a voice](docs/sarvam.md#choose-a-voice) &nbsp; [Explore the illustrated guide](docs/guide.md)
 
 ## Mac controls
 
-Enable Accessibility for the installed copy of Mitra. With Brave installed, try this in Cowork.
+Enable Accessibility for the installed copy of Mitra. If it stops working after an update, turn Mitra off and on again in **System Settings → Privacy & Security → Accessibility**. For the best results, also turn on **Recognize text and icons** in Settings → Cowork and allow Screen Recording, so Cowork can find buttons without labels.
+
+With Brave installed, try this in Cowork.
 
 > Open Brave and search for monsoon in Mumbai, then open Dictionary and search for monsoon, then put them side by side.
 
