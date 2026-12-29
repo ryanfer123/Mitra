@@ -68,6 +68,14 @@ final class PaintedTab: NSButton {
     window.contentView!.addSubview(result)
     selectTab(buttons[0])
     #if !VERIFY_READER
+    #if DELAYED_READER
+    window.title = "Delayed Reader"
+    buttons[2].ink = "Loading"
+    DispatchQueue.main.asyncAfter(deadline:.now()+1.35) {
+      self.buttons[2].ink = "Files"
+      self.buttons[2].needsDisplay = true
+    }
+    #endif
     window.center()
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps:true)

@@ -10,6 +10,74 @@ import MitraCore
     let selected: Bool?
   }
 
+  private enum Resolution {
+    case ready(Target, CGRect?)
+    case missing, denied, stopped
+  }
+
+  /// Rebuild the candidate list every turn, including after the network round
+  /// trip. Never carry a coordinate or press permission across a redraw.
+  private static func resolve(_ request:NamedControl, window:AXUIElement, app:NSRunningApplication,
+                              session:VisualSession, settings:SettingsStore, valid:()->Bool) async -> Resolution {
+    let pid = app.processIdentifier
+    func allowed() -> Bool {
+      valid() && settings.coworkWindowRecognition && !Task.isCancelled &&
+        !IsSecureEventInputEnabled() && AXIsProcessTrusted()
+    }
+    var misses = 0
+    while allowed() {
+      var candidates = [CGRect](), reason = ""
+      let named = locate(request,window:window,pid:pid,unlabeled:{ candidates.append($0) },diagnose:{ reason = $0 })
+      var visual: CGRect?
+      if named == nil {
+        guard ["missing","no_toolbar"].contains(reason), (1...20).contains(candidates.count) else {
+          // A toolbar can be briefly unreadable while it is rebuilt.
+          misses += 1
+          guard misses <= 4 else { return .missing }
+          try? await Task.sleep(for:.milliseconds(160))
+          continue
+        }
+        var denied = false
+        visual = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,
+          settings:settings,detailed:session.detailed,onDenial:{ denied = true },valid:allowed)
+        if denied { return .denied }
+        guard allowed() else { return .stopped }
+        if visual == nil {
+          let action = await session.next(.unresolved,settings:settings)
+          guard action == .inspectCloser || action == .wait else { return .missing }
+          continue
+        }
+      }
+      if let target = named ?? locate(request,window:window,pid:pid,visual:visual) {
+        let icon = visual.map { candidates.contains($0) } ?? false
+        if target.selected != true {
+          guard await session.next(icon ? .uniqueIcon : .uniqueLabel,settings:settings) == .press,
+                allowed() else { return .stopped }
+          if let frame = target.frame { await MitraPointer.shared.show(frame) }
+        }
+        guard allowed() else { return .stopped }
+        var stable = true
+        if let visual {
+          var fresh = [CGRect](), status = ""
+          let changed = locate(request,window:window,pid:pid,unlabeled:{ fresh.append($0) },diagnose:{ status = $0 })
+          stable = false
+          if changed == nil, ["missing","no_toolbar"].contains(status), candidates == fresh {
+            let confirmation = await CoworkWindowReader.match(request,app:app,window:window,candidates:fresh,
+              settings:settings,detailed:session.detailed,valid:allowed)
+            stable = confirmation == visual
+          }
+        }
+        if stable, allowed(), let match = locate(request,window:window,pid:pid,visual:visual),
+           match.frame == target.frame, CFEqual(match.item,target.item),
+           match.selected == target.selected, allowed() { return .ready(match,visual) }
+      }
+      guard allowed() else { return .stopped }
+      let action = await session.next(.layoutChanged,settings:settings)
+      guard action == .wait || action == .inspectCloser else { return .stopped }
+    }
+    return .stopped
+  }
+
   static func select(_ request: NamedControl, in url: URL, settings: SettingsStore, hidden: () -> Set<String>) async -> String? {
     let stopped = "The app or control changed. Selection stopped."
     guard let bundle = Bundle(url:url)?.bundleIdentifier, NamedControl.permits(bundleID:bundle),
@@ -38,7 +106,7 @@ import MitraCore
     let deadline = started + .seconds(3)
     var reason = "window_unavailable"
     var original: AXUIElement?
-    var checkedWindow = false
+    let session = VisualSession(.selectControl)
     while ContinuousClock.now < deadline {
       guard !Task.isCancelled, !app.isTerminated, !IsSecureEventInputEnabled(),
             AppCatalog.permits(bundle,excluding:hidden()) else { return stopped }
@@ -49,21 +117,19 @@ import MitraCore
         var visual: CGRect?
         var found = locate(request,window:window,pid:app.processIdentifier,
                            unlabeled:{ candidates.append($0) },diagnose:{ reason = $0 })
-        if found == nil, !candidates.isEmpty, !checkedWindow, settings.coworkWindowRecognition,
+        if found == nil, !candidates.isEmpty, settings.coworkWindowRecognition,
            ["missing","no_toolbar"].contains(reason), ContinuousClock.now >= started + .milliseconds(600) {
-          checkedWindow = true
-          var denied = false
-          visual = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,settings:settings,onDenial:{ denied = true },valid:ready)
-          if visual == nil && denied { return "To read this window, choose Settings → Screen → Check Access in Mitra." }
-          guard let visual else { return "Couldn’t verify “\(request.destination)”. Try again." }
-          found = locate(request,window:window,pid:app.processIdentifier,visual:visual)
-        }
-        if let target = found {
-          if let frame = target.frame { await MitraPointer.shared.show(frame) }
-          if let visual {
-            guard let confirmed = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,settings:settings,valid:ready),
-                  visual == confirmed else { return stopped }
+          switch await resolve(request,window:window,app:app,session:session,settings:settings,valid:{
+            guard let fresh = currentWindow() else { return false }
+            return CFEqual(fresh,window)
+          }) {
+          case .ready(let target,let rect): found = target; visual = rect
+          case .missing: return session.failure ?? "Couldn’t verify “\(request.destination)”. Try again."
+          case .denied: return "To read this window, choose Settings → Screen → Check Access in Mitra."
+          case .stopped: return session.failure ?? stopped
           }
+        } else if let frame = found?.frame { await MitraPointer.shared.show(frame) }
+        if let target = found {
           guard let fresh = currentWindow(), CFEqual(window,fresh),
                 let match = locate(request,window:fresh,pid:app.processIdentifier,visual:visual),
                 CFEqual(match.item,target.item), match.frame == target.frame,
@@ -72,6 +138,7 @@ import MitraCore
           guard AXUIElementPerformAction(match.item,kAXPressAction as CFString) == .success else {
             return "Couldn’t select “\(request.destination)”."
           }
+          session.dispatched()
           MitraPointer.shared.didPress()
           guard match.selected != nil else { return nil }
           // A tab can replace its entire contents and transiently drop the
@@ -100,9 +167,9 @@ import MitraCore
 
   /// Expand the app's own collapsed Search toolbar item once. The caller
   /// must still discover one visible, editable AXSearchField in this window.
-  enum Expansion { case absent, attempted, stopped, needsScreen, needsRecognition }
+  enum Expansion { case absent, unreadable, attempted, stopped, needsScreen, needsRecognition }
   static func expandSearch(in window:AXUIElement, app:NSRunningApplication,
-                           settings:SettingsStore, allowLookup:Bool, valid:()->Bool) async -> Expansion {
+                           settings:SettingsStore, session:VisualSession, allowLookup:Bool, valid:()->Bool) async -> Expansion {
     guard let name = app.localizedName, let id = app.bundleIdentifier, NamedControl.permits(bundleID:id),
           let request = NamedControl("Open " + name + " and click Search"), valid() else { return .absent }
     var candidates = [CGRect]()
@@ -112,23 +179,22 @@ import MitraCore
                        unlabeled:{ candidates.append($0) },diagnose:{ reason = $0 })
     if found == nil, !candidates.isEmpty, allowLookup, ["missing","no_toolbar"].contains(reason) {
       guard settings.coworkWindowRecognition else { return .needsRecognition }
-      var denied = false
-      visual = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,
-                                              settings:settings,onDenial:{ denied = true },valid:valid)
-      if denied { return .needsScreen }
-      if let visual { found = locate(request,window:window,pid:app.processIdentifier,visual:visual) }
-    }
+      switch await resolve(request,window:window,app:app,session:session,settings:settings,valid:valid) {
+      case .ready(let target,let rect): found = target; visual = rect
+      case .denied: return .needsScreen
+      case .missing: return session.failure == nil ? .absent : .stopped
+      case .stopped: return .stopped
+      }
+    } else if let frame = found?.frame { await MitraPointer.shared.show(frame) }
+    // Nothing was inspected or asked, so the caller can look again.
+    if found == nil, allowLookup, candidates.isEmpty || !["missing","no_toolbar"].contains(reason) { return .unreadable }
     guard let target = found,
           MacControls.attr(target.item,"AXRole") as? String == "AXButton",
           target.selected != true else { return .absent }
-    if let frame = target.frame { await MitraPointer.shared.show(frame) }
-    if let visual {
-      guard let confirmed = await CoworkWindowReader.match(request,app:app,window:window,candidates:candidates,settings:settings,valid:valid),
-            visual == confirmed else { return .stopped }
-    }
     guard valid(), let match = locate(request,window:window,pid:app.processIdentifier,visual:visual),
           CFEqual(match.item,target.item), match.frame == target.frame, valid(),
           AXUIElementPerformAction(match.item,kAXPressAction as CFString) == .success else { return .stopped }
+    session.dispatched()
     MitraPointer.shared.didPress()
     return .attempted
   }

@@ -74,7 +74,9 @@ In **Settings → Cowork**, turn on **Recognize text and icons**. This is option
 
 Mitra looks for a matching Accessibility control in the approved app. If its name is missing, Mitra can check the focused window for text or an icon and verify the position again before pressing. It stops on conflicting matches, secure input or excluded apps. Images and recognized text stay on the Mac. Browser searches require a verified address bar. A tooltip or action description can identify an unfamiliar search icon. Conflicting labels stop that match.
 
-Cowork also checks linked labels and navigation tooltips. Try “Open Music and click the magnifying glass icon.” The local matcher covers 35 navigation categories, including Files, Documents, Mail, Playlists and Network. Custom artwork can still be missed.
+With recognition on, [Sarvam 105B chooses the next step](../app/Sources/MitraCore/VisualPlan.swift) from a short list of safe actions. The extra requests use status categories such as “layout changed” and “search field is empty” and can incur charges. Mitra can wait for a redraw, scan a fresh frame, or check the lens and handle of a dark toolbar magnifier. It rebuilds the control list after a redraw and verifies the match on a fresh frame before pressing. It never retries a dispatched press or submission. A visual step allows at most two rescans and five planning decisions, plus one final check before typing in a search field. If Sarvam is unreachable or busy at that final check, the approved search continues on the Mac. If Sarvam says to stop, or rejects the key or credit balance, Mitra stops. Each step has 45 seconds. Press Esc to stop.
+
+Try “Open Music and click the magnifying glass icon.” The local matcher covers 35 navigation categories, including Files, Documents, Mail, Playlists and Network. Custom artwork can still be missed.
 
 For a name specific to an app, say the word “tab” as in “Open Sample Reader and select the Reading Queue tab.” The app must expose a selectable tab inside a native tab group. A button or a heading with the same text does not qualify. To narrow a match, try “Open Sample Reader and select the Reading Queue tab on the right.” The control must fit entirely in that half of the window. The same rule works for left, top and bottom.
 
@@ -91,6 +93,8 @@ For a manual test, run `bash script/sample-reader/build.sh` from the repository 
 5. Ask “Open Sample Reader and select the Reading Queue tab.” Check that the fourth section opens.
 6. Ask for Downloads, which is absent. The selection should stay unchanged.
 7. Restore your previous recognition setting and close Sample Reader.
+
+For a delayed control, run `bash script/sample-reader/build.sh --delayed` and place the resulting Delayed Reader app in your Applications folder. With the fixture closed, ask “Open Delayed Reader and select Files.” Its third tab initially says “Loading” and changes to a folder. Check that Cowork opens the third section only after the icon appears.
 
 #### Alternate search buttons and existing text
 

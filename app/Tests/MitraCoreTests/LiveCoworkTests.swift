@@ -22,6 +22,19 @@ struct LiveCoworkTests {
       Issue.record("Live test needs SARVAM_API_KEY")
       return
     }
+    var visual = VisualPlan(.fillSearch)
+    let steps:[(VisualPlan.Observation,VisualPlan.Action)] = [
+      (.unresolved,.inspectCloser), (.uniqueIcon,.press), (.populatedSearch,.replace)
+    ]
+    for (observation, expected) in steps {
+      var request = try visual.request(observation)
+      try #require(request.url?.absoluteString == "https://api.sarvam.ai/v2/chat/completions")
+      request.setValue(key,forHTTPHeaderField:"api-subscription-key")
+      let (data,response) = try await session.data(for:request)
+      try #require((response as? HTTPURLResponse)?.statusCode == 200)
+      try #require(visual.decide(observation,response:data) == expected)
+      if expected == .press { visual.dispatched() }
+    }
     let tasks = [
       "Cowork, search the web for Mumbai monsoon rainfall",
       "Open Dictionary and search for monsoon",

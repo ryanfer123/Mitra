@@ -65,7 +65,7 @@ struct CoworkPane: View {
           }
         }
       } footer: {
-        Text("Mitra can check the approved window for unlabeled tabs and search buttons. Images and text stay on this Mac.")
+        Text("Mitra rechecks the approved window as controls move. Sarvam gets status updates such as “icon found” or “search field populated”. Screenshots and field contents stay on this Mac.")
       }
       Section {
         Button {

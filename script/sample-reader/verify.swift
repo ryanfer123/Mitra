@@ -12,6 +12,22 @@ import MitraCore
     let frame = button.convert(button.bounds,to:view)
     return CGRect(x:frame.minX,y:bounds.height-frame.maxY,width:frame.width,height:frame.height)
   }
+  // Model the delayed reader deterministically, independent of launch timing.
+  // The control exists in both frames. Its artwork becomes available later.
+  let files = NamedControl("Open Delayed Reader and select Files")!
+  let folder = fixture.buttons[2]
+  for ready in [false,true,true] {
+    folder.ink = ready ? "Files" : "Loading"
+    folder.needsDisplay = true
+    let bitmap = view.bitmapImageRepForCachingDisplay(in:bounds)!
+    view.cacheDisplay(in:bounds,to:bitmap)
+    let hit = try await CoworkWindowText.find(files,image:bitmap.cgImage!,window:bounds,
+      candidates:candidates,icons:.shared,detailed:ready)
+    guard hit == (ready ? candidates[2] : nil), fixture.buttons[0].state == .on else {
+      fatalError("Unexpected match during redraw")
+    }
+  }
+  print("PASS delayed Files icon, initial miss and two fresh confirmations")
   let cases:[(String,Int?)] = [
     ("Library",1), ("Files",2), ("the Reading Queue tab on the right",3),
     ("the Reading Queue tab on the left",nil), ("the house icon",0), ("Downloads",nil)

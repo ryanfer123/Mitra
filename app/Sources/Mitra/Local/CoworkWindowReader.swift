@@ -12,7 +12,7 @@ import ScreenCaptureKit
   private static var recognitionInFlight = false
 
   static func match(_ request:NamedControl, app:NSRunningApplication, window:AXUIElement, candidates:[CGRect],
-                    settings:SettingsStore, onDenial:()->Void = {}, valid:()->Bool) async -> CGRect? {
+                    settings:SettingsStore, detailed:Bool = false, onDenial:()->Void = {}, valid:()->Bool) async -> CGRect? {
     guard settings.coworkWindowRecognition, let bundle = app.bundleIdentifier,
           let frame = MacControls.frame(window), !frame.isEmpty else { return nil }
     let pid = app.processIdentifier
@@ -60,7 +60,7 @@ import ScreenCaptureKit
       let lookup = Task<CGRect?,Never> { @MainActor in
         defer { recognitionInFlight = false }
         return try? await CoworkWindowText.find(request,image:image,window:frame,
-                                               candidates:candidates,icons:request.customTab ? nil : NavigationIcon.shared)
+                                               candidates:candidates,icons:request.customTab ? nil : NavigationIcon.shared,detailed:detailed)
       }
       defer { lookup.cancel() }
       let pending = await results(of:[lookup],within:.seconds(3))

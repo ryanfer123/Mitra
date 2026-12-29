@@ -172,7 +172,7 @@ public struct WorkspaceSequence: Equatable, Sendable {
       """
     let input = try JSONSerialization.data(withJSONObject:["task":task,"steps":steps],options:.sortedKeys)
     let body: [String:Any] = [
-      "model":model == "gemma4" ? model : "sarvam-105b-conversations",
+      "model":"sarvam-105b-conversations",
       "messages":[["role":"system","content":instruction],["role":"user","content":String(decoding:input,as:UTF8.self)]],
       "response_format":["type":"json_object"],"max_tokens":128,"temperature":0,"stream":false
     ]

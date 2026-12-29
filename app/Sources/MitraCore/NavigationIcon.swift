@@ -58,7 +58,7 @@ public struct NavigationIcon: Sendable {
   }
 
   // Keep "no icon" distinct from "two icons" when combining with text.
-  func matches(_ request:NamedControl, image:CGImage, window:CGRect, candidates:[CGRect]) -> [CGRect] {
+  func matches(_ request:NamedControl, image:CGImage, window:CGRect, candidates:[CGRect], detailed:Bool = false) -> [CGRect] {
     let name = request.label == "Favourites" ? "Favorites" : request.label
     guard Self.symbols[name] != nil, !window.isEmpty, (1...20).contains(candidates.count) else { return [] }
     let sx = CGFloat(image.width)/window.width, sy = CGFloat(image.height)/window.height
@@ -68,6 +68,12 @@ public struct NavigationIcon: Sendable {
       let crop = CGRect(x:(rect.minX-window.minX)*sx,y:(rect.minY-window.minY)*sy,
                         width:rect.width*sx,height:rect.height*sy).integral
       guard let region = image.cropping(to:crop) else { continue }
+      if detailed, name == "Search", rect.width <= 96, rect.height <= 64,
+         ToolbarMagnifier.matches(region) {
+        found.append(rect)
+        if found.count > 1 { break }
+        continue
+      }
       // AppKit surrounds toolbar buttons with a high-contrast rounded rim.
       // Examine only the interior for a centered search glyph. Keep the full
       // control as the OCR conflict boundary and the Accessibility target.

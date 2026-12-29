@@ -52,6 +52,25 @@ import Testing
     #expect(duplicate == nil)
   }
 
+  /// The fast recognizer covers few languages. An accented label must not
+  /// depend on it once the accurate recognizer has read the whole window.
+  @Test(arguments:["Téléchargements","Musique récente","Übersicht"],[CGFloat(15),22])
+  func readsAccentedLabelInsideControl(_ label:String, size:CGFloat) async throws {
+    let bounds = CGRect(x:0,y:0,width:900,height:200)
+    let control = CGRect(x:40,y:60,width:420,height:80)
+    let canvas = NSImage(size:bounds.size)
+    canvas.lockFocus()
+    NSColor.white.setFill()
+    bounds.fill()
+    let attrs:[NSAttributedString.Key:Any] = [.font:NSFont.systemFont(ofSize:size),.foregroundColor:NSColor.black]
+    (label as NSString).draw(at:CGPoint(x:70,y:82),withAttributes:attrs)
+    canvas.unlockFocus()
+    let image = try #require(canvas.cgImage(forProposedRect:nil,context:nil,hints:nil))
+    let request = try #require(NamedControl("Open Sample Reader and select the " + label + " tab"))
+    let found = try await CoworkWindowText.find(request,image:image,window:bounds,candidates:[control])
+    #expect(found.map(control.contains) == true)
+  }
+
   @Test func offCenterControlOnSecondaryDisplay() async throws {
     // A non-centered row catches swapped x/y scales and inverted crop origins.
     let bounds = CGRect(x:-940,y:45,width:620,height:358)
@@ -222,6 +241,24 @@ extension NavigationIconTests {
     canvas.unlockFocus()
     let image = try #require(canvas.cgImage(forProposedRect:nil,context:nil,hints:nil))
     let result = try await CoworkWindowText.find(target,image:image,window:bounds,candidates:[button],icons:.shared)
+    let detailed = try await CoworkWindowText.find(target,image:image,window:bounds,candidates:[button],icons:.shared,detailed:true)
+    #expect(detailed == (["🔎","🔍"].contains(glyph) ? button : nil))
     #expect(result == (["🔎","🔍"].contains(glyph) ? button : nil))
+  }
+
+  @Test(arguments:["🔎","🔍","⚪","🔘","🗑️","🎤","🔒","🔵","📤","❌","⚙️"])
+  func glassToolbar(_ symbol:String) throws {
+    for shade in [0.13,0.24,0.31] {
+      let canvas = NSImage(size:NSSize(width:45,height:38))
+      canvas.lockFocus()
+      NSColor(white:shade,alpha:1).setFill()
+      CGRect(origin:.zero,size:canvas.size).fill()
+      let attributes:[NSAttributedString.Key:Any] = [.font:NSFont.systemFont(ofSize:14)]
+      let size = (symbol as NSString).size(withAttributes:attributes)
+      (symbol as NSString).draw(at:CGPoint(x:22.5-size.width/2,y:19-size.height/2),withAttributes:attributes)
+      canvas.unlockFocus()
+      let image = try #require(canvas.cgImage(forProposedRect:nil,context:nil,hints:nil))
+      #expect(ToolbarMagnifier.matches(image) == ["🔍","🔎"].contains(symbol))
+    }
   }
 }

@@ -73,7 +73,7 @@ import Testing
       let request = try plan.request(app:"Clock",choices:choices,model:model)
       #expect(request.url?.absoluteString == "https://api.sarvam.ai/v2/chat/completions")
       let json = try JSONSerialization.jsonObject(with: #require(request.httpBody)) as? [String:Any]
-      #expect(json?["model"] as? String == (model == "gemma4" ? model : "sarvam-105b-conversations"))
+      #expect(json?["model"] as? String == "sarvam-105b-conversations")
     }
     for i in 0..<8 {
       guard case .perform(_,let step) = try plan.decide(response:data,app:"Clock",choices:[.init(.press,"Button \(i)")])

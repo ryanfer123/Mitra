@@ -35,7 +35,7 @@ import MitraCore
     case 200...299: return data
     case 401,403: throw Failure.account
     case 402: throw Failure.credits
-    case 429: throw Failure.busy
+    case 429, 500...599: throw Failure.busy
     default: throw Failure.response
     }
   }

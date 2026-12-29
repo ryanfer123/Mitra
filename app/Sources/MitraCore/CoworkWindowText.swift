@@ -65,12 +65,15 @@ public enum CoworkWindowText {
   }
 
   @concurrent public static func find(_ request:NamedControl, image:CGImage, window:CGRect,
-                                      candidates:[CGRect] = [], icons:NavigationIcon? = nil) async throws -> CGRect? {
+                                      candidates:[CGRect] = [], icons:NavigationIcon? = nil, detailed:Bool = false) async throws -> CGRect? {
     try Task.checkCancellation()
     guard !window.isEmpty, candidates.count <= 20,
           candidates.allSatisfy({ !$0.isEmpty && window.contains($0) }) else { return nil }
     let candidates = candidates.filter { request.includes($0,in:window) }
     if request.side != nil && candidates.isEmpty { return nil }
+    // The accurate recognizer can take nearly a minute to initialize on
+    // a cold Mac. Keep conflict detection fast for both icon passes. The
+    // detailed pass inspects the glyph itself at native resolution.
     let fast = !candidates.isEmpty && request.label.utf8.allSatisfy { $0 < 128 }
     let lines = try read(image,fast:fast)
     // A document heading repeating a tab name is not another navigation
@@ -97,12 +100,14 @@ public enum CoworkWindowText {
       }
       match = rect
     }
-    let hits = icons?.matches(request,image:image,window:window,candidates:candidates) ?? []
+    let hits = icons?.matches(request,image:image,window:window,candidates:candidates,detailed:detailed) ?? []
     try Task.checkCancellation()
     guard hits.count <= 1 else { return nil }
     let glyph = hits.first
     if let glyph, let matchedControl, glyph != matchedControl { return nil }
     if let control = matchedControl ?? glyph, occupied.contains(where:{ candidates[$0] == control }) { return nil }
+    // Vision's fast recognizer supports few languages. Only recheck a label
+    // it could read. The accurate path already requires higher confidence.
     if fast, let match, let matchedControl {
       guard try confirm(request,image:image,window:window,control:matchedControl,label:match) else { return nil }
     }

@@ -77,7 +77,7 @@ public struct MacPlan: Sendable {
       Never transmit, delete, purchase, authorize, enter credentials or open unrelated apps. Never repeat an action.
       """
     let input = try JSONEncoder().encode(Input(goal: goal, app: app, completed: completed, choices: choices))
-    let body: [String:Any] = ["model":model == "gemma4" ? model : "sarvam-105b-conversations",
+    let body: [String:Any] = ["model":"sarvam-105b-conversations",
       "messages":[["role":"system","content":instruction],["role":"user","content":String(decoding:input,as:UTF8.self)]],
       "response_format":["type":"json_object"], "max_tokens":512, "temperature":0.1, "stream":false]
     var request = URLRequest(url:URL(string:"https://api.sarvam.ai/v2/chat/completions")!)

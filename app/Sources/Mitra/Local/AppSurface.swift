@@ -135,7 +135,7 @@ import MitraCore
     return toolbarField(in:window,matching:field)
   }
 
-  private static func browserSearch(_ query:String, app:NSRunningApplication, root:AXUIElement,
+  private static func browserSearch(_ query:String, app:NSRunningApplication, root:AXUIElement, settings:SettingsStore,
                                     safe:()->Bool, progress:(String)->Void) async -> String? {
     let stopped = "The browser changed. Search stopped."
     let started = ContinuousClock.now
@@ -156,15 +156,23 @@ import MitraCore
           let up = CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(kVK_ANSI_T),keyDown:false) else { return stopped }
     progress("Opening a new search tab…")
     for event in [down,up] { event.flags = .maskCommand; event.postToPid(pid) }
+    let session = VisualSession(.fillSearch)
     let deadline = ContinuousClock.now + .seconds(4)
     while currentWindow(), ContinuousClock.now < deadline {
       try? await Task.sleep(for:.milliseconds(140))
       guard currentWindow(), let field = addressField(root,window:window,diagnose:{ reason = $0 }) else { continue }
       reason = "web_occupied"
-      guard emptyAddress(field), let rect = MacControls.frame(field) else { continue }
+      guard emptyAddress(field), var rect = MacControls.frame(field) else { continue }
       func valid() -> Bool {
         guard currentWindow(), let active = addressField(root,window:window) else { return false }
         return CFEqual(active,field)
+      }
+      if settings.coworkWindowRecognition {
+        progress("Checking the new tab with Sarvam…")
+        guard await session.permits(.emptySearch,settings:settings) else { return session.failure ?? stopped }
+        // The new tab may still be settling. Follow the same verified field.
+        guard valid(), emptyAddress(field), let current = MacControls.frame(field) else { return stopped }
+        rect = current
       }
       progress("Searching with your browser’s default engine…")
       await MitraPointer.shared.show(rect)
@@ -297,9 +305,10 @@ import MitraCore
       AXUIElementSetAttributeValue(root,"AXManualAccessibility" as CFString,kCFBooleanTrue)
       AXUIElementSetAttributeValue(root,"AXEnhancedUserInterface" as CFString,kCFBooleanTrue)
     }
-    if web { return await browserSearch(query,app:app,root:root,safe:safe,progress:progress) }
+    if web { return await browserSearch(query,app:app,root:root,settings:settings,safe:safe,progress:progress) }
     progress("Finding the search field…")
     var deadline = ContinuousClock.now + .seconds(3)
+    let session = VisualSession(.fillSearch)
     var toolbarChecks = 0
     var nativeWindow: AXUIElement?
     var found:(AXUIElement,AXUIElement)?
@@ -315,18 +324,29 @@ import MitraCore
           if toolbarChecks < 4 {
             toolbarChecks += 1
             nativeWindow = window
-            let expansion = await NamedControlTarget.expandSearch(in:window,app:app,settings:settings,allowLookup:toolbarChecks == 4) {
+            if toolbarChecks == 4 && settings.coworkWindowRecognition { progress("Rechecking the toolbar with Sarvam…") }
+            let expansion = await NamedControlTarget.expandSearch(in:window,app:app,settings:settings,session:session,allowLookup:toolbarChecks == 4) {
               guard safe(), let current = element(root,"AXFocusedWindow"), CFEqual(current,window),
                     (MacControls.attr(window,"AXSheets") as? [AXUIElement] ?? []).isEmpty else { return false }
               return locate(window,roleWanted:"native") == nil
             }
             switch expansion {
-            case .stopped: return stopped
+            case .stopped:
+              // The field may have appeared on its own during inspection.
+              if session.failure == nil, safe(), let active = element(root,"AXFocusedWindow"),
+                 CFEqual(active,window), locate(window,roleWanted:"native") != nil {
+                // An unconfirmed press may have opened it. Never press again.
+                toolbarChecks = 4
+                deadline = ContinuousClock.now + .seconds(1)
+                continue
+              }
+              return session.failure ?? stopped
             case .needsScreen: return "To inspect the toolbar, choose Settings → Screen → Check Access in Mitra."
             case .needsRecognition: return "Show the search field or enable Recognize text and icons in Settings → Cowork."
             case .attempted:
               toolbarChecks = 4
               deadline = ContinuousClock.now + .seconds(2)
+            case .unreadable: toolbarChecks = 3
             case .absent: break
             }
           }
@@ -355,7 +375,21 @@ import MitraCore
       VisibleInput.searchField(MacControls.attr(field,"AXValue") as? String,query:query,web:web)
     }
     let original = MacControls.attr(field,"AXValue") as? String
-    switch VisibleInput.searchField(original,query:query,web:web) {
+    let observed = VisibleInput.searchField(original,query:query,web:web)
+    // A field that already holds the request needs no planning, only the local
+    // check below.
+    if settings.coworkWindowRecognition, observed == .empty || observed == .replaceNative {
+      guard MacControls.attr(field,"AXEnabled") as? Bool == true,
+            MacControls.attr(field,"AXProtectedContent") as? Bool != true else { return stopped }
+      progress("Checking the search field with Sarvam…")
+      guard await session.permits(observed == .empty ? .emptySearch : .populatedSearch,settings:settings) else {
+        return session.failure ?? stopped
+      }
+      guard valid(), let fresh = locate(window,roleWanted:"native"), CFEqual(fresh,field),
+            let original, let current = MacControls.attr(field,"AXValue") as? String,
+            current.utf16.elementsEqual(original.utf16), valid() else { return stopped }
+    }
+    switch observed {
     case .empty, .replaceNative: break
     case .unavailable: return "Couldn’t verify the search field."
     case .alreadyRequested:

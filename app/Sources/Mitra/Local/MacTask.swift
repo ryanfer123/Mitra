@@ -9,6 +9,7 @@ import SwiftUI
   private var approval: (() -> Void)?
   private var generation = UUID()
   private var plan = MacPlan(goal:"")
+  private var redraws = 0
   private var settings: SettingsStore?
   var changed: () -> Void = {}
   private let timing = TurnTiming()
@@ -19,6 +20,7 @@ import SwiftUI
     guard !active else { return }
     began = .now
     plan = MacPlan(goal:goal)
+    redraws = 0
     self.settings = settings
     let names = MacPlan.apps.keys.filter { goal.range(of:"(?i)\\b"+$0+"\\b",options:.regularExpression) != nil }.sorted()
     guard !names.isEmpty else {
@@ -260,6 +262,8 @@ import SwiftUI
         for (index,target) in targets.enumerated() {
           guard generation == id, !Task.isCancelled else { return }
           guard available(target) else { return finish(unavailable) }
+          // Each step has its own Sarvam checks and gets its own time limit.
+          expire(id)
           let update:(String)->Void = { status in
             guard self.generation == id else { return }
             self.presentation?.title = status
@@ -283,6 +287,7 @@ import SwiftUI
         }
         if plan.tile {
           guard targets.allSatisfy({ available($0) }) else { return finish(unavailable) }
+          expire(id)
           presentation?.title = "Arranging windows…"
           presentation?.progress = .init(index:targets.count+1,total:plan.count)
           changed()
@@ -435,10 +440,32 @@ import SwiftUI
     let id = display(action.preview)
     job = Task { [weak self] in
       guard let self, id == generation, let settings, !Task.isCancelled else { return }
+      // A field that appears or disappears is a redraw. Edited text is not.
+      guard snapshot.targets.allSatisfy({ target in
+        guard let original = target.original, let element = target.element,
+              let value = MacControls.attr(element,"AXValue") as? String else { return true }
+        return value.utf16.elementsEqual(original.utf16)
+      }) else {
+        return finish("The field contents changed. Mitra stopped.")
+      }
+      // A proposal may be stale after a network call or review. Replan
+      // only before dispatch, and never carry the last approval forward.
+      if settings.coworkWindowRecognition, plan.clockTab == nil, snapshot.window != nil,
+         let fresh = MacControls.snapshot(goal:plan.goal,blocked:settings.blockedIDs),
+         fresh.pid == snapshot.pid, fresh.window == snapshot.window, fresh.app == snapshot.app {
+        if fresh.choices != snapshot.choices || fresh.targets[index].frame != snapshot.targets[index].frame {
+          guard redraws < 2 else { return finish("The controls keep moving. Try again when the window settles.") }
+          redraws += 1
+          timing.cowork(redraws,action:"replan_controls_changed",since:began)
+          next()
+          return
+        }
+      }
       let ok = await snapshot.perform(index,step:action,goal:plan.goal,blocked:{settings.blockedIDs})
       guard id == generation, !Task.isCancelled else { return }
       guard ok else { return finish("Couldn’t verify this step. Check the app before trying again.") }
       plan.record(action)
+      redraws = 0
       timing.cowork(plan.completed.count, action: action.choice.kind.rawValue, since: began)
       if let tab = plan.clockTab {
         // Cold launches may need time to populate the toolbar. Warm launches
@@ -507,11 +534,21 @@ import SwiftUI
         action()
       })
     changed()
+    expire(id,closing:closing)
+    return id
+  }
+
+  private func expire(_ id: UUID, closing: Bool = false) {
+    timeout?.cancel()
     timeout = Task { [weak self] in
       try? await Task.sleep(for:.seconds(closing ? 10 : 45))
-      if !Task.isCancelled, self?.generation == id { self?.cancel() }
+      guard !Task.isCancelled, let self, generation == id else { return }
+      // An unanswered review can close quietly. Work in progress can't.
+      guard !closing, approval == nil else { return cancel() }
+      job?.cancel()
+      MitraPointer.shared.hide()
+      finish("This took too long. Mitra stopped.")
     }
-    return id
   }
 }
 
