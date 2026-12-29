@@ -25,6 +25,17 @@
 
 **No Mac or Sarvam key?** The [website examples](https://mitra-mac.vercel.app/#examples) run in your browser with recordings and sample data.
 
+## The problem
+
+Many people in India think in one language and use their computer in another. Every question takes a detour through English, and a child who wonders why it rains can get stuck on the words before reaching the answer.
+
+| | |
+| --- | --- |
+| **The usual way** | Think in Hindi → Type in English → Read in English → Translate it back |
+| **With Mitra** | Ask “बारिश क्यों होती है?” (“Why does it rain?”) → See and hear the answer in Hindi |
+
+Mitra is for anyone who would rather ask in Hindi or another Indian language. It can draw the answer and read it aloud.
+
 ## Get started
 
 You need a Mac with Apple silicon, macOS 26 or later and your own Sarvam API key. Sarvam usage may incur charges.
